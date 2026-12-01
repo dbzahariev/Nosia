@@ -22,8 +22,8 @@ document.title = 'Nosia – v' + version;
  <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
  <h2 class="font-bold mb-4">1. Оригинално изображение</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
- <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? 'crosshair' : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
- @if (preview()) { <img (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)" [style.cursor]="picking() ? 'crosshair' : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
+ <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? eyedropperCursor : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
+ @if (preview()) { <img (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)" [style.cursor]="picking() ? eyedropperCursor : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
  @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до 20 MB</span> }
  </button>
  @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
@@ -33,8 +33,8 @@ document.title = 'Nosia – v' + version;
  <div class="flex items-center gap-3 mt-3 flex-wrap">
  <input type="color" aria-label="Цвят на ризата" [value]="color()" (input)="color.set($any($event.target).value)" class="w-12 h-10 cursor-pointer">
  <span class="font-mono">{{color()}}</span>
- <button type="button" (click)="picking.set(!picking())" [attr.aria-pressed]="picking()" class="flex items-center gap-2 rounded-lg border border-stone-600 px-3 py-2 hover:border-emerald-400" [class.text-emerald-400]="picking()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M3 21l3-1 12-12a2.8 2.8 0 0 0-4-4L2 16v5z"/></svg>Пипетка</button>
- @if (picking()) { <span class="text-sm text-emerald-400">Натисни върху желания пиксел от снимката.</span> }
+ <button type="button" title="Натисни върху желания пиксел от снимката." (click)="picking.set(!picking()); lens.set(null)" [attr.aria-pressed]="picking()" class="flex items-center gap-2 rounded-lg border border-stone-600 px-3 py-2 hover:border-emerald-400" [class.text-emerald-400]="picking()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M3 21l3-1 12-12a2.8 2.8 0 0 0-4-4L2 16v5z"/></svg>Пипетка</button>
+
  @for (swatch of palette(); track swatch) {
  <button type="button" [style.background-color]="swatch" [attr.aria-label]="'Избери '+swatch" [attr.aria-pressed]="color() === swatch" (click)="color.set(swatch)" class="w-9 h-9 rounded-lg border border-stone-500"></button>
  }
@@ -46,7 +46,7 @@ document.title = 'Nosia – v' + version;
  </section>
 
  </div>
- @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:translate(12px,-145px)"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
+ @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:none"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
  <div class="text-center mt-8">
  <button type="button" [disabled]="!preview()" (click)="notice.set(true)" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
  @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
@@ -74,6 +74,7 @@ class App implements OnDestroy {
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
+ readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
  picking = signal(false);
  lens = signal<{x:number,y:number}|null>(null);
  moveLens(event: PointerEvent) {
@@ -81,7 +82,7 @@ class App implements OnDestroy {
  const img=event.currentTarget as HTMLImageElement, rect=img.getBoundingClientRect();
  const x=Math.min(img.naturalWidth-1,Math.max(0,Math.floor((event.clientX-rect.left)*img.naturalWidth/rect.width)));
  const y=Math.min(img.naturalHeight-1,Math.max(0,Math.floor((event.clientY-rect.top)*img.naturalHeight/rect.height)));
- this.lens.set({x:Math.min(event.clientX,window.innerWidth-150),y:Math.max(event.clientY,150)});
+ this.lens.set({x:Math.max(0,Math.min(event.clientX-62,window.innerWidth-132)),y:event.clientY>=140 ? event.clientY-140 : event.clientY+32});
  requestAnimationFrame(()=>{if(!this.picking())return;const c=document.querySelector('canvas') as HTMLCanvasElement|null;const ctx=c?.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,11,11);ctx.imageSmoothingEnabled=false;ctx.drawImage(img,x-5,y-5,11,11,0,0,11,11);});
  }
 
