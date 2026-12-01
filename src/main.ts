@@ -109,9 +109,11 @@ class App implements OnDestroy {
  return this.detectorPromise ??= FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm").then(files => FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"},runningMode:"IMAGE",minDetectionConfidence:0.45})).catch(e=>{this.detectorPromise=undefined;throw e;});
  }
  async renderCostume() {
- const img=this.templateImage, source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
+ let img=this.templateImage;const source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
  this.processing.set(true);this.error.set('');this.debugFrames.set([]);
  try {
+ const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('Липсват координати на шаблона.');return r.json();}):null;
+ if(fixed){const body=new Image();body.src=fixed.body;await body.decode();img=body;}
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
  const frame=ctx.getImageData(0,0,canvas.width,canvas.height),d=frame.data;
@@ -142,7 +144,7 @@ class App implements OnDestroy {
  };
  const face=detectHead(original);
  if(!face)throw new Error('Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.');
- const dest=detectHead(img);
+ const dest:typeof face|undefined=fixed?{originX:fixed.face.x*canvas.width,originY:fixed.face.y*canvas.height,width:fixed.face.width*canvas.width,height:fixed.face.height*canvas.height,eyes:fixed.eyes.map((p:{x:number,y:number})=>({x:p.x*canvas.width,y:p.y*canvas.height}))}:detectHead(img);
  if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
