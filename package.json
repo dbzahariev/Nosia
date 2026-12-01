@@ -1,6 +1,6 @@
 {
   "name": "nosia",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "scripts": {
     "start": "ng serve",
@@ -12,7 +12,8 @@
     "@angular/compiler": "^21.0.0",
     "@angular/platform-browser": "^21.0.0",
     "rxjs": "^7.8.0",
-    "tslib": "^2.8.0"
+    "tslib": "^2.8.0",
+    "@mediapipe/tasks-vision": "0.10.22-rc.20250304"
   },
   "devDependencies": {
     "@angular/cli": "^21.0.0",

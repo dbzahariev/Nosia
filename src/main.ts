@@ -1,3 +1,4 @@
+import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
 import { Component, signal, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
@@ -56,10 +57,10 @@ document.title = 'Nosia – v' + version;
  </button>
  }
  </div>
- <p class="text-xs text-stone-400 mt-3">Избраният цвят се прилага върху бялата риза. Засега лицето остава от шаблона.</p>
+ <p class="text-xs text-stone-400 mt-3">Избраният цвят се прилага върху бялата риза. Лицето се открива автоматично.</p>
  </section>
  <div class="text-center mt-8">
- <button type="button" [disabled]="!preview() || !templateUrl()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
+ <button type="button" [disabled]="!preview() || !templateUrl() || processing()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">{{processing() ? "Разпознаване на лице…" : "Облечи в носия"}}</button>
  @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
  <p class="mt-5 text-xs text-stone-500">Изображението остава в твоя браузър.</p>
  </div>
@@ -93,8 +94,15 @@ class App implements OnDestroy {
  img.onerror=()=>{if(token===this.templateToken)this.error.set('Шаблонът не може да бъде прочетен.');};
  img.src=pose;
  }
- renderCostume() {
- const img=this.templateImage;if(!img)return;
+ processing = signal(false);
+ private detectorPromise?: Promise<FaceDetector>;
+ private detector() {
+ return this.detectorPromise ??= FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm").then(files => FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"},runningMode:"IMAGE",minDetectionConfidence:0.45})).catch(e=>{this.detectorPromise=undefined;throw e;});
+ }
+ async renderCostume() {
+ const img=this.templateImage, source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
+ this.processing.set(true);this.error.set('');
+ try {
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
  const frame=ctx.getImageData(0,0,canvas.width,canvas.height),d=frame.data;
@@ -110,7 +118,17 @@ class App implements OnDestroy {
  const shade=(r+g+b)/765;
  for(let c=0;c<3;c++)d[i+c]=Math.round(target[c]*shade);
  }
- ctx.putImageData(frame,0,0);this.resultUrl.set(canvas.toDataURL('image/png'));
+ ctx.putImageData(frame,0,0);
+ const original=new Image();original.src=source;await original.decode();
+ const detector=await this.detector();
+ const face=detector.detect(original).detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0]?.boundingBox;
+ const dest=detector.detect(img).detections[0]?.boundingBox;
+ if(!face || !dest)throw new Error('Не е открито човешко лице в оригинала или шаблона.');
+ const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
+ const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
+ ctx.save();ctx.beginPath();ctx.ellipse(b.x+b.w/2,b.y+b.h/2,b.w/2,b.h/2,0,0,Math.PI*2);ctx.clip();ctx.drawImage(original,a.x,a.y,a.w,a.h,b.x,b.y,b.w,b.h);ctx.restore();
+ if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
+ } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
  }
 
  preview = signal('');
