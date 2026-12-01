@@ -23,7 +23,7 @@ document.title = 'Nosia – v' + version;
  <h2 class="font-bold mb-4">1. Оригинално изображение</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
  <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? 'crosshair' : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
- @if (preview()) { <img (click)="pickPixel($event)" [style.cursor]="picking() ? 'crosshair' : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
+ @if (preview()) { <img (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)" [style.cursor]="picking() ? 'crosshair' : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
  @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до 20 MB</span> }
  </button>
  @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
@@ -46,6 +46,7 @@ document.title = 'Nosia – v' + version;
  </section>
 
  </div>
+ @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:translate(12px,-145px)"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
  <div class="text-center mt-8">
  <button type="button" [disabled]="!preview()" (click)="notice.set(true)" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
  @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
@@ -74,6 +75,16 @@ class App implements OnDestroy {
  color = signal('#059669');
  palette = signal<string[]>([]);
  picking = signal(false);
+ lens = signal<{x:number,y:number}|null>(null);
+ moveLens(event: PointerEvent) {
+ if(!this.picking())return;
+ const img=event.currentTarget as HTMLImageElement, rect=img.getBoundingClientRect();
+ const x=Math.min(img.naturalWidth-1,Math.max(0,Math.floor((event.clientX-rect.left)*img.naturalWidth/rect.width)));
+ const y=Math.min(img.naturalHeight-1,Math.max(0,Math.floor((event.clientY-rect.top)*img.naturalHeight/rect.height)));
+ this.lens.set({x:Math.min(event.clientX,window.innerWidth-150),y:Math.max(event.clientY,150)});
+ requestAnimationFrame(()=>{if(!this.picking())return;const c=document.querySelector('canvas') as HTMLCanvasElement|null;const ctx=c?.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,11,11);ctx.imageSmoothingEnabled=false;ctx.drawImage(img,x-5,y-5,11,11,0,0,11,11);});
+ }
+
  pickPixel(event: MouseEvent) {
  if (!this.picking()) return;
  event.stopPropagation();
@@ -87,7 +98,7 @@ class App implements OnDestroy {
  const d=ctx.getImageData(0,0,1,1).data;
  if(d[3]===0)return;
  this.color.set('#'+Array.from(d.slice(0,3)).map(v=>v.toString(16).padStart(2,'0')).join(''));
- this.picking.set(false);
+ this.picking.set(false); this.lens.set(null);
  }
  private pending = 0;
  private analyze(img: HTMLImageElement) {
