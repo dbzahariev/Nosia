@@ -49,10 +49,10 @@ document.title = 'Nosia – v' + version;
  @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:none"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
  <section class="max-w-3xl mx-auto mt-6 rounded-2xl border border-stone-700 bg-stone-900 p-5">
  <h2 class="font-bold mb-3">Избери носия</h2>
- <div class="grid grid-cols-3 sm:grid-cols-5 gap-3">
+ <div class="grid grid-cols-2 gap-3">
  @for (pose of poses; track pose) {
  <button type="button" (click)="selectTemplate(pose)" [attr.aria-pressed]="selectedPose() === pose" [class.ring-2]="selectedPose() === pose" class="rounded-xl border border-stone-700 ring-emerald-400 p-2 hover:border-emerald-400">
- <img [src]="pose" alt="Носия" class="h-28 w-full object-contain"><span class="text-xs">Поза {{$index + 1}}</span>
+ <img [src]="pose" alt="Носия" class="h-28 w-full object-contain"><span class="text-xs">Action {{$index + 1}}</span>
  </button>
  }
  </div>
@@ -82,7 +82,7 @@ class App implements OnDestroy {
  resultUrl = signal('');
  private templateImage: HTMLImageElement | null = null;
  private templateToken = 0;
- readonly poses = [1,2,3,4,5].map(n=>'templates/pose-0'+n+'.png');
+ readonly poses = ['templates/pose-01.png','templates/action-02.png'];
  selectedPose = signal('');
  constructor() { this.selectTemplate(this.poses[0]); }
  selectTemplate(pose: string) {
@@ -104,7 +104,7 @@ class App implements OnDestroy {
  const r=d[i],g=d[i+1],b=d[i+2];
  const nx=x/canvas.width,ny=y/canvas.height;
  // Approximate shirt-only region; exclude flag, face, scarf and trousers.
- if(nx<.09 || nx>.82 || ny<.235 || ny>.50)continue;
+ if(this.selectedPose() === this.poses[1] ? (nx<.115 || nx>.875 || ny<.16 || ny>.345) : (nx<.09 || nx>.82 || ny<.235 || ny>.50))continue;
  const hi=Math.max(r,g,b),lo=Math.min(r,g,b);
  if(lo<105 || hi-lo>48 || r-b>42)continue;
  const shade=(r+g+b)/765;
