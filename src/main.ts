@@ -169,7 +169,10 @@ class App implements OnDestroy {
  for(let y=0;y<cut.height;y++)for(let x=0;x<cut.width;x++){
  const category=labels[Math.floor(y*mh/cut.height)*mw+Math.floor(x*mw/cut.width)];
  // Hair (1), face skin (3), accessories (5) within the detected head crop.
- const keep=category===1||category===3||(category===5&&y<cut.height*.7);
+ const ox=a.x+x/cut.width*a.w,oy=a.y+y/cut.height*a.h;
+ const fx=(ox-face.originX)/face.width,fy=(oy-face.originY)/face.height;
+ const inside=fx>=-.16&&fx<=1.16&&fy>=-.48&&fy<=1.06;
+ const keep=inside&&(category===1||category===3||(category===5&&fy<.65));
  if(!keep)pixels.data[(y*cut.width+x)*4+3]=0;else count++;
  }
  const mc=document.createElement("canvas");mc.width=mw;mc.height=mh;const mg=mc.getContext("2d");if(mg){const md=mg.createImageData(mw,mh);const colors=[[0,0,0],[160,90,240],[255,180,90],[80,220,130],[230,70,70],[80,160,255]];for(let i=0;i<labels.length;i++){const c=colors[labels[i]]??[255,255,255];md.data.set([...c,255],i*4);}mg.putImageData(md,0,0);this.debugFrame("4. AI маска – лилаво: коса, зелено: лице, синьо: аксесоари",mc);}
@@ -179,7 +182,7 @@ class App implements OnDestroy {
  const eyeGeometry=(eyes:{x:number,y:number}[])=>{if(eyes.length!==2)return null;const [l,r]=eyes;return {x:(l.x+r.x)/2,y:(l.y+r.y)/2,d:Math.hypot(r.x-l.x,r.y-l.y),angle:Math.atan2(r.y-l.y,r.x-l.x)};};
  const srcEyes=eyeGeometry(face.eyes),dstEyes=eyeGeometry(dest.eyes);
  if(srcEyes&&dstEyes&&srcEyes.d>1&&dstEyes.d>1){
- const scale=Math.max(.65*dest.width/face.width,Math.min(1.5*dest.width/face.width,dstEyes.d/srcEyes.d));
+ const scale=fixed?1.12*dest.width/face.width:Math.max(.65*dest.width/face.width,Math.min(1.5*dest.width/face.width,dstEyes.d/srcEyes.d));
  const angle=dstEyes.angle-srcEyes.angle;
  ctx.save();ctx.translate(dstEyes.x,dstEyes.y);ctx.rotate(angle);ctx.scale(scale,scale);
  ctx.drawImage(cut,a.x-srcEyes.x,a.y-srcEyes.y,a.w,a.h);ctx.restore();
