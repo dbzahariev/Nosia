@@ -129,8 +129,8 @@ class App implements OnDestroy {
  const scan=(x:number,y:number,w:number,h:number)=>{
  const c=document.createElement('canvas');const scale=Math.min(3,768/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const g=c.getContext('2d');if(!g)return undefined;
  g.drawImage(image,x,y,w,h,0,0,c.width,c.height);
- const b=detector.detect(c).detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0]?.boundingBox;
- return b?{originX:x+b.originX*w/c.width,originY:y+b.originY*h/c.height,width:b.width*w/c.width,height:b.height*h/c.height}:undefined;
+ const detection=detector.detect(c).detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0];const b=detection?.boundingBox;
+ return b?{originX:x+b.originX*w/c.width,originY:y+b.originY*h/c.height,width:b.width*w/c.width,height:b.height*h/c.height,eyes:detection.keypoints.slice(0,2).map(k=>({x:x+k.x*w,y:y+k.y*h})).sort((a,b)=>a.x-b.x)}:undefined;
  };
  const w=image.naturalWidth,h=image.naturalHeight;
  return scan(0,0,w,h)??scan(0,0,w,h*.5)??scan(w*.2,0,w*.6,h*.4)??scan(0,h*.1,w,h*.45);
@@ -154,13 +154,20 @@ class App implements OnDestroy {
  for(let y=0;y<cut.height;y++)for(let x=0;x<cut.width;x++){
  const category=labels[Math.floor(y*mh/cut.height)*mw+Math.floor(x*mw/cut.width)];
  // Hair (1), face skin (3), accessories (5) within the detected head crop.
- const keep=category===1||category===3||category===5;
+ const keep=category===1||category===3||(category===5&&y<cut.height*.7);
  if(!keep)pixels.data[(y*cut.width+x)*4+3]=0;else count++;
  }
  result.close();
  if(count<cut.width*cut.height*.12)throw new Error('AI моделът не успя да отдели главата. Опитай с по-ясно лице.');
  g.putImageData(pixels,0,0);
- ctx.drawImage(cut,b.x,b.y,b.w,b.h);
+ const eyeGeometry=(eyes:{x:number,y:number}[])=>{if(eyes.length!==2)return null;const [l,r]=eyes;return {x:(l.x+r.x)/2,y:(l.y+r.y)/2,d:Math.hypot(r.x-l.x,r.y-l.y),angle:Math.atan2(r.y-l.y,r.x-l.x)};};
+ const srcEyes=eyeGeometry(face.eyes),dstEyes=eyeGeometry(dest.eyes);
+ if(srcEyes&&dstEyes&&srcEyes.d>1&&dstEyes.d>1){
+ const scale=Math.max(.65*dest.width/face.width,Math.min(1.5*dest.width/face.width,dstEyes.d/srcEyes.d));
+ const angle=dstEyes.angle-srcEyes.angle;
+ ctx.save();ctx.translate(dstEyes.x,dstEyes.y);ctx.rotate(angle);ctx.scale(scale,scale);
+ ctx.drawImage(cut,a.x-srcEyes.x,a.y-srcEyes.y,a.w,a.h);ctx.restore();
+ }else ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
  } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
  }
