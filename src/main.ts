@@ -47,8 +47,14 @@ document.title = 'Nosia – v' + version;
 
  </div>
  @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:none"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
+ <section class="max-w-3xl mx-auto mt-6 rounded-2xl border border-stone-700 bg-stone-900 p-5">
+ <h2 class="font-bold mb-3">Шаблон на носията · тест</h2>
+ <input type="file" accept="image/png,image/webp" (change)="loadTemplate($event)" class="block max-w-full text-sm text-stone-300">
+ @if (templateUrl()) { <img [src]="templateUrl()" alt="Шаблон" class="max-h-64 mx-auto mt-4 object-contain"> }
+ <p class="text-xs text-stone-400 mt-3">Качи прозрачния шаблон със зелена риза. Засега тестваме преоцветяването, без промяна на лицето.</p>
+ </section>
  <div class="text-center mt-8">
- <button type="button" [disabled]="!preview()" (click)="notice.set(true)" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
+ <button type="button" [disabled]="!preview() || !templateUrl()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
  @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
  <p class="mt-5 text-xs text-stone-500">Изображението остава в твоя браузър.</p>
  </div>
@@ -56,7 +62,7 @@ document.title = 'Nosia – v' + version;
  <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
  <h2 class="font-bold mb-4">2. Герой в носия</h2>
  <div class="min-h-72 rounded-xl border border-stone-700 bg-stone-950 flex flex-col items-center justify-center text-center p-6">
- <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p><p class="text-xs text-stone-500 mt-2">AI обработката предстои</p>
+ @if (resultUrl()) { <img [src]="resultUrl()" alt="Преоцветена носия" class="max-h-96 max-w-full object-contain"><a [href]="resultUrl()" download="nosia.png" class="mt-4 rounded-lg bg-emerald-700 px-5 py-3">Свали PNG</a> } @else { <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p> }
  </div>
  <button type="button" disabled class="mt-4 rounded-xl border border-stone-700 px-5 py-3 text-stone-500 disabled:cursor-not-allowed">+ Генерирай друга поза</button><p class="mt-2 text-xs text-stone-500">Допълнителните пози ще се появяват под първия резултат.</p>
  </section>
@@ -67,6 +73,35 @@ document.title = 'Nosia – v' + version;
 })
 class App implements OnDestroy {
  readonly version = version;
+ templateUrl = signal('');
+ resultUrl = signal('');
+ private templateImage: HTMLImageElement | null = null;
+ private templateToken = 0;
+ loadTemplate(event: Event) {
+ const file=(event.target as HTMLInputElement).files?.[0]; if(!file)return;
+ const token=++this.templateToken;
+ const url=URL.createObjectURL(file), img=new Image();
+ img.onload=()=>{if(token!==this.templateToken){URL.revokeObjectURL(url);return;} if(this.templateUrl())URL.revokeObjectURL(this.templateUrl());this.templateImage=img;this.templateUrl.set(url);this.resultUrl.set('');};
+ img.onerror=()=>{URL.revokeObjectURL(url);this.error.set('Шаблонът не може да бъде прочетен.');};img.src=url;
+ }
+ renderCostume() {
+ const img=this.templateImage;if(!img)return;
+ const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
+ const frame=ctx.getImageData(0,0,canvas.width,canvas.height),d=frame.data;
+ const hex=this.color();const target=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+ const i=(y*canvas.width+x)*4;if(!d[i+3])continue;
+ const r=d[i],g=d[i+1],b=d[i+2];
+ if(g<r*1.15 || g<b*1.08 || g-r<12)continue;
+ // Restrict to central body and exclude the flag and boots in this experimental mask.
+ if(x<canvas.width*.22 || x>canvas.width*.78 || y<canvas.height*.25 || y>canvas.height*.65)continue;
+ const shade=g/145;
+ for(let c=0;c<3;c++)d[i+c]=Math.min(255,Math.round(target[c]*shade));
+ }
+ ctx.putImageData(frame,0,0);this.resultUrl.set(canvas.toDataURL('image/png'));
+ }
+
  preview = signal('');
  filename = signal('');
  error = signal('');
@@ -150,6 +185,6 @@ class App implements OnDestroy {
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
  clear() { this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
- ngOnDestroy() { this.clear(); }
+ ngOnDestroy() { this.clear(); ++this.templateToken; if(this.templateUrl())URL.revokeObjectURL(this.templateUrl()); }
 }
 bootstrapApplication(App).catch(console.error);
