@@ -137,7 +137,22 @@ class App implements OnDestroy {
  if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
- ctx.save();ctx.beginPath();ctx.ellipse(b.x+b.w/2,b.y+b.h/2,b.w/2,b.h/2,0,0,Math.PI*2);ctx.clip();ctx.drawImage(original,a.x,a.y,a.w,a.h,b.x,b.y,b.w,b.h);ctx.restore();
+ // Remove border-connected background in the head crop, retaining interior facial details.
+ const cut=document.createElement('canvas');cut.width=256;cut.height=Math.max(1,Math.round(256*a.h/a.w));
+ const g=cut.getContext('2d');if(!g)throw new Error('Не може да се обработи главата.');
+ g.drawImage(original,a.x,a.y,a.w,a.h,0,0,cut.width,cut.height);
+ const w=cut.width,h=cut.height, pixels=g.getImageData(0,0,w,h),p=pixels.data;
+ const seen=new Uint8Array(w*h),queue:number[]=[];
+ const samples:number[][]=[];
+ for(let y=0;y<h;y+=4)for(const x of [0,w-1]){const i=(y*w+x)*4;if(p[i+3]>100)samples.push([p[i],p[i+1],p[i+2]]);}
+ for(let x=0;x<w;x+=4){const i=x*4;if(p[i+3]>100)samples.push([p[i],p[i+1],p[i+2]]);}
+ const bg=(n:number)=>{const i=n*4;if(p[i+3]<32)return true;return samples.some(c=>Math.hypot(p[i]-c[0],p[i+1]-c[1],p[i+2]-c[2])<45);};
+ const add=(x:number,y:number)=>{if(x<0||y<0||x>=w||y>=h)return;const n=y*w+x;if(seen[n]||!bg(n))return;seen[n]=1;queue.push(n);};
+ for(let x=0;x<w;x++){add(x,0);add(x,h-1);}for(let y=0;y<h;y++){add(0,y);add(w-1,y);}
+ for(let k=0;k<queue.length;k++){const n=queue[k],x=n%w,y=Math.floor(n/w);add(x-1,y);add(x+1,y);add(x,y-1);add(x,y+1);}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=y*w+x;const radius=Math.hypot((x/w-.5)/.5,(y/h-.5)/.54);if(seen[n]||radius>1)p[n*4+3]=0;else if(radius>.94)p[n*4+3]=Math.round(p[n*4+3]*(1-radius)/.06);}
+ g.putImageData(pixels,0,0);
+ ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
  } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
  }
