@@ -70,6 +70,8 @@ document.title = 'Nosia – v' + version;
  <div class="min-h-72 rounded-xl border border-stone-700 bg-stone-950 flex flex-col items-center justify-center text-center p-6">
  @if (resultUrl()) { <img [src]="resultUrl()" alt="Преоцветена носия" class="max-h-96 max-w-full object-contain"><a [href]="resultUrl()" download="nosia.png" class="mt-4 rounded-lg bg-emerald-700 px-5 py-3">Свали PNG</a> } @else { <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p> }
  </div>
+ <label class="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" [checked]="debug()" (change)="debug.set($any($event.target).checked)"> Debug режим</label>
+ @if(debug()){<div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">@for(frame of debugFrames();track frame.label){<div class="rounded-lg border border-stone-700 p-3"><p class="text-xs mb-2">{{frame.label}}</p><img [src]="frame.url" [alt]="frame.label" class="w-full max-h-80 object-contain bg-stone-950"></div>}</div>}
  <button type="button" disabled class="mt-4 rounded-xl border border-stone-700 px-5 py-3 text-stone-500 disabled:cursor-not-allowed">+ Генерирай друга поза</button><p class="mt-2 text-xs text-stone-500">Допълнителните пози ще се появяват под първия резултат.</p>
  </section>
  </div>
@@ -98,6 +100,9 @@ class App implements OnDestroy {
  private segmenter() {
  return this.segmenterPromise ??= FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm").then(files=>ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"},runningMode:"IMAGE",outputCategoryMask:true,outputConfidenceMasks:false})).catch(e=>{this.segmenterPromise=undefined;throw e;});
  }
+ debug = signal(false);
+ debugFrames = signal<{label:string,url:string}[]>([]);
+ private debugFrame(label:string,canvas:HTMLCanvasElement){this.debugFrames.update(v=>[...v,{label,url:canvas.toDataURL('image/png')}]);}
  processing = signal(false);
  private detectorPromise?: Promise<FaceDetector>;
  private detector() {
@@ -105,7 +110,7 @@ class App implements OnDestroy {
  }
  async renderCostume() {
  const img=this.templateImage, source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
- this.processing.set(true);this.error.set('');
+ this.processing.set(true);this.error.set('');this.debugFrames.set([]);
  try {
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
@@ -141,9 +146,17 @@ class App implements OnDestroy {
  if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
+ const mark=(image:HTMLImageElement,box:typeof face,crop:typeof a,label:string)=>{
+ const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const g=c.getContext('2d');if(!g)return;
+ g.drawImage(image,0,0);g.lineWidth=Math.max(1,c.width/300);g.strokeStyle='#00ff88';g.strokeRect(box.originX,box.originY,box.width,box.height);g.strokeStyle='#ffcc00';g.strokeRect(crop.x,crop.y,crop.w,crop.h);
+ g.fillStyle='#00ffff';for(const eye of box.eyes){g.beginPath();g.arc(eye.x,eye.y,Math.max(2,c.width/180),0,Math.PI*2);g.fill();}this.debugFrame(label,c);
+ };
+ mark(original,face,a,'1. Оригинал – лице, очи и зона за изрязване');
+ mark(img,dest,b,'2. Шаблон – лице, очи и зона за поставяне');
  const cut=document.createElement('canvas');cut.width=256;cut.height=Math.max(1,Math.round(256*a.h/a.w));
  const g=cut.getContext('2d');if(!g)throw new Error('Не може да се обработи главата.');
  g.drawImage(original,a.x,a.y,a.w,a.h,0,0,cut.width,cut.height);
+ this.debugFrame("3. Изрязана глава преди AI",cut);
  const segmenter=await this.segmenter();
  const result=segmenter.segment(cut);
  const mask=result.categoryMask;
@@ -157,9 +170,10 @@ class App implements OnDestroy {
  const keep=category===1||category===3||(category===5&&y<cut.height*.7);
  if(!keep)pixels.data[(y*cut.width+x)*4+3]=0;else count++;
  }
+ const mc=document.createElement("canvas");mc.width=mw;mc.height=mh;const mg=mc.getContext("2d");if(mg){const md=mg.createImageData(mw,mh);const colors=[[0,0,0],[160,90,240],[255,180,90],[80,220,130],[230,70,70],[80,160,255]];for(let i=0;i<labels.length;i++){const c=colors[labels[i]]??[255,255,255];md.data.set([...c,255],i*4);}mg.putImageData(md,0,0);this.debugFrame("4. AI маска – лилаво: коса, зелено: лице, синьо: аксесоари",mc);}
  result.close();
  if(count<cut.width*cut.height*.12)throw new Error('AI моделът не успя да отдели главата. Опитай с по-ясно лице.');
- g.putImageData(pixels,0,0);
+ g.putImageData(pixels,0,0);this.debugFrame("5. Глава след AI сегментация",cut);
  const eyeGeometry=(eyes:{x:number,y:number}[])=>{if(eyes.length!==2)return null;const [l,r]=eyes;return {x:(l.x+r.x)/2,y:(l.y+r.y)/2,d:Math.hypot(r.x-l.x,r.y-l.y),angle:Math.atan2(r.y-l.y,r.x-l.x)};};
  const srcEyes=eyeGeometry(face.eyes),dstEyes=eyeGeometry(dest.eyes);
  if(srcEyes&&dstEyes&&srcEyes.d>1&&dstEyes.d>1){
@@ -168,6 +182,7 @@ class App implements OnDestroy {
  ctx.save();ctx.translate(dstEyes.x,dstEyes.y);ctx.rotate(angle);ctx.scale(scale,scale);
  ctx.drawImage(cut,a.x-srcEyes.x,a.y-srcEyes.y,a.w,a.h);ctx.restore();
  }else ctx.drawImage(cut,b.x,b.y,b.w,b.h);
+ this.debugFrame("6. Краен резултат",canvas);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
  } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
  }
