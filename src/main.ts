@@ -1,6 +1,7 @@
 import { Component, signal, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { version } from '../package.json';
+import packageInfo from '../package.json';
+const version = packageInfo.version;
 document.title = 'Nosia – v' + version;
 
 @Component({
@@ -26,6 +27,19 @@ document.title = 'Nosia – v' + version;
  @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до 20 MB</span> }
  </button>
  @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
+ @if (preview()) {
+ <div class="mt-5 border-t border-stone-700 pt-4">
+ <h3 class="font-semibold">Характерен цвят на героя</h3>
+ <div class="flex items-center gap-3 mt-3 flex-wrap">
+ <input type="color" aria-label="Цвят на ризата" [value]="color()" (input)="color.set($any($event.target).value)" class="w-12 h-10 cursor-pointer">
+ <span class="font-mono">{{color()}}</span>
+ @for (swatch of palette(); track swatch) {
+ <button type="button" [style.background-color]="swatch" [attr.aria-label]="'Избери '+swatch" [attr.aria-pressed]="color() === swatch" (click)="color.set(swatch)" class="w-9 h-9 rounded-lg border border-stone-500"></button>
+ }
+ </div>
+ <p class="text-xs text-stone-400 mt-2">Автоматично предложение за цвета на ризата. Можеш да го смениш.</p>
+ </div>
+ }
  @if (error()) { <p role="alert" class="mt-3 text-red-400 text-sm">{{error()}}</p> }
  </section>
 
@@ -55,7 +69,39 @@ class App implements OnDestroy {
  error = signal('');
  dragging = signal(false);
  notice = signal(false);
+ color = signal('#059669');
+ palette = signal<string[]>([]);
  private pending = 0;
+ private analyze(img: HTMLImageElement) {
+ const canvas = document.createElement('canvas');
+ const scale = Math.min(1, 180 / Math.max(img.naturalWidth,img.naturalHeight));
+ canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
+ canvas.height = Math.max(1,Math.round(img.naturalHeight*scale));
+ const ctx = canvas.getContext('2d'); if (!ctx) return;
+ ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ const w=canvas.width,h=canvas.height,d=ctx.getImageData(0,0,w,h).data;
+ const key=(r:number,g:number,b:number)=>[r,g,b].map(v=>Math.floor(v/32)).join(',');
+ const edges=new Map<string,number>();
+ const bins=new Map<string,{r:number,g:number,b:number,n:number,score:number}>();
+ for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+ if(x>1 && y>1 && x<w-2 && y<h-2) continue;
+ const i=(y*w+x)*4;if(d[i+3]<128)continue;
+ const k=key(d[i],d[i+1],d[i+2]);edges.set(k,(edges.get(k)||0)+1);
+ }
+ const edgeMax=Math.max(1,...edges.values());
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=(y*w+x)*4;if(d[i+3]<128)continue;
+ const r=d[i],g=d[i+1],b=d[i+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b),sat=(hi-lo)/Math.max(1,hi);
+ if(hi<55 || lo>225 || sat<.22)continue;
+ const skin=r>g && g>b && r-g<95 && g-b<75 && sat<.65;
+ const k=key(r,g,b),edge=(edges.get(k)||0)/edgeMax;
+ const center=1-.5*Math.abs(x/w-.5)-.5*Math.abs(y/h-.5);
+ const score=sat*center*(skin ? .2 : 1)*(edge > .45 ? .08 : 1);
+ const bin=bins.get(k)||{r:0,g:0,b:0,n:0,score:0};bin.r+=r;bin.g+=g;bin.b+=b;bin.n++;bin.score+=score;bins.set(k,bin);
+ }
+ const colors=[...bins.values()].sort((a,b)=>b.score-a.score).slice(0,6).map(v=>'#'+[v.r,v.g,v.b].map(c=>Math.round(c/v.n).toString(16).padStart(2,'0')).join(''));
+ this.palette.set(colors);this.color.set(colors[0]||'#059669');
+ }
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
  choose(file: File | null | undefined) {
@@ -66,12 +112,12 @@ class App implements OnDestroy {
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.preview.set(url); this.filename.set(file.name); };
+ img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.preview.set(url); this.filename.set(file.name); this.analyze(img); };
  img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.error.set(''); this.notice.set(false); }
+ clear() { ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
  ngOnDestroy() { this.clear(); }
 }
 bootstrapApplication(App).catch(console.error);
