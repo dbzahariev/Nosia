@@ -22,8 +22,8 @@ document.title = 'Nosia – v' + version;
  <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
  <h2 class="font-bold mb-4">1. Оригинално изображение</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
- <button type="button" (click)="picker.click()" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
- @if (preview()) { <img [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
+ <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? 'crosshair' : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
+ @if (preview()) { <img (click)="pickPixel($event)" [style.cursor]="picking() ? 'crosshair' : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
  @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до 20 MB</span> }
  </button>
  @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
@@ -33,6 +33,8 @@ document.title = 'Nosia – v' + version;
  <div class="flex items-center gap-3 mt-3 flex-wrap">
  <input type="color" aria-label="Цвят на ризата" [value]="color()" (input)="color.set($any($event.target).value)" class="w-12 h-10 cursor-pointer">
  <span class="font-mono">{{color()}}</span>
+ <button type="button" (click)="picking.set(!picking())" [attr.aria-pressed]="picking()" class="flex items-center gap-2 rounded-lg border border-stone-600 px-3 py-2 hover:border-emerald-400" [class.text-emerald-400]="picking()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M3 21l3-1 12-12a2.8 2.8 0 0 0-4-4L2 16v5z"/></svg>Пипетка</button>
+ @if (picking()) { <span class="text-sm text-emerald-400">Натисни върху желания пиксел от снимката.</span> }
  @for (swatch of palette(); track swatch) {
  <button type="button" [style.background-color]="swatch" [attr.aria-label]="'Избери '+swatch" [attr.aria-pressed]="color() === swatch" (click)="color.set(swatch)" class="w-9 h-9 rounded-lg border border-stone-500"></button>
  }
@@ -71,6 +73,22 @@ class App implements OnDestroy {
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
+ picking = signal(false);
+ pickPixel(event: MouseEvent) {
+ if (!this.picking()) return;
+ event.stopPropagation();
+ const img = event.currentTarget as HTMLImageElement;
+ const rect = img.getBoundingClientRect();
+ const x = Math.min(img.naturalWidth-1, Math.max(0, Math.floor((event.clientX-rect.left)*img.naturalWidth/rect.width)));
+ const y = Math.min(img.naturalHeight-1, Math.max(0, Math.floor((event.clientY-rect.top)*img.naturalHeight/rect.height)));
+ const canvas = document.createElement('canvas'); canvas.width=1; canvas.height=1;
+ const ctx=canvas.getContext('2d'); if(!ctx)return;
+ ctx.drawImage(img,x,y,1,1,0,0,1,1);
+ const d=ctx.getImageData(0,0,1,1).data;
+ if(d[3]===0)return;
+ this.color.set('#'+Array.from(d.slice(0,3)).map(v=>v.toString(16).padStart(2,'0')).join(''));
+ this.picking.set(false);
+ }
  private pending = 0;
  private analyze(img: HTMLImageElement) {
  const canvas = document.createElement('canvas');
@@ -92,14 +110,16 @@ class App implements OnDestroy {
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
  const i=(y*w+x)*4;if(d[i+3]<128)continue;
  const r=d[i],g=d[i+1],b=d[i+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b),sat=(hi-lo)/Math.max(1,hi);
- if(hi<55 || lo>225 || sat<.22)continue;
+ if(lo>245)continue;
  const skin=r>g && g>b && r-g<95 && g-b<75 && sat<.65;
  const k=key(r,g,b),edge=(edges.get(k)||0)/edgeMax;
  const center=1-.5*Math.abs(x/w-.5)-.5*Math.abs(y/h-.5);
- const score=sat*center*(skin ? .2 : 1)*(edge > .45 ? .08 : 1);
+ const score=Math.max(.04,sat)*center*(skin ? .2 : 1)*(edge > .45 ? .08 : 1);
  const bin=bins.get(k)||{r:0,g:0,b:0,n:0,score:0};bin.r+=r;bin.g+=g;bin.b+=b;bin.n++;bin.score+=score;bins.set(k,bin);
  }
- const colors=[...bins.values()].sort((a,b)=>b.score-a.score).slice(0,6).map(v=>'#'+[v.r,v.g,v.b].map(c=>Math.round(c/v.n).toString(16).padStart(2,'0')).join(''));
+ const ranked=[...bins.values()].sort((a,b)=>b.score-a.score);
+ const neutral=ranked.filter(v=>{const hi=Math.max(v.r,v.g,v.b)/v.n,lo=Math.min(v.r,v.g,v.b)/v.n;return hi<150 && (hi<55 || (hi-lo)/Math.max(1,hi)<.25);}).sort((a,b)=>b.n-a.n).slice(0,2);
+ const colors=[...new Set([...ranked.slice(0,6),...neutral])].map(v=>'#'+[v.r,v.g,v.b].map(c=>Math.round(c/v.n).toString(16).padStart(2,'0')).join(''));
  this.palette.set(colors);this.color.set(colors[0]||'#059669');
  }
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
@@ -107,7 +127,7 @@ class App implements OnDestroy {
  choose(file: File | null | undefined) {
  if (!file) return;
  const token = ++this.pending;
- this.error.set(''); this.notice.set(false);
+ this.error.set(''); this.notice.set(false); this.picking.set(false);
  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
@@ -117,7 +137,7 @@ class App implements OnDestroy {
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
+ clear() { this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
  ngOnDestroy() { this.clear(); }
 }
 bootstrapApplication(App).catch(console.error);
