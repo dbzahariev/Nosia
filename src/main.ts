@@ -1,4 +1,4 @@
-import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
 import { Component, signal, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
@@ -94,6 +94,10 @@ class App implements OnDestroy {
  img.onerror=()=>{if(token===this.templateToken)this.error.set('Шаблонът не може да бъде прочетен.');};
  img.src=pose;
  }
+ private segmenterPromise?: Promise<ImageSegmenter>;
+ private segmenter() {
+ return this.segmenterPromise ??= FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm").then(files=>ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite"},runningMode:"IMAGE",outputCategoryMask:true,outputConfidenceMasks:false})).catch(e=>{this.segmenterPromise=undefined;throw e;});
+ }
  processing = signal(false);
  private detectorPromise?: Promise<FaceDetector>;
  private detector() {
@@ -137,20 +141,24 @@ class App implements OnDestroy {
  if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
- // Remove border-connected background in the head crop, retaining interior facial details.
  const cut=document.createElement('canvas');cut.width=256;cut.height=Math.max(1,Math.round(256*a.h/a.w));
  const g=cut.getContext('2d');if(!g)throw new Error('Не може да се обработи главата.');
  g.drawImage(original,a.x,a.y,a.w,a.h,0,0,cut.width,cut.height);
- const w=cut.width,h=cut.height, pixels=g.getImageData(0,0,w,h),p=pixels.data;
- const seen=new Uint8Array(w*h),queue:number[]=[];
- const samples:number[][]=[];
- for(let y=0;y<h;y+=4)for(const x of [0,w-1]){const i=(y*w+x)*4;if(p[i+3]>100)samples.push([p[i],p[i+1],p[i+2]]);}
- for(let x=0;x<w;x+=4){const i=x*4;if(p[i+3]>100)samples.push([p[i],p[i+1],p[i+2]]);}
- const bg=(n:number)=>{const i=n*4;if(p[i+3]<32)return true;return samples.some(c=>Math.hypot(p[i]-c[0],p[i+1]-c[1],p[i+2]-c[2])<45);};
- const add=(x:number,y:number)=>{if(x<0||y<0||x>=w||y>=h)return;const n=y*w+x;if(seen[n]||!bg(n))return;seen[n]=1;queue.push(n);};
- for(let x=0;x<w;x++){add(x,0);add(x,h-1);}for(let y=0;y<h;y++){add(0,y);add(w-1,y);}
- for(let k=0;k<queue.length;k++){const n=queue[k],x=n%w,y=Math.floor(n/w);add(x-1,y);add(x+1,y);add(x,y-1);add(x,y+1);}
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=y*w+x;const radius=Math.hypot((x/w-.5)/.5,(y/h-.5)/.54);if(seen[n]||radius>1)p[n*4+3]=0;else if(radius>.94)p[n*4+3]=Math.round(p[n*4+3]*(1-radius)/.06);}
+ const segmenter=await this.segmenter();
+ const result=segmenter.segment(cut);
+ const mask=result.categoryMask;
+ if(!mask){result.close();throw new Error('AI моделът не върна маска.');}
+ const labels=mask.getAsUint8Array(),mw=mask.width,mh=mask.height;
+ const pixels=g.getImageData(0,0,cut.width,cut.height);
+ let count=0;
+ for(let y=0;y<cut.height;y++)for(let x=0;x<cut.width;x++){
+ const category=labels[Math.floor(y*mh/cut.height)*mw+Math.floor(x*mw/cut.width)];
+ // Hair (1), face skin (3), accessories (5) within the detected head crop.
+ const keep=category===1||category===3||category===5;
+ if(!keep)pixels.data[(y*cut.width+x)*4+3]=0;else count++;
+ }
+ result.close();
+ if(count<cut.width*cut.height*.12)throw new Error('AI моделът не успя да отдели главата. Опитай с по-ясно лице.');
  g.putImageData(pixels,0,0);
  ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
