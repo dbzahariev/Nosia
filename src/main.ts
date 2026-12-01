@@ -7,7 +7,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
  <main class="min-h-screen bg-stone-950 text-stone-100">
  <div class="h-2 bg-gradient-to-r from-white via-emerald-600 to-red-600"></div>
  <header class="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between border-b border-stone-800">
- <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><span class="text-xs text-stone-400">v0.2.0</span>
+ <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><span class="text-xs text-stone-400">v0.3.0</span>
  </header>
  <section class="max-w-6xl mx-auto px-6 py-12">
  <div class="text-center mb-10">
@@ -15,7 +15,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
  <h1 class="text-4xl md:text-5xl font-black mt-4">Облечи героя си в носия</h1>
  <p class="text-stone-400 mt-4">Дай български дух на любимия си герой.</p>
  </div>
- <div class="grid md:grid-cols-2 gap-6">
+ <div class="grid gap-6 max-w-3xl mx-auto">
  <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
  <h2 class="font-bold mb-4">1. Оригинално изображение</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
@@ -26,17 +26,21 @@ import { bootstrapApplication } from '@angular/platform-browser';
  @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
  @if (error()) { <p role="alert" class="mt-3 text-red-400 text-sm">{{error()}}</p> }
  </section>
- <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
- <h2 class="font-bold mb-4">2. Герой в носия</h2>
- <div class="min-h-72 rounded-xl border border-stone-700 bg-stone-950 flex flex-col items-center justify-center text-center p-6">
- <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p><p class="text-xs text-stone-500 mt-2">AI обработката предстои</p>
- </div>
- </section>
+
  </div>
  <div class="text-center mt-8">
  <button type="button" [disabled]="!preview()" (click)="notice.set(true)" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
  @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
  <p class="mt-5 text-xs text-stone-500">Изображението остава в твоя браузър.</p>
+ </div>
+ <div class="max-w-3xl mx-auto mt-8">
+ <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
+ <h2 class="font-bold mb-4">2. Герой в носия</h2>
+ <div class="min-h-72 rounded-xl border border-stone-700 bg-stone-950 flex flex-col items-center justify-center text-center p-6">
+ <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p><p class="text-xs text-stone-500 mt-2">AI обработката предстои</p>
+ </div>
+ <button type="button" disabled class="mt-4 rounded-xl border border-stone-700 px-5 py-3 text-stone-500 disabled:cursor-not-allowed">+ Генерирай друга поза</button><p class="mt-2 text-xs text-stone-500">Допълнителните пози ще се появяват под първия резултат.</p>
+ </section>
  </div>
  </section>
  <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇</footer>
