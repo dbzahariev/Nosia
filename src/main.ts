@@ -121,9 +121,20 @@ class App implements OnDestroy {
  ctx.putImageData(frame,0,0);
  const original=new Image();original.src=source;await original.decode();
  const detector=await this.detector();
- const face=detector.detect(original).detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0]?.boundingBox;
- const dest=detector.detect(img).detections[0]?.boundingBox;
- if(!face || !dest)throw new Error('Не е открито човешко лице в оригинала или шаблона.');
+ const detectHead=(image:HTMLImageElement)=>{
+ const scan=(x:number,y:number,w:number,h:number)=>{
+ const c=document.createElement('canvas');const scale=Math.min(3,768/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));const g=c.getContext('2d');if(!g)return undefined;
+ g.drawImage(image,x,y,w,h,0,0,c.width,c.height);
+ const b=detector.detect(c).detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0]?.boundingBox;
+ return b?{originX:x+b.originX*w/c.width,originY:y+b.originY*h/c.height,width:b.width*w/c.width,height:b.height*h/c.height}:undefined;
+ };
+ const w=image.naturalWidth,h=image.naturalHeight;
+ return scan(0,0,w,h)??scan(0,0,w,h*.5)??scan(w*.2,0,w*.6,h*.4)??scan(0,h*.1,w,h*.45);
+ };
+ const face=detectHead(original);
+ if(!face)throw new Error('Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.');
+ const dest=detectHead(img);
+ if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
  ctx.save();ctx.beginPath();ctx.ellipse(b.x+b.w/2,b.y+b.h/2,b.w/2,b.h/2,0,0,Math.PI*2);ctx.clip();ctx.drawImage(original,a.x,a.y,a.w,a.h,b.x,b.y,b.w,b.h);ctx.restore();
