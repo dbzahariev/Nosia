@@ -48,10 +48,15 @@ document.title = 'Nosia – v' + version;
  </div>
  @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:none"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
  <section class="max-w-3xl mx-auto mt-6 rounded-2xl border border-stone-700 bg-stone-900 p-5">
- <h2 class="font-bold mb-3">Шаблон на носията · тест</h2>
- <input type="file" accept="image/png,image/webp" (change)="loadTemplate($event)" class="block max-w-full text-sm text-stone-300">
- @if (templateUrl()) { <img [src]="templateUrl()" alt="Шаблон" class="max-h-64 mx-auto mt-4 object-contain"> }
- <p class="text-xs text-stone-400 mt-3">Качи прозрачния шаблон със зелена риза. Засега тестваме преоцветяването, без промяна на лицето.</p>
+ <h2 class="font-bold mb-3">Избери носия</h2>
+ <div class="grid grid-cols-3 sm:grid-cols-5 gap-3">
+ @for (pose of poses; track pose) {
+ <button type="button" (click)="selectTemplate(pose)" [attr.aria-pressed]="selectedPose() === pose" [class.ring-2]="selectedPose() === pose" class="rounded-xl border border-stone-700 ring-emerald-400 p-2 hover:border-emerald-400">
+ <img [src]="pose" alt="Носия" class="h-28 w-full object-contain"><span class="text-xs">Поза {{$index + 1}}</span>
+ </button>
+ }
+ </div>
+ <p class="text-xs text-stone-400 mt-3">Избраният цвят се прилага върху бялата риза. Засега лицето остава от шаблона.</p>
  </section>
  <div class="text-center mt-8">
  <button type="button" [disabled]="!preview() || !templateUrl()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">Облечи в носия</button>
@@ -77,12 +82,16 @@ class App implements OnDestroy {
  resultUrl = signal('');
  private templateImage: HTMLImageElement | null = null;
  private templateToken = 0;
- loadTemplate(event: Event) {
- const file=(event.target as HTMLInputElement).files?.[0]; if(!file)return;
+ readonly poses = [1,2,3,4,5].map(n=>'templates/pose-0'+n+'.png');
+ selectedPose = signal('');
+ constructor() { this.selectTemplate(this.poses[0]); }
+ selectTemplate(pose: string) {
  const token=++this.templateToken;
- const url=URL.createObjectURL(file), img=new Image();
- img.onload=()=>{if(token!==this.templateToken){URL.revokeObjectURL(url);return;} if(this.templateUrl())URL.revokeObjectURL(this.templateUrl());this.templateImage=img;this.templateUrl.set(url);this.resultUrl.set('');};
- img.onerror=()=>{URL.revokeObjectURL(url);this.error.set('Шаблонът не може да бъде прочетен.');};img.src=url;
+ this.selectedPose.set(pose); this.templateImage=null; this.templateUrl.set(''); this.resultUrl.set('');
+ const img=new Image();
+ img.onload=()=>{if(token!==this.templateToken)return;this.templateImage=img;this.templateUrl.set(pose);};
+ img.onerror=()=>{if(token===this.templateToken)this.error.set('Шаблонът не може да бъде прочетен.');};
+ img.src=pose;
  }
  renderCostume() {
  const img=this.templateImage;if(!img)return;
@@ -93,11 +102,13 @@ class App implements OnDestroy {
  for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
  const i=(y*canvas.width+x)*4;if(!d[i+3])continue;
  const r=d[i],g=d[i+1],b=d[i+2];
- if(g<r*1.15 || g<b*1.08 || g-r<12)continue;
- // Restrict to central body and exclude the flag and boots in this experimental mask.
- if(x<canvas.width*.22 || x>canvas.width*.78 || y<canvas.height*.25 || y>canvas.height*.65)continue;
- const shade=g/145;
- for(let c=0;c<3;c++)d[i+c]=Math.min(255,Math.round(target[c]*shade));
+ const nx=x/canvas.width,ny=y/canvas.height;
+ // Approximate shirt-only region; exclude flag, face, scarf and trousers.
+ if(nx<.09 || nx>.82 || ny<.235 || ny>.50)continue;
+ const hi=Math.max(r,g,b),lo=Math.min(r,g,b);
+ if(lo<105 || hi-lo>48 || r-b>42)continue;
+ const shade=(r+g+b)/765;
+ for(let c=0;c<3;c++)d[i+c]=Math.round(target[c]*shade);
  }
  ctx.putImageData(frame,0,0);this.resultUrl.set(canvas.toDataURL('image/png'));
  }
@@ -179,12 +190,12 @@ class App implements OnDestroy {
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.preview.set(url); this.filename.set(file.name); this.analyze(img); };
+ img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); };
  img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
- ngOnDestroy() { this.clear(); ++this.templateToken; if(this.templateUrl())URL.revokeObjectURL(this.templateUrl()); }
+ clear() { this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
+ ngOnDestroy() { this.clear(); ++this.templateToken;  }
 }
 bootstrapApplication(App).catch(console.error);

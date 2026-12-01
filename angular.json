@@ -15,7 +15,13 @@
             "styles": [
               "src/styles.css"
             ],
-            "outputPath": "dist/nosia"
+            "outputPath": "dist/nosia",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ]
           }
         },
         "serve": {
