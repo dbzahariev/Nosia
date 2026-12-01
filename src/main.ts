@@ -114,9 +114,10 @@ class App implements OnDestroy {
  // Approximate shirt-only region; exclude flag, face, scarf and trousers.
  if(this.selectedPose() === this.poses[1] ? (nx<.115 || nx>.875 || ny<.16 || ny>.345) : (nx<.09 || nx>.82 || ny<.235 || ny>.50))continue;
  const hi=Math.max(r,g,b),lo=Math.min(r,g,b);
- if(lo<105 || hi-lo>48 || r-b>42)continue;
+ if(lo<48 || hi-lo>Math.max(28,hi*.25) || r-b>42)continue;
  const shade=(r+g+b)/765;
- for(let c=0;c<3;c++)d[i+c]=Math.round(target[c]*shade);
+ const strength=Math.min(1,Math.max(0,(lo-48)/45));
+ for(let c=0;c<3;c++)d[i+c]=Math.round(d[i+c]*(1-strength)+target[c]*shade*strength);
  }
  ctx.putImageData(frame,0,0);
  const original=new Image();original.src=source;await original.decode();
@@ -135,7 +136,7 @@ class App implements OnDestroy {
  if(!face)throw new Error('Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.');
  const dest=detectHead(img);
  if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
- const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
+ const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.48)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
  // Remove border-connected background in the head crop, retaining interior facial details.
  const cut=document.createElement('canvas');cut.width=256;cut.height=Math.max(1,Math.round(256*a.h/a.w));
@@ -146,12 +147,14 @@ class App implements OnDestroy {
  const samples:number[][]=[];
  for(let y=0;y<h;y+=4)for(const x of [0,w-1]){const i=(y*w+x)*4;if(p[i+3]>100)samples.push([p[i],p[i+1],p[i+2]]);}
  for(let x=0;x<w;x+=4){const i=x*4;if(p[i+3]>100)samples.push([p[i],p[i+1],p[i+2]]);}
- const bg=(n:number)=>{const i=n*4;if(p[i+3]<32)return true;return samples.some(c=>Math.hypot(p[i]-c[0],p[i+1]-c[1],p[i+2]-c[2])<45);};
+ const bg=(n:number)=>{const i=n*4;if(p[i+3]<32)return true;const x=n%w,y=Math.floor(n/w);if(x>w*.25&&x<w*.75&&y>h*.25&&y<h*.83)return false;return samples.some(c=>Math.hypot(p[i]-c[0],p[i+1]-c[1],p[i+2]-c[2])<38);};
  const add=(x:number,y:number)=>{if(x<0||y<0||x>=w||y>=h)return;const n=y*w+x;if(seen[n]||!bg(n))return;seen[n]=1;queue.push(n);};
  for(let x=0;x<w;x++){add(x,0);add(x,h-1);}for(let y=0;y<h;y++){add(0,y);add(w-1,y);}
  for(let k=0;k<queue.length;k++){const n=queue[k],x=n%w,y=Math.floor(n/w);add(x-1,y);add(x+1,y);add(x,y-1);add(x,y+1);}
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=y*w+x;const radius=Math.hypot((x/w-.5)/.5,(y/h-.5)/.54);if(seen[n]||radius>1)p[n*4+3]=0;else if(radius>.94)p[n*4+3]=Math.round(p[n*4+3]*(1-radius)/.06);}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=y*w+x;const radius=Math.hypot((x/w-.5)/.5,(y/h-.5)/.54);const i=n*4;const collar=y>h*.72&&p[i+1]>p[i]*1.18&&p[i+1]>p[i+2]*1.12;if(seen[n]||radius>1||collar)p[i+3]=0;else if(radius>.94)p[n*4+3]=Math.round(p[n*4+3]*(1-radius)/.06);}
  g.putImageData(pixels,0,0);
+ // Remove the template head before drawing the new head; preserve the collar below the detected face.
+ ctx.save();ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.ellipse(b.x+b.w*.5,b.y+b.h*.48,b.w*.46,b.h*.48,0,0,Math.PI*2);ctx.fill();ctx.restore();
  ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
  } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
