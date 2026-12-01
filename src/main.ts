@@ -52,7 +52,7 @@ document.title = 'Nosia – v' + version;
  <div class="grid grid-cols-2 gap-3">
  @for (pose of poses; track pose) {
  <button type="button" (click)="selectTemplate(pose)" [attr.aria-pressed]="selectedPose() === pose" [class.ring-2]="selectedPose() === pose" class="rounded-xl border border-stone-700 ring-emerald-400 p-2 hover:border-emerald-400">
- <img [src]="pose" alt="Носия" class="h-28 w-full object-contain"><span class="text-xs">Action {{$index + 1}}</span>
+ <span class="block font-semibold mb-2">{{$index === 0 ? "Знаменосец" : "Хороиграч"}}</span><img [src]="pose" [alt]="$index === 0 ? 'Знаменосец' : 'Хороиграч'" class="h-28 w-full object-contain">
  </button>
  }
  </div>
