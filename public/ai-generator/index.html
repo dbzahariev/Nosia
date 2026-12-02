@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOSIA – AI генериране</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .navbar-brand { color: #e8e8f0; }
+    .tool-page-header .icon { font-size: 1.8rem; }
+    .prompt-label, .form-group label { color: #b7b7cb; }
+    .prompt-card textarea { min-height: 110px; }
+    .parameter-action { display:flex; flex-direction:column; gap:.65rem; }
+    #loadModels { display:inline-flex; }
+    #downloadImage { display:inline-flex; justify-content:center; text-align:center; background:rgba(36,214,200,.12); border:1px solid rgba(36,214,200,.35); color:#75e8df; border-radius:10px; padding:.7rem 1rem; font-weight:700; }
+    #downloadImage[hidden] { display:none; }
+    .model-note { color:#b6b6c8; font-size:.86rem; line-height:1.6; }
+    .internal-source { display:none !important; }
+    @media(max-width:700px){.status-row{align-items:flex-start}.parameter-action{order:2}.parameter-fields{order:1}}
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="../" class="navbar-brand"><span class="brand-icon">🇧🇬</span> NOSIA</a>
+      <div class="navbar-links"><a href="../">Към NOSIA</a><a href="./" class="active">AI генериране</a></div>
+    </div>
+  </nav>
+
+  <main class="tool-page">
+    <a href="../" class="back-link">← Назад към NOSIA</a>
+    <div class="tool-page-header">
+      <div class="icon">✨</div>
+      <div>
+        <h1>Генериране от текст</h1>
+        <p>Създай изображение по описание със Stable Diffusion 1.5</p>
+      </div>
+    </div>
+
+    <div class="status-card" aria-live="polite">
+      <div class="status-row">
+        <span class="status-badge info" id="statusBadge">ГОТОВОСТ</span>
+        <span class="status-msg" id="readyState">Очаква зареждане</span>
+        <span class="backend-badge remote" id="cacheState">моделът не е зареден</span>
+        <button type="button" class="backend-toggle" id="loadModels">Зареди модела</button>
+        <button type="button" class="cache-clear" id="clearCache">Изчисти кеша</button>
+      </div>
+      <div class="progress-wrap hidden" id="progressWrap">
+        <div class="progress-meta"><span id="progressLabel">Подготовка...</span><span id="progressMeta">--</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="model-list">
+        <div class="model-item"><span class="dot pending" id="dot-runtime"></span>ONNX Runtime</div>
+        <div class="model-item"><span class="dot pending" id="dot-model"></span>Модел Stable Diffusion 1.5</div>
+        <div class="model-item"><span class="dot pending" id="dot-generate"></span>Генериране на изображение</div>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      <span class="bi">ℹ️</span>
+      <p>Обработката се извършва локално в браузъра чрез WebGPU. При първото зареждане се изтеглят около 2.13 GB файлове от <a href="https://huggingface.co/endman100/stable-diffusion-v1-5-onnx" target="_blank" rel="noopener">модела Stable Diffusion 1.5</a>. Файловете се кешират в браузъра и няма нужда да се теглят отново при следващо посещение, освен ако не изчистиш кеша. Снимките и prompt-ът не се изпращат към външен сървър за генериране.</p>
+    </div>
+
+    <section class="card prompt-card">
+      <div class="card-title">Описание на изображението</div>
+      <label class="prompt-label" for="prompt">Положителен prompt</label>
+      <textarea id="prompt" rows="5" placeholder="Опиши подробно какво искаш да генерираш...">A powerful Bulgarian wrestler wearing an authentic traditional Bulgarian folk costume, richly embroidered black red and white vest, standing proudly with both arms raised in victory, realistic photography, detailed fabric texture, stadium arena background, dramatic cinematic lighting</textarea>
+      <label class="prompt-label" for="negative">Отрицателен prompt</label>
+      <textarea id="negative" rows="3" placeholder="Какво да избягва моделът...">blurry, low quality, distorted anatomy, extra arms, extra fingers, deformed hands, bad proportions, watermark, text, logo</textarea>
+    </section>
+
+    <section class="card parameter-card">
+      <div class="card-title">Настройки</div>
+      <div class="mode-row" role="radiogroup" aria-label="Режим на генериране">
+        <label class="mode-option"><input type="radio" name="mode" value="txt2img" checked><span>Текст към изображение</span></label>
+      </div>
+      <div class="parameter-layout">
+        <div class="parameter-fields">
+          <div class="form-row">
+            <div class="form-group compact"><label for="seed">Seed (-1 = случаен)</label><input id="seed" type="number" value="-1"></div>
+            <div class="form-group compact"><label for="sampler">Sampler</label><select id="sampler"><option value="ddim" selected>DDIM</option></select></div>
+            <div class="form-group compact"><label for="steps">Стъпки</label><input id="steps" type="number" min="8" max="60" value="25"></div>
+            <div class="form-group compact"><label for="width">Ширина</label><input id="width" type="number" min="128" max="1024" step="64" value="512"></div>
+            <div class="form-group compact"><label for="height">Височина</label><input id="height" type="number" min="128" max="1024" step="64" value="512"></div>
+            <div class="form-group compact"><label for="guidance">CFG Scale</label><input id="guidance" type="number" min="1" max="12" step=".5" value="7.5"></div>
+            <div class="form-group compact" hidden><label for="strength">Denoise Strength</label><input id="strength" type="number" min=".05" max="1" step=".05" value=".65"></div>
+            <div class="form-group compact"><label for="batchCount">Брой изображения</label><input id="batchCount" type="number" min="1" max="4" step="1" value="1"></div>
+            <div class="form-group compact" hidden><label for="sourceFit">Source Fit</label><select id="sourceFit"><option value="pad" selected>Padding</option></select></div>
+            <div class="form-group compact" hidden><label for="maskBlur">Mask Blur</label><input id="maskBlur" type="number" min="0" max="32" value="0"></div>
+            <label class="checkbox-option" hidden><input id="invertMask" type="checkbox"><span>Invert Mask</span></label>
+          </div>
+        </div>
+        <div class="parameter-action">
+          <button class="btn btn-primary" id="generate" type="button" disabled>✨ Генерирай</button>
+          <a id="downloadImage" hidden download="nosia-generated.png">Свали изображението · PNG</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="image-compare-grid">
+      <section class="card image-card">
+        <div class="card-title">Резултат</div>
+        <div class="canvas-frame"><canvas id="canvas" width="512" height="512"></canvas></div>
+      </section>
+      <section class="card log-card">
+        <div class="card-title">Информация за процеса</div>
+        <pre id="status">Избери „Зареди модела“, за да започнеш.</pre>
+        <p class="model-note">Съвет: започни с 512 × 512 и 20–25 стъпки. По-големите размери и повече стъпки изискват повече видеопамет и време.</p>
+      </section>
+    </div>
+
+    <div class="internal-source" aria-hidden="true">
+      <input id="sourceImage" type="file" accept="image/*">
+      <input id="brushSize" type="range" min="6" max="96" value="32">
+      <button id="clearMask" type="button"></button>
+      <div id="sourceFrame"><canvas id="sourceCanvas" width="512" height="512"></canvas><canvas id="maskCanvas" width="512" height="512"></canvas><div id="sourcePlaceholder"></div></div>
+    </div>
+  </main>
+
+  <script type="module" src="./index.js"></script>
+</body>
+</html>
