@@ -36,20 +36,20 @@ document.title = 'Nosia – v' + version;
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center max-w-7xl mx-auto">
- <span class="text-3xl font-black tracking-[.25em] text-lime-300">NOSIA</span><span class="text-xs text-green-300">v{{version}} · UI PREVIEW</span>
+ <span class="text-3xl font-black tracking-[.25em] text-[#a8cf72]">NOSIA</span><span class="text-xs text-green-300">v{{version}} · UI PREVIEW</span>
  </header>
  <section class="max-w-6xl mx-auto px-5 py-8">
  <div class="text-center mb-8">
- <div class="text-lime-400 tracking-[.5em] text-xl" aria-hidden="true">◆ ◇ ◆ ◇ ◆ ◇ ◆</div>
+ <svg viewBox="0 0 280 32" class="w-64 max-w-full mx-auto" aria-hidden="true"><defs><pattern id="folk" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 16h6v-4h6V8h6V4h10V0h4v4h10v4h6v4h6v4h2v4h-8v4h-6v4H32v4h-4v-4H18v-4h-6v-4H6v-4Z" fill="#47944e"/><path d="M18 16l12-10 12 10-12 10Z" fill="#000a03"/><path d="M24 16l6-6 6 6-6 6Z" fill="#c9a65b"/><path d="M0 0h8v4H4v4H0M56 32h-8v-4h4v-4h4" fill="#c9a65b"/></pattern></defs><rect width="280" height="32" fill="url(#folk)"/></svg>
  <p class="text-xs tracking-[.3em] text-amber-300 mt-4">БЪЛГАРСКИ ДУХ · БОЙНА АРЕНА</p>
- <h1 class="text-4xl md:text-6xl font-black text-lime-300 mt-3">Фолклорна арена</h1>
+ <h1 class="text-4xl md:text-6xl font-black text-[#a8cf72] mt-3">Фолклорна арена</h1>
  <p class="text-green-200 mt-3">Влез в арената. Създай своя герой.</p>
  </div>
  <div class="grid md:grid-cols-2 gap-5">
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5 flex flex-col">
  <h2 class="text-lime-300 font-bold tracking-wider mb-4">01 / ТВОЯТ ГЕРОЙ</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
- <button type="button" (click)="picking() ? null : picker.click()" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" class="w-full min-h-64 rounded-lg border-2 border-dashed border-green-700 hover:border-lime-400 bg-black/20 flex flex-col items-center justify-center p-4">
+ <button type="button" (click)="picking() ? null : picker.click()" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" class="w-full flex-1 min-h-64 rounded-lg border-2 border-dashed border-green-700 hover:border-lime-400 bg-black/20 flex flex-col items-center justify-center p-4">
  @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
  @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
@@ -59,7 +59,7 @@ document.title = 'Nosia – v' + version;
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
  <h2 class="text-lime-300 font-bold tracking-wider mb-4">02 / ИЗБЕРИ ПОЗА</h2>
  <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
- <button type="button" aria-pressed="true" class="rounded-lg border-2 border-lime-400 bg-[#47944e] p-3 shadow-[0_0_18px_#74d94c44]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-[#000a03] font-bold text-sm mt-2">Знаменосец</span></button>
+ <button type="button" aria-pressed="true" class="rounded-lg border-2 border-[#8bc76a] p-3 shadow-[0_0_22px_#47944e66] bg-gradient-to-b from-[#47944e] to-[#153a24]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-green-50 font-bold text-sm mt-2">Знаменосец</span></button>
  @for(name of ['Хороиграч','Поза 1','Поза 2','Поза 3'];track name){<button disabled type="button" class="rounded-lg border border-green-800 bg-black/20 p-3 text-green-400/60"><span class="flex h-32 items-center justify-center text-4xl">◇</span><span class="block text-sm">{{name}}</span><span class="text-[10px]">Очаквайте скоро</span></button>}
  </div>
  </section>
