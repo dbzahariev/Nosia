@@ -35,10 +35,10 @@ document.title = 'Nosia – v' + version;
  selector: 'app-root',
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
- <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center max-w-7xl mx-auto">
+ <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
  <span class="text-3xl font-black tracking-[.25em] text-[#a8cf72]">NOSIA</span><span class="text-xs text-green-300">v{{version}} · UI PREVIEW</span>
  </header>
- <section class="max-w-6xl mx-auto px-5 py-8">
+ <section class="w-full px-5 py-8">
  <div class="text-center mb-8">
  <svg viewBox="0 0 280 32" class="w-64 max-w-full mx-auto" aria-hidden="true"><defs><pattern id="folk" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 16h6v-4h6V8h6V4h10V0h4v4h10v4h6v4h6v4h2v4h-8v4h-6v4H32v4h-4v-4H18v-4h-6v-4H6v-4Z" fill="#47944e"/><path d="M18 16l12-10 12 10-12 10Z" fill="#000a03"/><path d="M24 16l6-6 6 6-6 6Z" fill="#c9a65b"/><path d="M0 0h8v4H4v4H0M56 32h-8v-4h4v-4h4" fill="#c9a65b"/></pattern></defs><rect width="280" height="32" fill="url(#folk)"/></svg>
  <p class="text-xs tracking-[.3em] text-amber-300 mt-4">БЪЛГАРСКИ ДУХ · БОЙНА АРЕНА</p>
