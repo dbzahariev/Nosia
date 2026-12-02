@@ -92,7 +92,7 @@ export default {
           return jsonError(`Reference ${index + 1}: FLUX.2 Klein 4B requires reference images smaller than 512 × 512 pixels`, 400);
         }
 
-        references.push({ file, index });
+        references.push({ file, index: references.length });
         imageDimensions.push(dimensions);
       }
 
@@ -105,9 +105,11 @@ export default {
         return jsonError("Seed must be an integer between 0 and 2147483647", 400);
       }
 
-      const userId = normalizeUserId(
-        request.headers.get("X-Nosia-User-Id") || data.get("userId") || "test-user"
-      );
+      const rawUserId = String(request.headers.get("X-Nosia-User-Id") || data.get("userId") || "test-user").trim();
+      if (!rawUserId || rawUserId.length > 128 || !/^[a-zA-Z0-9._:@-]+$/.test(rawUserId)) {
+        return jsonError("Invalid user identifier", 400);
+      }
+      const userId = rawUserId;
       const requestId = crypto.randomUUID();
       limiter = env.USAGE_LIMITER.getByName("global");
 
