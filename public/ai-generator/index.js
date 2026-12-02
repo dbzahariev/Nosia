@@ -11,7 +11,7 @@ const MIN_QUALITY_STEPS = 8;
 const DEFAULT_QUALITY_STEPS = 40;
 const MAX_QUALITY_STEPS = 60;
 const RANDOM_SEED_SENTINEL = -1;
-const MODEL_MODULES = ["text_encoder", "unet", "vae_encoder", "vae_decoder"];
+const MODEL_MODULES = ["text_encoder", "unet", "vae_decoder"];
 
 const paths = {
   vocab: "./tokenizer/vocab.json",
@@ -492,7 +492,6 @@ async function loadAll() {
     const sessions = {};
     sessions.text = await createSession("text_encoder");
     sessions.unet = await createSession("unet");
-    sessions.vaeEncoder = await createSession("vae_encoder");
     sessions.vae = await createSession("vae_decoder");
     state.sessions = sessions;
     setStatusBadge("success");
