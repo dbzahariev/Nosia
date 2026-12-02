@@ -36,7 +36,7 @@ document.title = 'Nosia – v' + version;
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
- <span class="inline-flex items-center gap-3" aria-label="НОСИЯ"><svg viewBox="0 0 40 40" class="w-8 h-8 shrink-0" aria-hidden="true"><path d="M0 20L20 0 40 20 20 40Z M8 20L20 8 32 20 20 32Z" fill="#47944e" fill-rule="evenodd"/><path d="M13 20L20 13 27 20 20 27Z" fill="#c9a65b"/><path d="M0 0h8v8H0M32 0h8v8h-8M0 32h8v8H0M32 32h8v8h-8" fill="#a8cf72"/></svg><span class="font-black leading-none whitespace-nowrap" style="font-size:clamp(22px,3vw,32px)"><span style="color:#f2f2e8">НО</span><span style="color:#47944e">СИ</span><span style="color:#c74b45;font-size:1.256410256em">Я</span></span></span><span class="text-xs text-green-300">v{{version}} · UI PREVIEW</span>
+ <span class="inline-flex items-center gap-3" aria-label="НОСИЯ"><svg viewBox="0 0 40 40" class="w-8 h-8 shrink-0" aria-hidden="true"><path d="M0 20L20 0 40 20 20 40Z M8 20L20 8 32 20 20 32Z" fill="#47944e" fill-rule="evenodd"/><path d="M13 20L20 13 27 20 20 27Z" fill="#c9a65b"/><path d="M0 0h8v8H0M32 0h8v8h-8M0 32h8v8H0M32 32h8v8h-8" fill="#a8cf72"/></svg><span class="font-black leading-none whitespace-nowrap" style="font-size:clamp(22px,3vw,32px)"><span style="color:#f2f2e8">НО</span><span style="color:#47944e">СИ</span><span style="color:#c74b45;font-size:1.256410256em">Я</span></span></span><span class="text-xs text-green-300">v{{version}} · PREVIEW</span>
  </header>
  <section class="w-full px-5 py-8">
  <div class="text-center mb-8">
@@ -59,7 +59,7 @@ document.title = 'Nosia – v' + version;
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
  <h2 class="text-lime-300 font-bold tracking-wider mb-4">02 / ИЗБЕРИ ПОЗА</h2>
  <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
- <button type="button" aria-pressed="true" class="rounded-lg border-2 border-[#8bc76a] p-3 shadow-[0_0_22px_#47944e66] bg-gradient-to-b from-[#47944e] to-[#153a24]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-green-50 font-bold text-sm mt-2">Знаменосец</span></button>
+ <button type="button" (click)="selectTemplate(poses[0])" [attr.aria-pressed]="selectedPose()===poses[0]" class="rounded-lg border-2 border-[#8bc76a] p-3 shadow-[0_0_22px_#47944e66] bg-gradient-to-b from-[#47944e] to-[#153a24]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-green-50 font-bold text-sm mt-2">Знаменосец</span></button>
  @for(name of ['Хороиграч','Поза 1','Поза 2','Поза 3'];track name){<button disabled type="button" class="rounded-lg border border-green-800 bg-black/20 p-3 text-green-400/60"><span class="flex h-32 items-center justify-center text-4xl">◇</span><span class="block text-sm">{{name}}</span><span class="text-[10px]">Очаквайте скоро</span></button>}
  </div>
  </section>
@@ -75,7 +75,7 @@ document.title = 'Nosia – v' + version;
  @if(promptEdit()!==null){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  }
  </section>
- <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-green-300 mt-2">Визуален прототип · генерирането предстои</p></div>
+ <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-amber-300 mt-2">Генерирането през Cloudflare все още не е свързано.</p></div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300"><span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p></div></section>
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
