@@ -34,76 +34,40 @@ document.title = 'Nosia – v' + version;
 @Component({
  selector: 'app-root',
  template: `
- <main class="min-h-screen bg-stone-950 text-stone-100">
- <div class="h-2 bg-gradient-to-r from-white via-emerald-600 to-red-600"></div>
- <header class="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between border-b border-stone-800">
- <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><span class="text-xs text-stone-400">v{{version}} — ИИИИХУУУУУУУ!</span>
+ <main class="min-h-screen text-green-50" style="background:radial-gradient(ellipse at 50% 0%,#254d2b 0%,#081c13 55%);">
+ <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center max-w-7xl mx-auto">
+ <span class="text-3xl font-black tracking-[.25em] text-lime-300">NOSIA</span><span class="text-xs text-green-300">v{{version}} · UI PREVIEW</span>
  </header>
- <section class="max-w-6xl mx-auto px-6 py-12">
- <div class="text-center mb-10">
- <div class="text-red-400 tracking-[.5em] text-xl" aria-hidden="true">◇ ◆ ◇ ◆ ◇</div>
- <h1 class="text-4xl md:text-5xl font-black mt-4">Облечи героя си в носия</h1>
- <p class="text-stone-400 mt-4">Дай български дух на любимия си герой.</p>
+ <section class="max-w-6xl mx-auto px-5 py-8">
+ <div class="text-center mb-8">
+ <div class="text-lime-400 tracking-[.5em] text-xl" aria-hidden="true">◆ ◇ ◆ ◇ ◆ ◇ ◆</div>
+ <p class="text-xs tracking-[.3em] text-amber-300 mt-4">БЪЛГАРСКИ ДУХ · БОЙНА АРЕНА</p>
+ <h1 class="text-4xl md:text-6xl font-black text-lime-300 mt-3">Фолклорна арена</h1>
+ <p class="text-green-200 mt-3">Влез в арената. Създай своя герой.</p>
  </div>
- <div class="grid gap-6 max-w-3xl mx-auto">
- <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
- <h2 class="font-bold mb-4">1. Оригинално изображение</h2>
+ <div class="grid md:grid-cols-2 gap-5">
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
+ <h2 class="text-lime-300 font-bold tracking-wider mb-4">01 / ТВОЯТ ГЕРОЙ</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
- <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? eyedropperCursor : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
- @if (preview()) { <img (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)" [style.cursor]="picking() ? eyedropperCursor : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
- @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до 20 MB</span> }
+ <button type="button" (click)="picking() ? null : picker.click()" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" class="w-full min-h-64 rounded-lg border-2 border-dashed border-green-700 hover:border-lime-400 bg-black/20 flex flex-col items-center justify-center p-4">
+ @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
+ @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
- @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
- @if (preview()) {
- <div class="mt-5 border-t border-stone-700 pt-4">
- <h3 class="font-semibold">Характерен цвят на героя</h3>
- <div class="flex items-center gap-3 mt-3 flex-wrap">
- <input type="color" aria-label="Цвят на ризата" [value]="color()" (input)="color.set($any($event.target).value)" class="w-12 h-10 cursor-pointer">
- <span class="font-mono">{{color()}}</span>
- <button type="button" title="Натисни върху желания пиксел от снимката." (click)="picking.set(!picking()); lens.set(null)" [attr.aria-pressed]="picking()" class="flex items-center gap-2 rounded-lg border border-stone-600 px-3 py-2 hover:border-emerald-400" [class.text-emerald-400]="picking()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M3 21l3-1 12-12a2.8 2.8 0 0 0-4-4L2 16v5z"/></svg>Пипетка</button>
-
- @for (swatch of palette(); track swatch) {
- <button type="button" [style.background-color]="swatch" [attr.aria-label]="'Избери '+swatch" [attr.aria-pressed]="color() === swatch" (click)="color.set(swatch)" class="w-9 h-9 rounded-lg border border-stone-500"></button>
- }
- </div>
- <p class="text-xs text-stone-400 mt-2">Автоматично предложение за цвета на ризата. Можеш да го смениш.</p>
- </div>
- }
- @if (error()) { <p role="alert" class="mt-3 text-red-400 text-sm">{{error()}}</p> }
+ @if(preview()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="color.set($any($event.target).value)"><span>{{color()}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="color.set(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
+ @if(error()){<p role="alert" class="text-red-300 mt-3">{{error()}}</p>}
  </section>
-
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
+ <h2 class="text-lime-300 font-bold tracking-wider mb-4">02 / ИЗБЕРИ ПОЗА</h2>
+ <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+ <button type="button" aria-pressed="true" class="rounded-lg border-2 border-lime-400 bg-green-800/50 p-3 shadow-[0_0_18px_#74d94c44]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-lime-200 font-bold text-sm mt-2">Знаменосец</span></button>
+ @for(name of ['Хороиграч','Поза 1','Поза 2','Поза 3'];track name){<button disabled type="button" class="rounded-lg border border-green-800 bg-black/20 p-3 text-green-400/60"><span class="flex h-32 items-center justify-center text-4xl">◇</span><span class="block text-sm">{{name}}</span><span class="text-[10px]">Очаквайте скоро</span></button>}
  </div>
- @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:none"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
- <section class="max-w-3xl mx-auto mt-6 rounded-2xl border border-stone-700 bg-stone-900 p-5">
- <h2 class="font-bold mb-3">Избери носия</h2>
- <div class="grid grid-cols-2 gap-3">
- @for (pose of poses; track pose) {
- <button type="button" (click)="selectTemplate(pose)" [attr.aria-pressed]="selectedPose() === pose" [class.ring-2]="selectedPose() === pose" class="rounded-xl border border-stone-700 ring-emerald-400 p-2 hover:border-emerald-400">
- <span class="block font-semibold mb-2">{{$index === 0 ? "Знаменосец" : "Хороиграч"}}</span><img [src]="pose" [alt]="$index === 0 ? 'Знаменосец' : 'Хороиграч'" class="h-28 w-full object-contain">
- </button>
- }
- </div>
- <p class="text-xs text-stone-400 mt-3">Избраният цвят се прилага върху бялата риза. Лицето се открива автоматично.</p>
- </section>
- <div class="text-center mt-8">
- <label class="flex justify-center items-center gap-2 mb-4 text-sm"><input type="checkbox" [checked]="stylize()" [disabled]="processing()" (change)="stylize.set($any($event.target).checked)"> AI рисуван стил (експериментален)</label>
- <button type="button" [disabled]="!preview() || !templateUrl() || processing()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">{{processing() ? stage() : "Облечи в носия"}}</button>
- @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
- <p class="mt-5 text-xs text-stone-500">Изображението остава в твоя браузър.</p>
- </div>
- <div class="max-w-3xl mx-auto mt-8">
- <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
- <h2 class="font-bold mb-4">2. Герой в носия</h2>
- <div class="min-h-72 rounded-xl border border-stone-700 bg-stone-950 flex flex-col items-center justify-center text-center p-6">
- @if (resultUrl()) { <img [src]="resultUrl()" alt="Преоцветена носия" class="max-h-96 max-w-full object-contain"><a [href]="resultUrl()" download="nosia.png" class="mt-4 rounded-lg bg-emerald-700 px-5 py-3">Свали PNG</a> } @else { <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p> }
- </div>
- <label class="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" [checked]="debug()" (change)="debug.set($any($event.target).checked)"> Debug режим</label>
- @if(debug()){<div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">@for(frame of debugFrames();track frame.label){<div class="rounded-lg border border-stone-700 p-3"><p class="text-xs mb-2">{{frame.label}}</p><img [src]="frame.url" [alt]="frame.label" class="w-full max-h-80 object-contain bg-stone-950"></div>}</div>}
- <button type="button" disabled class="mt-4 rounded-xl border border-stone-700 px-5 py-3 text-stone-500 disabled:cursor-not-allowed">+ Генерирай друга поза</button><p class="mt-2 text-xs text-stone-500">Допълнителните пози ще се появяват под първия резултат.</p>
  </section>
  </div>
+ <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-green-800 px-10 py-4 font-black text-lime-100 opacity-70 cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-green-300 mt-2">Визуален прототип · генерирането предстои</p></div>
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">03 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300"><span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p></div></section>
  </section>
- <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇ <a class="underline" href="ai-test.html">AI лаборатория</a></footer>
+ <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
 })
 class App implements OnDestroy {
