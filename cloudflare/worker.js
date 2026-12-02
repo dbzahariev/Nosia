@@ -9,7 +9,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.0" }, {
+      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.1" }, {
         headers: { "Cache-Control": "no-store" }
       });
     }
@@ -24,9 +24,10 @@ export default {
       const response = await env.USAGE_LIMITER.getByName("global").fetch(
         "https://usage-limiter/stats"
       );
-      return new Response(response.body, {
-        status: response.status,
-        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+      if (!response.ok) return response;
+      const stats = await response.json();
+      return Response.json({ ...stats, cloudflare: await readCloudflareUsage(env, stats.day) }, {
+        headers: { "Cache-Control": "no-store" }
       });
     }
 
@@ -350,9 +351,9 @@ function renderTestPage() {
   return `<!doctype html>
 <html lang="bg">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOSIA AI v0.2.0</title></head>
+<title>NOSIA AI v0.2.1</title></head>
 <body style="font-family:Arial;max-width:680px;margin:32px auto;padding:0 16px">
-  <h1>NOSIA AI v0.2.0</h1>
+  <h1>NOSIA AI v0.2.1</h1>
   <p>Тестова форма. За интеграция изпращайте multipart/form-data от защитения backend на NOSIA.</p>
   <form method="POST" enctype="multipart/form-data">
     <label>Тестова парола:</label><br>
@@ -473,4 +474,35 @@ export class UsageLimiter {
 
 function emptyUsageState() {
   return { total: 0, users: {}, errors: 0, events: [] };
+}
+
+async function readCloudflareUsage(env, day) {
+  const dailyLimit = 10000;
+  const unavailable = reason => ({ available: false, day, dailyLimit, usedNeurons: null, remainingNeurons: null, reason });
+  if (!env.CF_ANALYTICS_TOKEN || !/^[a-f0-9]{32}$/i.test(env.CF_ACCOUNT_ID || "")) return unavailable("Analytics credentials not configured");
+  try {
+    const query = `{ viewer { accounts(filter: { accountTag: "${env.CF_ACCOUNT_ID}" }) {
+      aiInferenceAdaptiveGroups(limit: 100, filter: { date: "${day}" }) {
+        count sum { totalNeurons } dimensions { date modelId }
+      }
+    } } }`;
+    const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env.CF_ANALYTICS_TOKEN, "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) return unavailable("Analytics HTTP " + response.status);
+    const result = await response.json();
+    if (result.errors?.length) return unavailable("Analytics GraphQL error");
+    const accounts = result.data?.viewer?.accounts;
+    const groups = accounts?.[0]?.aiInferenceAdaptiveGroups;
+    if (accounts?.length !== 1 || !Array.isArray(groups) || groups.length >= 100) return unavailable("Analytics response missing or incomplete");
+    if (groups.some(g => !Number.isFinite(g.sum?.totalNeurons) || g.sum.totalNeurons < 0 || !Number.isFinite(g.count) || g.count < 0)) return unavailable("Invalid analytics values");
+    const usedNeurons = groups.reduce((sum, g) => sum + g.sum.totalNeurons, 0);
+    const requests = groups.reduce((sum, g) => sum + g.count, 0);
+    return { available: true, day, dailyLimit, usedNeurons, remainingNeurons: Math.max(0, dailyLimit - usedNeurons), usedPercent: usedNeurons / dailyLimit * 100, requests, averageNeurons: requests ? usedNeurons / requests : null, source: "Cloudflare GraphQL Analytics", estimated: true, fetchedAt: new Date().toISOString(), models: groups.map(g => ({ model: g.dimensions?.modelId, requests: g.count, neurons: g.sum.totalNeurons })) };
+  } catch {
+    return unavailable("Analytics request failed or timed out");
+  }
 }
