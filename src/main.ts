@@ -197,6 +197,7 @@ class App implements OnDestroy {
  const labels=mask.getAsUint8Array(),mw=mask.width,mh=mask.height;
  const pixels=g.getImageData(0,0,cut.width,cut.height);
  let count=0;
+ const skinRows=new Array<number>(cut.height).fill(0),skinXs=new Array<number>(cut.height).fill(0);const skinSum=[0,0,0];let skinCount=0;
  for(let y=0;y<cut.height;y++)for(let x=0;x<cut.width;x++){
  const category=labels[Math.floor(y*mh/cut.height)*mw+Math.floor(x*mw/cut.width)];
  // Hair (1), face skin (3), accessories (5) within the detected head crop.
@@ -204,7 +205,7 @@ class App implements OnDestroy {
  const fx=(ox-face.originX)/face.width,fy=(oy-face.originY)/face.height;
  const inside=fx>=-.16&&fx<=1.16&&fy>=-.48&&fy<=1.06;
  const keep=inside&&(category===1||category===3||(category===5&&fy<.65));
- if(!keep)pixels.data[(y*cut.width+x)*4+3]=0;else count++;
+ if(!keep)pixels.data[(y*cut.width+x)*4+3]=0;else {count++;if(category===3){skinRows[y]++;skinXs[y]+=x;const i=(y*cut.width+x)*4;if(fy>.25&&fy<.8&&pixels.data[i]>pixels.data[i+1]&&pixels.data[i+1]>pixels.data[i+2]){for(let k=0;k<3;k++)skinSum[k]+=pixels.data[i+k];skinCount++;}}}
  }
  const mc=document.createElement("canvas");mc.width=mw;mc.height=mh;const mg=mc.getContext("2d");if(mg){const md=mg.createImageData(mw,mh);const colors=[[0,0,0],[160,90,240],[255,180,90],[80,220,130],[230,70,70],[80,160,255]];for(let i=0;i<labels.length;i++){const c=colors[labels[i]]??[255,255,255];md.data.set([...c,255],i*4);}mg.putImageData(md,0,0);this.debugFrame("4. AI маска – лилаво: коса, зелено: лице, синьо: аксесоари",mc);}
  result.close();
@@ -213,9 +214,26 @@ class App implements OnDestroy {
  const eyeGeometry=(eyes:{x:number,y:number}[])=>{if(eyes.length!==2)return null;const [l,r]=eyes;return {x:(l.x+r.x)/2,y:(l.y+r.y)/2,d:Math.hypot(r.x-l.x,r.y-l.y),angle:Math.atan2(r.y-l.y,r.x-l.x)};};
  const srcEyes=eyeGeometry(face.eyes),dstEyes=eyeGeometry(dest.eyes);
  if(srcEyes&&dstEyes&&srcEyes.d>1&&dstEyes.d>1){
- const scale=fixed?1.12*dest.width/face.width:Math.max(.65*dest.width/face.width,Math.min(1.5*dest.width/face.width,dstEyes.d/srcEyes.d));
+ const scale=fixed?1.02*dest.width/face.width:Math.max(.65*dest.width/face.width,Math.min(1.5*dest.width/face.width,dstEyes.d/srcEyes.d));
  const angle=dstEyes.angle-srcEyes.angle;
- ctx.save();ctx.translate(dstEyes.x,dstEyes.y);ctx.rotate(angle);ctx.scale(scale,scale);
+ let tx=dstEyes.x,ty=dstEyes.y;
+ if(fixed){
+ const maxRow=Math.max(...skinRows);let chinRow=skinRows.length-1;while(chinRow>0&&skinRows[chinRow]<Math.max(3,maxRow*.12))chinRow--;
+ if(skinRows[chinRow]>0){
+ const cx=a.x+(skinXs[chinRow]/skinRows[chinRow])/cut.width*a.w-srcEyes.x;
+ const cy=a.y+chinRow/cut.height*a.h-srcEyes.y;
+ const px=tx+scale*(cx*Math.cos(angle)-cy*Math.sin(angle)),py=ty+scale*(cx*Math.sin(angle)+cy*Math.cos(angle));
+ const limit=dest.width*.30;tx+=Math.max(-limit,Math.min(limit,fixed.neck.x*canvas.width-px));ty+=Math.max(-limit,Math.min(limit,fixed.neck.y*canvas.height-py+dest.height*.035));
+ }
+ if(skinCount>0){
+ const body=ctx.getImageData(0,0,canvas.width,canvas.height),data=body.data;
+ const nx=fixed.neck.x,ny=fixed.neck.y;const sample=[0,0,0];let samples=0;
+ const isSkin=(r:number,g:number,b:number)=>r>110&&r-g>12&&r-g<105&&g-b>8&&g-b<100;
+ for(let y=Math.max(0,Math.floor((ny+.005)*canvas.height));y<Math.min(canvas.height,(ny+.035)*canvas.height);y++)for(let x=Math.max(0,Math.floor((nx-.025)*canvas.width));x<Math.min(canvas.width,(nx+.025)*canvas.width);x++){const i=(y*canvas.width+x)*4;if(data[i+3]>200&&isSkin(data[i],data[i+1],data[i+2])){for(let k=0;k<3;k++)sample[k]+=data[i+k];samples++;}}
+ if(samples>20){const delta=sample.map((v,k)=>Math.max(-35,Math.min(35,(skinSum[k]/skinCount-v/samples)*.65)));for(let y=0;y<canvas.height*.45;y++)for(let x=0;x<canvas.width;x++){const u=x/canvas.width,v=y/canvas.height;const region=(Math.abs(u-nx)<.055&&v>ny-.015&&v<ny+.065)||(u<.16&&v>.12&&v<.32)||(u>.76&&v>.22&&v<.40);if(!region)continue;const i=(y*canvas.width+x)*4;if(data[i+3]>0&&isSkin(data[i],data[i+1],data[i+2]))for(let k=0;k<3;k++)data[i+k]+=delta[k];}ctx.putImageData(body,0,0);this.debugFrame("5а. Носия след цветова корекция",canvas);}
+ }
+ }
+ ctx.save();ctx.translate(tx,ty);ctx.rotate(angle);ctx.scale(scale,scale);
  ctx.drawImage(cut,a.x-srcEyes.x,a.y-srcEyes.y,a.w,a.h);ctx.restore();
  }else ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  this.debugFrame("6. Краен резултат",canvas);
