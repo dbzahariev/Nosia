@@ -86,3 +86,21 @@ Cloudflare посочва, че FLUX.2 Klein 4B приема до 4 рефере
 - Не излагай `TEST_SECRET` в браузърния код на NOSIA. Само защитения backend трябва да го изпраща.
 - `userId` трябва да идва от удостоверения backend, не от потребителския браузър.
 - Лимитите в Worker-ът са базови защити; администраторският интерфейс за промяната им ще се добави по-късно.
+
+
+## v0.2.1 — Cloudflare Analytics
+
+Existing Worker: `nosia-ai-test-1141`, https://nosia-ai-test-1141.dbzahariev.workers.dev/
+
+Keep the existing local wrangler.toml and SQLite migration v1. From the cloudflare directory:
+```powershell
+git fetch origin
+git switch cloudflare-v0.2.1
+npx wrangler secret put CF_ANALYTICS_TOKEN
+npx wrangler secret put CF_ACCOUNT_ID
+npx wrangler deploy --dry-run
+npx wrangler deploy
+```
+Enter the read-only Account Analytics token and the 32-character account ID interactively. Never commit credentials. Renew the token before its expiration (90 days for the current test token). Existing TEST_SECRET and ADMIN_SECRET remain required.
+
+GET /admin/stats with the existing ADMIN_SECRET bearer authorization returns the original counters plus a cloudflare object. It queries aiInferenceAdaptiveGroups for the current UTC day across models. The 10000 Neuron free daily allowance is assumed; remainingNeurons is derived from reported usage, which can be sampled or delayed. Unavailable analytics returns null usage, not zero. This is informational only and does not enforce a Neuron-based generation cutoff. No additional Durable Object migration is needed. Runtime deployment and verification are still required.
