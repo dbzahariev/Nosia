@@ -59,12 +59,12 @@ document.title = 'Nosia – v' + version;
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
  <h2 class="text-lime-300 font-bold tracking-wider mb-4">02 / ИЗБЕРИ ПОЗА</h2>
  <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
- <button type="button" aria-pressed="true" class="rounded-lg border-2 border-lime-400 bg-green-800/50 p-3 shadow-[0_0_18px_#74d94c44]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-lime-200 font-bold text-sm mt-2">Знаменосец</span></button>
+ <button type="button" aria-pressed="true" class="rounded-lg border-2 border-lime-400 bg-[#47944e] p-3 shadow-[0_0_18px_#74d94c44]"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-[#000a03] font-bold text-sm mt-2">Знаменосец</span></button>
  @for(name of ['Хороиграч','Поза 1','Поза 2','Поза 3'];track name){<button disabled type="button" class="rounded-lg border border-green-800 bg-black/20 p-3 text-green-400/60"><span class="flex h-32 items-center justify-center text-4xl">◇</span><span class="block text-sm">{{name}}</span><span class="text-[10px]">Очаквайте скоро</span></button>}
  </div>
  </section>
  </div>
- <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-green-800 px-10 py-4 font-black text-lime-100 opacity-70 cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-green-300 mt-2">Визуален прототип · генерирането предстои</p></div>
+ <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-green-300 mt-2">Визуален прототип · генерирането предстои</p></div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">03 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300"><span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p></div></section>
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
