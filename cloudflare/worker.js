@@ -111,6 +111,27 @@ export default {
         return jsonError("Invalid user identifier", 400);
       }
       const userId = rawUserId;
+
+      // Fail closed: never start a paid AI request when usage data is unavailable.
+      const neuronUsage = await readCloudflareUsage(env, new Date().toISOString().slice(0, 10));
+      if (!neuronUsage.available) {
+        return Response.json({
+          error: "Generation is temporarily paused because daily Neurons usage could not be verified.",
+          code: "NEURON_USAGE_UNAVAILABLE"
+        }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      if (neuronUsage.usedNeurons >= neuronUsage.stopAtNeurons) {
+        return Response.json({
+          error: "NOSIA has reached its daily safety limit. Generation will resume when the daily allowance resets.",
+          code: "DAILY_NEURON_SAFETY_LIMIT",
+          usedNeurons: neuronUsage.usedNeurons,
+          dailyNeuronLimit: neuronUsage.dailyLimit,
+          stopAtNeurons: neuronUsage.stopAtNeurons,
+          stopPercent: neuronUsage.stopPercent,
+          remainingBeforeStop: 0
+        }, { status: 429, headers: { "Cache-Control": "no-store" } });
+      }
+
       const requestId = crypto.randomUUID();
       limiter = env.USAGE_LIMITER.getByName("global");
 
@@ -476,9 +497,16 @@ function emptyUsageState() {
   return { total: 0, users: {}, errors: 0, events: [] };
 }
 
+function readPercentage(value, fallback) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 100 ? parsed : fallback;
+}
+
 async function readCloudflareUsage(env, day) {
-  const dailyLimit = 10000;
-  const unavailable = reason => ({ available: false, day, dailyLimit, usedNeurons: null, remainingNeurons: null, reason });
+  const dailyLimit = readPositiveInt(env.DAILY_NEURON_LIMIT, 10000);
+  const stopPercent = readPercentage(env.NEURON_STOP_PERCENT, 80);
+  const stopAtNeurons = Math.floor(dailyLimit * stopPercent / 100);
+  const unavailable = reason => ({ available: false, day, dailyLimit, stopPercent, stopAtNeurons, usedNeurons: null, remainingNeurons: null, reason });
   if (!env.CF_ANALYTICS_TOKEN || !/^[a-f0-9]{32}$/i.test(env.CF_ACCOUNT_ID || "")) return unavailable("Analytics credentials not configured");
   try {
     const query = `{ viewer { accounts(filter: { accountTag: "${env.CF_ACCOUNT_ID}" }) {
@@ -501,7 +529,7 @@ async function readCloudflareUsage(env, day) {
     if (groups.some(g => !Number.isFinite(g.sum?.totalNeurons) || g.sum.totalNeurons < 0 || !Number.isFinite(g.count) || g.count < 0)) return unavailable("Invalid analytics values");
     const usedNeurons = groups.reduce((sum, g) => sum + g.sum.totalNeurons, 0);
     const requests = groups.reduce((sum, g) => sum + g.count, 0);
-    return { available: true, day, dailyLimit, usedNeurons, remainingNeurons: Math.max(0, dailyLimit - usedNeurons), usedPercent: usedNeurons / dailyLimit * 100, requests, averageNeurons: requests ? usedNeurons / requests : null, source: "Cloudflare GraphQL Analytics", estimated: true, fetchedAt: new Date().toISOString(), models: groups.map(g => ({ model: g.dimensions?.modelId, requests: g.count, neurons: g.sum.totalNeurons })) };
+    return { available: true, day, dailyLimit, stopPercent, stopAtNeurons, usedNeurons, remainingNeurons: Math.max(0, dailyLimit - usedNeurons), remainingBeforeStop: Math.max(0, stopAtNeurons - usedNeurons), usedPercent: usedNeurons / dailyLimit * 100, stopReached: usedNeurons >= stopAtNeurons, requests, averageNeurons: requests ? usedNeurons / requests : null, source: "Cloudflare GraphQL Analytics", estimated: true, fetchedAt: new Date().toISOString(), models: groups.map(g => ({ model: g.dimensions?.modelId, requests: g.count, neurons: g.sum.totalNeurons })) };
   } catch {
     return unavailable("Analytics request failed or timed out");
   }
