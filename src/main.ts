@@ -37,7 +37,7 @@ document.title = 'Nosia – v' + version;
  <main class="min-h-screen bg-stone-950 text-stone-100">
  <div class="h-2 bg-gradient-to-r from-white via-emerald-600 to-red-600"></div>
  <header class="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between border-b border-stone-800">
- <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><span class="text-xs text-stone-400">v{{version}}</span>
+ <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><span class="text-xs text-stone-400">v{{version}} — ИИИИХУУУУУУУ!</span>
  </header>
  <section class="max-w-6xl mx-auto px-6 py-12">
  <div class="text-center mb-10">
