@@ -211,6 +211,30 @@ class App implements OnDestroy {
  result.close();
  if(count<cut.width*cut.height*.12)throw new Error('AI моделът не успя да отдели главата. Опитай с по-ясно лице.');
  g.putImageData(pixels,0,0);this.debugFrame("5. Глава след AI сегментация",cut);
+ if(this.stylize()){
+ const w=cut.width,h=cut.height,d=pixels.data;
+ // Keep the largest connected foreground component, removing isolated debris.
+ const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let largest:number[]=[];
+ for(let i=0;i<w*h;i++){if(seen[i]||!d[i*4+3])continue;let end=1;queue[0]=i;seen[i]=1;
+ for(let j=0;j<end;j++){const q=queue[j],x=q%w;for(const k of [x>0?q-1:-1,x<w-1?q+1:-1,q-w,q+w]){if(k>=0&&k<w*h&&!seen[k]&&d[k*4+3]){seen[k]=1;queue[end++]=k;}}}
+ if(end>largest.length)largest=Array.from(queue.subarray(0,end));}
+ const keep=new Uint8Array(w*h);for(const i of largest)keep[i]=1;
+ const clean=new Uint8ClampedArray(d);
+ for(let i=0;i<w*h;i++)if(!keep[i])clean[i*4+3]=0;
+ // Remove a narrow contaminated fringe and feather the new edge.
+ const alpha=new Uint8Array(w*h);
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;if(!keep[i])continue;let n=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)n+=keep[i+dy*w+dx];alpha[i]=n===9?255:n>=7?160:0;}
+ for(let i=0;i<w*h;i++)clean[i*4+3]=alpha[i];
+ // Mild color simplification and saturation, preserving facial features.
+ for(let i=0;i<w*h;i++){if(!alpha[i])continue;const k=i*4,l=.299*clean[k]+.587*clean[k+1]+.114*clean[k+2];for(let c=0;c<3;c++){const v=l+(clean[k+c]-l)*1.12;clean[k+c]=.65*v+.35*Math.round(v/16)*16;}}
+ g.putImageData(new ImageData(clean,w,h),0,0);
+ const outline=document.createElement('canvas');outline.width=w;outline.height=h;const og=outline.getContext('2d')!;
+ og.drawImage(cut,0,0);og.globalCompositeOperation='source-in';og.fillStyle='#30251f';og.fillRect(0,0,w,h);
+ g.clearRect(0,0,w,h);for(const [dx,dy] of [[-2,0],[2,0],[0,-2],[0,2],[-1,-1],[1,1],[-1,1],[1,-1]])g.drawImage(outline,dx,dy);
+ const fg=document.createElement('canvas');fg.width=w;fg.height=h;fg.getContext('2d')!.putImageData(new ImageData(clean,w,h),0,0);g.drawImage(fg,0,0);
+ this.debugFrame("5б. Почистена глава с рисуван контур",cut);
+ }
+
  const eyeGeometry=(eyes:{x:number,y:number}[])=>{if(eyes.length!==2)return null;const [l,r]=eyes;return {x:(l.x+r.x)/2,y:(l.y+r.y)/2,d:Math.hypot(r.x-l.x,r.y-l.y),angle:Math.atan2(r.y-l.y,r.x-l.x)};};
  const srcEyes=eyeGeometry(face.eyes),dstEyes=eyeGeometry(dest.eyes);
  if(srcEyes&&dstEyes&&srcEyes.d>1&&dstEyes.d>1){
