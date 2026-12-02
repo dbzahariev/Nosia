@@ -65,10 +65,10 @@ Cloudflare посочва, че FLUX.2 Klein 4B приема до 4 рефере
 - `USER_DAILY_GENERATION_LIMIT`
 - `MAX_IMAGE_BYTES`
 
-Статистика: `GET /admin/stats` с `Authorization: Bearer <ADMIN_SECRET>`.
+Статистика: `GET /admin/stats` с `Authorization: Bearer <ADMIN_SECRET>`. Показват се броят генерации, потребителските броячи, грешките и последните заявки. Workers AI не връща в този отговор точния разход на Neurons за отделната генерация; за реалното потребление използвай Workers AI → Usage в Cloudflare Dashboard. Не приемай броя генерации като точен Neurons отчет.
 
 ### Важно за първоначалното внедряване на v0.2.0
-Тази версия използва Durable Object `UsageLimiter` за точни, атомарни дневни лимити. Само качването на JavaScript кода не е достатъчно – трябва да се създаде binding и namespace с миграцията.
+Тази версия използва Durable Object `UsageLimiter` за точни, атомарни дневни лимити. Worker кодът е записан в `worker.js` и в архив `versions/v0.2.0/worker.js`. Само качването на JavaScript кода не е достатъчно – трябва да се създаде binding и namespace с миграцията.
 
 1. Запази името на съществуващия Worker от Cloudflare Dashboard.
 2. Копирай `wrangler.example.toml` като `wrangler.toml` и замени `REPLACE_WITH_EXISTING_WORKER_NAME` с точното име.
