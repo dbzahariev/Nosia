@@ -64,38 +64,14 @@ document.title = 'Nosia – v' + version;
  </div>
  </section>
  </div>
- <section class="mt-5 rounded-xl border border-green-700 bg-green-950/70 p-5">
- <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lime-300 font-bold tracking-wider">03 / ПОДГОТОВКА НА ЗАЯВКАТА</h2><label class="flex gap-2 items-center text-sm"><input type="checkbox" [checked]="promptOpen()" (change)="promptOpen.set($any($event.target).checked)">Разширен режим</label></div>
- @if(promptOpen()){
- <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Prompt"></textarea>
- <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="promptEdit.set(null)">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
- <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
- <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Seed: случаен · FLUX.2 Klein 4B</p>
- @if(promptEdit()!==null){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
- }
- </section>
  <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-green-300 mt-2">Визуален прототип · генерирането предстои</p></div>
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300"><span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p></div></section>
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">03 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300"><span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p></div></section>
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
 })
 class App implements OnDestroy {
  readonly version = version;
- promptOpen=signal(true);
- promptLang=signal('bg');
- promptEdit=signal<string|null>(null);
- promptStatus=signal('');
- defaultPrompt(lang:string):string {
- const color=this.color();
- return lang==='bg'?
- 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, очилата (ако има такива), характерните черти и стила на оригиналния герой. Облечи го в традиционна българска носия с риза в цвят '+color+', бродирана жилетка, традиционен панталон и ботуши. В едната вдигната ръка държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В другата ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
- 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, glasses if present, distinctive features and illustration style. Dress the character in traditional Bulgarian folk costume with a shirt in color '+color+', an embroidered vest, traditional trousers and boots. In one raised hand hold a Bulgarian flag with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the other hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
- }
- englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
- async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
-
  templateUrl = signal('');
  resultUrl = signal('');
  private templateImage: HTMLImageElement | null = null;
