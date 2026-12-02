@@ -40,6 +40,9 @@ export default {
       return jsonError("Method not allowed", 405, { allow: "GET, POST" });
     }
 
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    if (contentLength > 24 * 1024 * 1024) return jsonError("Request body exceeds 24 MB", 413);
+
     let reservation = null;
     let limiter = null;
     const startedAt = Date.now();
@@ -194,7 +197,7 @@ export default {
         }
       }
 
-      return jsonError(safeErrorMessage(error), 500);
+      return jsonError("Image generation failed. Check the Worker logs for details.", 500);
     }
   }
 };
@@ -404,7 +407,8 @@ export class UsageLimiter {
     if (url.pathname === "/reserve") {
       const result = await this.ctx.storage.transaction(async transaction => {
         const state = await transaction.get(key) || emptyUsageState();
-        const userCount = state.users[input.userId] || 0;
+        const userKey = `u:${input.userId}`;
+        const userCount = state.users[userKey] || 0;
         if (state.total >= input.dailyLimit) {
           return { allowed: false, reason: "daily_limit", total: state.total, limit: input.dailyLimit };
         }
@@ -413,7 +417,7 @@ export class UsageLimiter {
         }
 
         state.total += 1;
-        state.users[input.userId] = userCount + 1;
+        state.users[userKey] = userCount + 1;
         state.events.unshift({
           requestId: input.requestId,
           status: "processing",
@@ -447,8 +451,9 @@ export class UsageLimiter {
           event.durationMs = input.durationMs;
           if (failed) {
             state.total = Math.max(0, state.total - 1);
-            if (input.userId && state.users[input.userId]) {
-              state.users[input.userId] = Math.max(0, state.users[input.userId] - 1);
+            const userKey = input.userId ? `u:${input.userId}` : null;
+            if (userKey && state.users[userKey]) {
+              state.users[userKey] = Math.max(0, state.users[userKey] - 1);
             }
             state.errors += 1;
             event.error = String(input.error || "Generation failed").slice(0, 200);
