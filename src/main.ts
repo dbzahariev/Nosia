@@ -103,7 +103,7 @@ document.title = 'Nosia – v' + version;
  </section>
  </div>
  </section>
- <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇ <a class="underline" href="ai-test.html">AI лаборатория</a></footer>
+ <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇ <a class="underline" href="ai-test.html">AI лаборатория</a> · <a class="underline" href="ai-generator/">Генерирай от текст</a></footer>
  </main>`
 })
 class App implements OnDestroy {
