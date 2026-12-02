@@ -34,7 +34,7 @@ document.title = 'Nosia – v' + version;
 @Component({
  selector: 'app-root',
  template: `
- <main class="min-h-screen text-green-50" style="background:radial-gradient(ellipse at 50% 0%,#254d2b 0%,#081c13 55%);">
+ <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center max-w-7xl mx-auto">
  <span class="text-3xl font-black tracking-[.25em] text-lime-300">NOSIA</span><span class="text-xs text-green-300">v{{version}} · UI PREVIEW</span>
  </header>
