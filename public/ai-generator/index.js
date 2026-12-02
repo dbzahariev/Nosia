@@ -1220,15 +1220,9 @@ setStatusBadge("info");
 setDot(dotRuntime, "pending");
 setDot(dotModel, "pending");
 setDot(dotGenerate, "pending");
-setReady("Booting");
+setReady("Очаква зареждане");
 cacheState.textContent = "download pending";
-const scheduleCacheWarm = window.requestIdleCallback || (callback => window.setTimeout(callback, 1200));
-scheduleCacheWarm(() => {
-  warmModelCache().catch(error => {
-    setStatusBadge("error");
-    setDot(dotModel, "error");
-    setReady("Error");
-    generateButton.disabled = false;
-    log(`ERROR: ${error.message}`);
-  });
-});
+setReady("Очаква зареждане на модела");
+setRunStatus("Натисни „Зареди модела“, за да изтеглиш необходимите файлове. Първото зареждане е около 2.13 GB.");
+loadButton.style.display = "inline-flex";
+generateButton.disabled = true;
