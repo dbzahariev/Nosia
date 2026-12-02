@@ -105,7 +105,7 @@ class App implements OnDestroy {
  let img=this.templateImage;const source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
  this.processing.set(true);this.stage.set('Разпознаване на лице…');this.error.set('');this.debugFrames.set([]);
  try {
- const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('Липсват координати на шаблона.');return r.json();}):null;
+ const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('Липсват координати на шаблона.');return r.json() as Promise<{body:string;face:{x:number;y:number;width:number;height:number};eyes:{x:number;y:number}[];chin:{x:number;y:number};neck:{x:number;y:number};crown:{x:number;y:number};nose:{x:number;y:number}}>;}):null;
  if(fixed){const body=new Image();body.src=fixed.body;await body.decode();img=body;}
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
