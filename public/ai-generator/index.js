@@ -1001,6 +1001,7 @@ function drawImage(decoded, width, height) {
 
 async function generate() {
   generateButton.disabled = true;
+  if (downloadImage) downloadImage.hidden = true;
   try {
     const settings = readSettings();
     validateSettings(settings);
@@ -1048,6 +1049,7 @@ async function generate() {
       for (let index = 0; index < timesteps.length; index++) {
         const t = timesteps[index];
         log(`${batchLabel}Step ${index + 1}/${timesteps.length} timestep ${t}`);
+        showProgress(`Генериране: ${index + 1}/${timesteps.length}`, `${Math.round((index + 1) / timesteps.length * 100)}%`, (index + 1) / timesteps.length * 100);
         const doubled = new Float32Array(latents.length * 2);
         doubled.set(latents, 0);
         doubled.set(latents, latents.length);
