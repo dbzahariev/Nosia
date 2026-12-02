@@ -2,6 +2,32 @@ import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-
 import { Component, signal, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
+type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
+type OrtRuntime = {env:{wasm:{numThreads:number}};InferenceSession:{create(url:string,options:{executionProviders:string[]}):Promise<OrtSession>};Tensor:new(type:string,data:Float32Array,dims:number[])=>unknown};
+let runtimePromise:Promise<OrtRuntime>|undefined;
+let styleSession:Promise<OrtSession>|undefined;
+function loadOrt():Promise<OrtRuntime>{
+ return runtimePromise??=new Promise<OrtRuntime>((resolve,reject)=>{
+ const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.11.0/dist/ort.js';
+ script.onload=()=>{const ort=(window as unknown as {ort:OrtRuntime}).ort;if(!ort){reject(new Error('ONNX не се зареди.'));return;}ort.env.wasm.numThreads=1;resolve(ort);};
+ script.onerror=()=>{script.remove();reject(new Error('ONNX не може да се зареди.'));};document.head.appendChild(script);
+ }).catch(e=>{runtimePromise=undefined;throw e;});
+}
+async function stylizeHead(cut:HTMLCanvasElement){
+ const ort=await loadOrt();
+ const session=await(styleSession??=ort.InferenceSession.create('https://josephrocca.github.io/anime-gan-v2-web/anime-gan-v2.onnx',{executionProviders:['wasm']}).catch(e=>{styleSession=undefined;throw e;}));
+ const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d')!;
+ const scale=512/Math.max(cut.width,cut.height),w=Math.round(cut.width*scale),h=Math.round(cut.height*scale),x=Math.floor((512-w)/2),y=Math.floor((512-h)/2);
+ g.fillStyle='#888';g.fillRect(0,0,512,512);g.drawImage(cut,x,y,w,h);
+ const n=512*512,d=g.getImageData(0,0,512,512).data,t=new Float32Array(n*3);
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++)t[k*n+i]=d[i*4+k]/127.5-1;
+ const result=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',t,[1,3,512,512])});
+ const a=result[session.outputNames[0]].data;if(a.length!==n*3)throw new Error('Неочакван AI резултат.');
+ const pixels=new Uint8ClampedArray(n*4);for(let i=0;i<n;i++){for(let k=0;k<3;k++)pixels[i*4+k]=(a[k*n+i]+1)*127.5;pixels[i*4+3]=255;}
+ g.putImageData(new ImageData(pixels,512,512),0,0);
+ const ctx=cut.getContext('2d')!;ctx.clearRect(0,0,cut.width,cut.height);ctx.drawImage(c,x,y,w,h,0,0,cut.width,cut.height);
+}
+
 const version = packageInfo.version;
 document.title = 'Nosia – v' + version;
 
@@ -60,7 +86,8 @@ document.title = 'Nosia – v' + version;
  <p class="text-xs text-stone-400 mt-3">Избраният цвят се прилага върху бялата риза. Лицето се открива автоматично.</p>
  </section>
  <div class="text-center mt-8">
- <button type="button" [disabled]="!preview() || !templateUrl() || processing()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">{{processing() ? "Разпознаване на лице…" : "Облечи в носия"}}</button>
+ <label class="flex justify-center items-center gap-2 mb-4 text-sm"><input type="checkbox" [checked]="stylize()" [disabled]="processing()" (change)="stylize.set($any($event.target).checked)"> AI рисуван стил (експериментален)</label>
+ <button type="button" [disabled]="!preview() || !templateUrl() || processing()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">{{processing() ? stage() : "Облечи в носия"}}</button>
  @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
  <p class="mt-5 text-xs text-stone-500">Изображението остава в твоя браузър.</p>
  </div>
@@ -76,7 +103,7 @@ document.title = 'Nosia – v' + version;
  </section>
  </div>
  </section>
- <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇</footer>
+ <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇ <a class="underline" href="ai-test.html">AI лаборатория</a></footer>
  </main>`
 })
 class App implements OnDestroy {
@@ -104,13 +131,15 @@ class App implements OnDestroy {
  debugFrames = signal<{label:string,url:string}[]>([]);
  private debugFrame(label:string,canvas:HTMLCanvasElement){this.debugFrames.update(v=>[...v,{label,url:canvas.toDataURL('image/png')}]);}
  processing = signal(false);
+ stage = signal("");
+ stylize = signal(true);
  private detectorPromise?: Promise<FaceDetector>;
  private detector() {
  return this.detectorPromise ??= FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm").then(files => FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"},runningMode:"IMAGE",minDetectionConfidence:0.45})).catch(e=>{this.detectorPromise=undefined;throw e;});
  }
  async renderCostume() {
  let img=this.templateImage;const source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
- this.processing.set(true);this.error.set('');this.debugFrames.set([]);
+ this.processing.set(true);this.stage.set('Разпознаване на лице…');this.error.set('');this.debugFrames.set([]);
  try {
  const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('Липсват координати на шаблона.');return r.json();}):null;
  if(fixed){const body=new Image();body.src=fixed.body;await body.decode();img=body;}
@@ -155,10 +184,12 @@ class App implements OnDestroy {
  };
  mark(original,face,a,'1. Оригинал – лице, очи и зона за изрязване');
  mark(img,dest,b,'2. Шаблон – лице, очи и зона за поставяне');
- const cut=document.createElement('canvas');cut.width=256;cut.height=Math.max(1,Math.round(256*a.h/a.w));
+ const cut=document.createElement('canvas');cut.width=512;cut.height=Math.max(1,Math.round(512*a.h/a.w));
  const g=cut.getContext('2d');if(!g)throw new Error('Не може да се обработи главата.');
  g.drawImage(original,a.x,a.y,a.w,a.h,0,0,cut.width,cut.height);
  this.debugFrame("3. Изрязана глава преди AI",cut);
+ if(this.stylize()){this.stage.set("AI стилизиране…");await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));await stylizeHead(cut);this.debugFrame("3а. Стилизирана глава",cut);}
+ this.stage.set("AI сегментация…");
  const segmenter=await this.segmenter();
  const result=segmenter.segment(cut);
  const mask=result.categoryMask;

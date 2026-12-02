@@ -1,0 +1,5 @@
+Experimental non-commercial AnimeGANv2 FacePortraitV2 integration.
+PyTorch implementation: https://github.com/bryandlee/animegan2-pytorch (MIT code license).
+Original project: https://github.com/TachibanaYoshino/AnimeGANv2 (non-commercial terms).
+ONNX conversion: https://github.com/josephrocca/anime-gan-v2-web
+Specific model weight commercial rights not verified.
