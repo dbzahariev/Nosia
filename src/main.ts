@@ -112,7 +112,7 @@ class App implements OnDestroy {
      this.stage.set('Cloudflare създава героя…');
      const response=await fetch('/api/nosia/generate',{method:'POST',body:form,headers:{'X-Nosia-Local':'1'}});
      if(!response.ok){
-       const data: {code?: string; error?: string} = await response.json().catch(() => ({} as {code?: string; error?: string}));
+       const data = await response.json().catch(() => ({})) as {code?: string; error?: string};
        throw new Error(data.code==='DAILY_NEURON_SAFETY_LIMIT'?'Достигнат е дневният предпазен праг от Neurons.':data.code==='NEURON_USAGE_UNAVAILABLE'?'Cloudflare не може да провери дневния бюджет.':data.error||('Cloudflare: HTTP '+response.status));
      }
      if(!response.headers.get('content-type')?.startsWith('image/'))throw new Error('Не е получено изображение. Провери локалния proxy.');
