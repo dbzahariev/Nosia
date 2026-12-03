@@ -165,11 +165,11 @@ class App implements OnDestroy {
   const absent=mode==='no'||(mode==='auto'&&detected==='no');
   if(lang==='bg'){
    if(wears)return 'Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.';
-   if(absent)return 'Оригиналният човек НЕ носи очила. Не добавяй очила, слънчеви очила или други аксесоари върху очите.';
+   if(absent)return 'ВНИМАНИЕ: Избрано е умишлено премахване на очилата, независимо че ги има в оригиналната снимка. Премахни очилата напълно. Изобрази естествено двете очи, клепачите и веждите. Не оставяй рамки, стъкла, отблясъци или части от очилата. Не добавяй никакви очила или други аксесоари върху очите.';
    return 'Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.';
   }
   if(wears)return 'The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.';
-  if(absent)return 'The person in the original photo does NOT wear glasses. Do not add eyeglasses, sunglasses, or any accessories over the eyes.';
+  if(absent)return 'IMPORTANT: The glasses are intentionally requested to be removed, even though they are visible in the original reference photo. Completely remove the glasses. Render both eyes, eyelids and eyebrows naturally. Leave no frames, lenses, reflections or remnants of the glasses. Do not add any eyewear or accessories over the eyes.';
   return 'Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.';
  }
  async analyzeGlasses(img:HTMLImageElement,token:number){
