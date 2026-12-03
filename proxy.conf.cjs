@@ -6,11 +6,12 @@ module.exports = {
     secure: true,
     changeOrigin: true,
     rewrite: () => '/',
-    bypass(req) {
-      if (!secret) return 503;
-      if (req.method !== 'POST' || req.headers['x-nosia-local'] !== '1') return 403;
+    bypass(req, res) {
+      if (!secret) { res.writeHead(503); res.end('NOSIA_TEST_SECRET is not set'); return true; }
+      if (req.method !== 'POST' || req.headers['x-nosia-local'] !== '1') { res.writeHead(403); res.end('Forbidden'); return true; }
       const origin = req.headers.origin;
-      if (origin && origin !== 'http://' + req.headers.host) return 403;
+      if (origin && origin !== 'http://' + req.headers.host) { res.writeHead(403); res.end('Forbidden'); return true; }
+      return false;
     },
     configure(proxy) {
       proxy.on('proxyReq', (out, req) => {
