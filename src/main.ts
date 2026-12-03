@@ -75,14 +75,59 @@ document.title = 'Nosia – v' + version;
  @if(promptEdit()!==null){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  }
  </section>
- <div class="text-center my-7"><button disabled type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] cursor-not-allowed">⚔ СЪЗДАЙ СВОЯ ГЕРОЙ</button><p class="text-xs text-amber-300 mt-2">Генерирането през Cloudflare все още не е свързано.</p></div>
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300"><span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p></div></section>
+ <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Seed: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
 })
 class App implements OnDestroy {
  readonly version = version;
+ readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+ elapsed = signal(0);
+ cloudError = signal('');
+ cloudSeed = signal('');
+ private async cloudReference(source:string):Promise<Blob>{
+   const img=new Image();img.src=source;await img.decode();
+   const scale=Math.min(1,500/Math.max(img.naturalWidth,img.naturalHeight));
+   const canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се подготви изображението.');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Не може да се кодира изображението.')),'image/png'));
+ }
+ async generateCloud(){
+   const source=this.preview(),pose=this.templateUrl(),prompt=this.englishPrompt().trim();
+   if(!this.localCloud||!source||!pose||this.processing())return;
+   if(!prompt||prompt.length>5000){this.cloudError.set('Prompt трябва да съдържа между 1 и 5000 символа.');return;}
+   const token=this.pending,templateToken=this.templateToken;
+   this.processing.set(true);this.cloudError.set('');this.resultUrl.set('');this.cloudSeed.set('');this.elapsed.set(0);
+   this.stage.set('Подготовка на изображенията…');
+   const start=Date.now(),timer=window.setInterval(()=>this.elapsed.set(Math.floor((Date.now()-start)/1000)),250);
+   try{
+     const [original,reference]=await Promise.all([this.cloudReference(source),this.cloudReference(pose)]);
+     if(token!==this.pending||templateToken!==this.templateToken)return;
+     const form=new FormData();form.append('prompt',prompt);form.append('image0',original,'original.png');form.append('image1',reference,'pose.png');form.append('aspectRatio','auto');
+     this.stage.set('Cloudflare създава героя…');
+     const response=await fetch('/api/nosia/generate',{method:'POST',body:form,headers:{'X-Nosia-Local':'1'}});
+     if(!response.ok){
+       const data=await response.json().catch(()=>({}));
+       throw new Error(data.code==='DAILY_NEURON_SAFETY_LIMIT'?'Достигнат е дневният предпазен праг от Neurons.':data.code==='NEURON_USAGE_UNAVAILABLE'?'Cloudflare не може да провери дневния бюджет.':data.error||('Cloudflare: HTTP '+response.status));
+     }
+     if(!response.headers.get('content-type')?.startsWith('image/'))throw new Error('Не е получено изображение. Провери локалния proxy.');
+     const url=URL.createObjectURL(await response.blob());
+     try{
+       const image=new Image();image.src=url;await image.decode();
+       const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+       const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се прочете резултатът.');
+       ctx.drawImage(image,0,0);
+       if(token===this.pending&&templateToken===this.templateToken){this.resultUrl.set(canvas.toDataURL('image/png'));this.cloudSeed.set(response.headers.get('X-Nosia-Seed')||'—');}
+     }finally{URL.revokeObjectURL(url);}
+   }catch(e){if(token===this.pending&&templateToken===this.templateToken)this.cloudError.set(e instanceof Error?e.message:'Генерирането е неуспешно.');}
+   finally{window.clearInterval(timer);this.elapsed.set(Math.floor((Date.now()-start)/1000));this.processing.set(false);this.stage.set('');}
+ }
+
  promptOpen=signal(true);
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
@@ -104,6 +149,7 @@ class App implements OnDestroy {
  selectedPose = signal('');
  constructor() { this.selectTemplate(this.poses[0]); }
  selectTemplate(pose: string) {
+ if(this.processing())return;
  const token=++this.templateToken;
  this.selectedPose.set(pose); this.templateImage=null; this.templateUrl.set(''); this.resultUrl.set('');
  const img=new Image();
@@ -323,7 +369,7 @@ class App implements OnDestroy {
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
  choose(file: File | null | undefined) {
- if (!file) return;
+ if (!file || this.processing()) return;
  const token = ++this.pending;
  this.error.set(''); this.notice.set(false); this.picking.set(false);
  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
@@ -335,7 +381,7 @@ class App implements OnDestroy {
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
- ngOnDestroy() { this.clear(); ++this.templateToken;  }
+ clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
+ ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);
