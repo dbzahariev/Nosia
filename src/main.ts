@@ -79,6 +79,18 @@ document.title = 'Nosia – v' + version;
  </div>
  <section class="mt-5 rounded-xl border border-green-700 bg-green-950/70 p-5">
  <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lime-300 font-bold tracking-wider">03 / ПОДГОТОВКА НА ЗАЯВКАТА</h2><label class="flex gap-2 items-center text-sm"><input type="checkbox" [checked]="promptOpen()" (change)="promptOpen.set($any($event.target).checked)">Разширен режим</label></div>
+ <div class="mt-4">
+  <p class="text-sm text-green-200 mb-2">Стил на преобразяване</p>
+  <div class="grid sm:grid-cols-2 gap-2" role="group" aria-label="Стил на преобразяване">
+   <button type="button" (click)="setRenderMode('preserve')" [attr.aria-pressed]="renderMode()==='preserve'" [style.background]="renderMode()==='preserve'?'#47944e':'rgba(0,0,0,.2)'" [style.border-color]="renderMode()==='preserve'?'#a8cf72':'#166534'" class="rounded-lg border px-4 py-3 text-left">
+    <strong class="block text-sm">Запазване на оригинала</strong><span class="block text-xs mt-1 text-green-100/80">Максимално реалистично лице и външен вид</span>
+   </button>
+   <button type="button" (click)="setRenderMode('illustrated')" [attr.aria-pressed]="renderMode()==='illustrated'" [style.background]="renderMode()==='illustrated'?'#47944e':'rgba(0,0,0,.2)'" [style.border-color]="renderMode()==='illustrated'?'#a8cf72':'#166534'" class="rounded-lg border px-4 py-3 text-left">
+    <strong class="block text-sm">Художествено прерисуване</strong><span class="block text-xs mt-1 text-green-100/80">Прерисуване от нулата в стила на носията</span>
+   </button>
+  </div>
+  <p class="text-xs text-green-400 mt-2">Настройката за очилата и избраният цвят важат и за двата режима.</p>
+ </div>
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
  <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Prompt"></textarea>
@@ -142,6 +154,14 @@ class App implements OnDestroy {
  }
 
  promptOpen=signal(true);
+ renderMode=signal<'preserve'|'illustrated'>('preserve');
+ setRenderMode(mode:'preserve'|'illustrated'){
+  if(this.renderMode()===mode)return;
+  this.renderMode.set(mode);
+  // A mode change must restore the matching generated prompt, not retain edits from the other mode.
+  this.promptEdit.set(null);
+  this.promptStatus.set('');
+ }
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
  promptStatus=signal('');
@@ -215,13 +235,19 @@ class App implements OnDestroy {
  }
  defaultPrompt(lang:string):string {
  const color=this.colorInfo(),glasses=this.glassesInstruction(lang as 'bg'|'en');
+ const illustrated=this.renderMode()==='illustrated';
+ const identityBg=illustrated
+  ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
+  : 'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност.';
+ const identityEn=illustrated
+  ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
+  : 'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity.';
  const colorBg='Цвят на ризата: '+color.bg+' ('+color.hex+', '+color.rgb+'). Възпроизведи точно този нюанс. Цветът трябва ясно да остане '+color.hueBg+', а не да се измества към синьо или друг цвят.';
  const colorEn='Shirt color: '+color.en+' ('+color.hex+', '+color.rgb+'). Reproduce this exact hue. Keep the shirt visibly '+color.hueEn+'; do not shift it toward blue or any other hue.';
  return lang==='bg'?
- 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, характерните черти и стила на оригиналния герой. '+glasses+' Облечи го в традиционна българска носия с риза. '+colorBg+' Добави бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
- 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, distinctive features and illustration style. '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt. '+colorEn+' Add an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
+ 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. '+identityBg+' '+glasses+' Облечи го в традиционна българска носия с риза. '+colorBg+' Добави бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
+ 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. '+identityEn+' '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt. '+colorEn+' Add an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
  }
- englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
  async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
 
  templateUrl = signal('');
