@@ -9,7 +9,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.1" }, {
+      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.2" }, {
         headers: { "Cache-Control": "no-store" }
       });
     }
@@ -106,11 +106,16 @@ export default {
         return jsonError("Seed must be an integer between 0 and 2147483647", 400);
       }
 
-      const rawUserId = String(request.headers.get("X-Nosia-User-Id") || data.get("userId") || "test-user").trim();
-      if (!rawUserId || rawUserId.length > 128 || !/^[a-zA-Z0-9._:@-]+$/.test(rawUserId)) {
+      let userId;
+      try {
+        userId = normalizeUserId(
+          request.headers.get("X-Nosia-User-Id") ||
+          data.get("userId") ||
+          "test-user"
+        );
+      } catch {
         return jsonError("Invalid user identifier", 400);
       }
-      const userId = rawUserId;
 
       // Fail closed: never start a paid AI request when usage data is unavailable.
       const neuronUsage = await readCloudflareUsage(env, new Date().toISOString().slice(0, 10));
@@ -372,9 +377,9 @@ function renderTestPage() {
   return `<!doctype html>
 <html lang="bg">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOSIA AI v0.2.1</title></head>
+<title>NOSIA AI v0.2.2</title></head>
 <body style="font-family:Arial;max-width:680px;margin:32px auto;padding:0 16px">
-  <h1>NOSIA AI v0.2.1</h1>
+  <h1>NOSIA AI v0.2.2</h1>
   <p>Тестова форма. За интеграция изпращайте multipart/form-data от защитения backend на NOSIA.</p>
   <form method="POST" enctype="multipart/form-data">
     <label>Тестова парола:</label><br>
