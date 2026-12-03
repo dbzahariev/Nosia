@@ -31,6 +31,23 @@ async function stylizeHead(cut:HTMLCanvasElement){
 const version = packageInfo.version;
 document.title = 'Nosia – v' + version;
 
+const ERROR_MESSAGES: Record<string, { bg: string; en: string }> = {
+  onnxLoad: { bg: 'ONNX не се зареди.', en: 'ONNX failed to load.' },
+  onnxNetwork: { bg: 'ONNX не може да се зареди.', en: 'ONNX could not be loaded.' },
+  unexpectedAi: { bg: 'Неочакван AI резултат.', en: 'Unexpected AI result.' },
+  templateRead: { bg: 'Шаблонът не може да бъде прочетен.', en: 'The template could not be read.' },
+  templateCoordinates: { bg: 'Липсват координати на шаблона.', en: 'Template coordinates are missing.' },
+  faceOriginal: { bg: 'Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.', en: 'No face was detected in the original image. Try a clearer image or a closer face.' },
+  faceTemplate: { bg: 'Не е открито лице в избрания шаблон на носията.', en: 'No face was detected in the selected costume template.' },
+  headProcess: { bg: 'Не може да се обработи главата.', en: 'The head could not be processed.' },
+  noMask: { bg: 'AI моделът не върна маска.', en: 'The AI model did not return a mask.' },
+  headSegment: { bg: 'AI моделът не успя да отдели главата. Опитай с по-ясно лице.', en: 'The AI model could not isolate the head. Try a clearer face.' },
+  faceDetect: { bg: 'Грешка при разпознаване на лице.', en: 'Face detection error.' },
+  fileType: { bg: 'Избери PNG, JPG или WEBP изображение.', en: 'Choose a PNG, JPG, or WEBP image.' },
+  fileSize: { bg: 'Максималният размер е {limit} MB.', en: 'Maximum file size is {limit} MB.' },
+  imageRead: { bg: 'Изображението не може да бъде прочетено.', en: 'The image could not be read.' }
+};
+
 @Component({
  selector: 'app-root',
  template: `
@@ -106,23 +123,6 @@ document.title = 'Nosia – v' + version;
  <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇ <a class="underline" href="ai-test.html">AI лаборатория</a></footer>
  </main>`
 })
-const ERROR_MESSAGES: Record<string, { bg: string; en: string }> = {
-  onnxLoad: { bg: 'ONNX не се зареди.', en: 'ONNX failed to load.' },
-  onnxNetwork: { bg: 'ONNX не може да се зареди.', en: 'ONNX could not be loaded.' },
-  unexpectedAi: { bg: 'Неочакван AI резултат.', en: 'Unexpected AI result.' },
-  templateRead: { bg: 'Шаблонът не може да бъде прочетен.', en: 'The template could not be read.' },
-  templateCoordinates: { bg: 'Липсват координати на шаблона.', en: 'Template coordinates are missing.' },
-  faceOriginal: { bg: 'Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.', en: 'No face was detected in the original image. Try a clearer image or a closer face.' },
-  faceTemplate: { bg: 'Не е открито лице в избрания шаблон на носията.', en: 'No face was detected in the selected costume template.' },
-  headProcess: { bg: 'Не може да се обработи главата.', en: 'The head could not be processed.' },
-  noMask: { bg: 'AI моделът не върна маска.', en: 'The AI model did not return a mask.' },
-  headSegment: { bg: 'AI моделът не успя да отдели главата. Опитай с по-ясно лице.', en: 'The AI model could not isolate the head. Try a clearer face.' },
-  faceDetect: { bg: 'Грешка при разпознаване на лице.', en: 'Face detection error.' },
-  fileType: { bg: 'Избери PNG, JPG или WEBP изображение.', en: 'Choose a PNG, JPG, or WEBP image.' },
-  fileSize: { bg: 'Максималният размер е {limit} MB.', en: 'Maximum file size is {limit} MB.' },
-  imageRead: { bg: 'Изображението не може да бъде прочетено.', en: 'The image could not be read.' }
-};
-
 class App implements OnDestroy {
  readonly version = version;
  templateUrl = signal('');
