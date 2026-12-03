@@ -1,3 +1,5 @@
+import { secureRequest, readBody, positive } from './security.mjs';
+export { RequestGate } from './security.mjs';
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const DEFAULT_DAILY_LIMIT = 50;
 const DEFAULT_USER_DAILY_LIMIT = 5;
@@ -6,12 +8,12 @@ const DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const TEST_USERS = ["test_user_dev", "test_user_prod"];
 const DEFAULT_TEST_LIMITS = { test_user_dev: 10, test_user_prod: 5 };
 
-export default {
-  async fetch(request, env) {
+export default { fetch(request, env) { return secureRequest(request, env, handleAuthorized); } };
+async function handleAuthorized(request, env, identity) {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.4", managedTestLimits: true }, {
+      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.5", managedTestLimits: true }, {
         headers: { "Cache-Control": "no-store" }
       });
     }
@@ -21,20 +23,9 @@ export default {
       if (!env.USAGE_LIMITER) return jsonError("Usage limiter is not configured", 503);
       if (!["GET", "PUT"].includes(request.method)) return jsonError("Method not allowed", 405);
       if (request.method === "GET") return env.USAGE_LIMITER.getByName("global").fetch("https://usage-limiter/limits");
-      let body = "";
-      const reader = request.body?.getReader();
-      if (!reader) return jsonError("JSON body is required", 400);
-      const chunks = []; let size = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > 1024) { await reader.cancel(); return jsonError("Request too large", 413); }
-        chunks.push(value);
-      }
-      const bytes = new Uint8Array(size); let offset = 0;
-      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-      body = new TextDecoder().decode(bytes);
+      let body;
+      try { body = new TextDecoder().decode(await readBody(request, 1024, positive(env.UPLOAD_TIMEOUT_MS, 20000))); }
+      catch (error) { return jsonError(error.message, error.status || 400); }
       try { JSON.parse(body); } catch { return jsonError("Invalid JSON", 400); }
       return env.USAGE_LIMITER.getByName("global").fetch("https://usage-limiter/limits", {
         method: "PUT", headers: { "Content-Type": "application/json" }, body
@@ -69,20 +60,20 @@ export default {
     }
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
-    if (contentLength > 24 * 1024 * 1024) return jsonError("Request body exceeds 24 MB", 413);
+    if (contentLength > positive(env.MAX_REQUEST_BYTES, 24 * 1024 * 1024)) return jsonError("Request body exceeds 24 MB", 413);
 
     let reservation = null;
     let limiter = null;
     const startedAt = Date.now();
 
     try {
-      const data = await request.formData();
-      const suppliedSecret = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "")
-        || String(data.get("secret") || "");
-
-      if (!env.TEST_SECRET || suppliedSecret !== env.TEST_SECRET) {
-        return jsonError("Invalid password", 401);
-      }
+      const type = request.headers.get('Content-Type') || '';
+      if (!type.toLowerCase().startsWith('multipart/form-data;')) return jsonError('Expected multipart/form-data', 415);
+      let data;
+      try {
+        const bytes = await readBody(request, positive(env.MAX_REQUEST_BYTES, 24 * 1024 * 1024), positive(env.UPLOAD_TIMEOUT_MS, 20000));
+        data = await new Response(bytes, { headers: { 'Content-Type': type } }).formData();
+      } catch (error) { return jsonError(error.message || 'Invalid multipart body', error.status || 400); }
 
       const prompt = String(data.get("prompt") || "").trim();
       if (!prompt) return jsonError("Prompt is required", 400);
@@ -133,16 +124,7 @@ export default {
         return jsonError("Seed must be an integer between 0 and 2147483647", 400);
       }
 
-      let userId;
-      try {
-        userId = normalizeUserId(
-          request.headers.get("X-Nosia-User-Id") ||
-          data.get("userId") ||
-          "test_user_prod"
-        );
-      } catch {
-        return jsonError("Invalid user identifier", 400);
-      }
+      const userId = identity;
 
       // Fail closed: never start a paid AI request when usage data is unavailable.
       const neuronUsage = await readCloudflareUsage(env, new Date().toISOString().slice(0, 10));
@@ -255,8 +237,7 @@ export default {
 
       return jsonError("Image generation failed. Check the Worker logs for details.", 500);
     }
-  }
-};
+}
 
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
@@ -404,13 +385,13 @@ function renderTestPage() {
   return `<!doctype html>
 <html lang="bg">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOSIA AI v0.2.4</title></head>
+<title>NOSIA AI v0.2.5</title></head>
 <body style="font-family:Arial;max-width:680px;margin:32px auto;padding:0 16px">
-  <h1>NOSIA AI v0.2.4</h1>
+  <h1>NOSIA AI v0.2.5</h1>
   <p>Тестова форма. За интеграция изпращайте multipart/form-data от защитения backend на NOSIA.</p>
-  <form method="POST" enctype="multipart/form-data">
+  <form id="generate" method="POST" enctype="multipart/form-data">
     <label>Тестова парола:</label><br>
-    <input name="secret" type="password" required><br><br>
+    <input id="credential" type="password" autocomplete="off" required><br><br>
     <label>Prompt:</label><br>
     <textarea name="prompt" rows="6" style="width:100%" required></textarea><br><br>
     <label>Референции (до 4 изображения, всяко под 512 × 512 px):</label><br>
@@ -430,6 +411,23 @@ function renderTestPage() {
     <button type="submit">Генерирай</button>
   </form>
   <p style="color:#666;font-size:13px">Резултатът се връща като PNG с уникално име. Дневните лимити се управляват от локалния административен панел. Броячите се обновяват по UTC.</p>
+  <p id="status" role="status"></p>
+  <script>
+  document.getElementById('generate').addEventListener('submit', async function(event) {
+    event.preventDefault();
+    const status = document.getElementById('status');
+    const button = this.querySelector('button'); button.disabled = true;
+    try {
+      const response = await fetch('/', { method: 'POST', headers: { Authorization: 'Bearer ' + document.getElementById('credential').value }, body: new FormData(this) });
+      if (!response.ok) { const data = await response.json(); throw new Error(data.error || ('HTTP ' + response.status)); }
+      const link = document.createElement('a'); const url = URL.createObjectURL(await response.blob());
+      link.href = url; link.download = response.headers.get('X-Nosia-Filename') || 'nosia-hero.png';
+      link.textContent = 'Download PNG'; status.replaceChildren(link);
+      link.addEventListener('click', () => setTimeout(() => URL.revokeObjectURL(url), 1000), { once: true });
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  </script>
 </body></html>`;
 }
 

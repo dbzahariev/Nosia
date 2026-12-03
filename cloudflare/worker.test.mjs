@@ -2,8 +2,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const source = await readFile(new URL('./worker.js', import.meta.url), 'utf8');
-const { default: worker, UsageLimiter } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { default: worker, UsageLimiter, RequestGate } = await import('./worker.js');
 
 function fixture() {
   const records = new Map();
@@ -17,7 +16,11 @@ function fixture() {
       return result;
     }
   };
-  const env = { DAILY_GENERATION_LIMIT: '50', TEST_SECRET: 'generation-only', DEV_ADMIN_SECRET: 'admin-only' };
+  const env = { DAILY_GENERATION_LIMIT: '50', DEV_GENERATION_SECRET: 'generation-only', PROD_GENERATION_SECRET: 'prod-only', DEV_ADMIN_SECRET: 'admin-only' };
+  const gateRecords = new Map();
+  const gateStorage = { get: async k => structuredClone(gateRecords.get(k)), put: async (k,v) => gateRecords.set(k,structuredClone(v)), transaction: fn => storage.transaction(() => fn(gateStorage)) };
+  const gate = new RequestGate({storage:gateStorage},env);
+  env.REQUEST_GATE = {getByName:()=>({fetch:(url,init)=>gate.fetch(new Request(url,init))})};
   const ctx = { storage };
   let limiter = new UsageLimiter(ctx, env);
   env.USAGE_LIMITER = { getByName: () => ({ fetch: (url, init) => limiter.fetch(new Request(url, init)) }) };
