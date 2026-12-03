@@ -27,9 +27,7 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "nosia:build",
-            "proxyConfig": "proxy.conf.json",
-            "host": "localhost"
+            "buildTarget": "nosia:build"
           }
         }
       }

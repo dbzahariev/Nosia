@@ -1,11 +1,10 @@
 {
   "name": "nosia",
-  "version": "0.11.5",
+  "version": "0.11.6",
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build --base-href /Nosia/",
-    "proxy": "node local-proxy.mjs"
+    "build": "ng build --base-href /Nosia/"
   },
   "dependencies": {
     "@angular/core": "^21.0.0",

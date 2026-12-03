@@ -1,5 +1,5 @@
 import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { Component, signal, OnDestroy } from '@angular/core';
+import { Component, signal, computed, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
@@ -9,8 +9,8 @@ let styleSession:Promise<OrtSession>|undefined;
 function loadOrt():Promise<OrtRuntime>{
  return runtimePromise??=new Promise<OrtRuntime>((resolve,reject)=>{
  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.11.0/dist/ort.js';
- script.onload=()=>{const ort=(window as unknown as {ort:OrtRuntime}).ort;if(!ort){reject(new Error('ONNX не се зареди.'));return;}ort.env.wasm.numThreads=1;resolve(ort);};
- script.onerror=()=>{script.remove();reject(new Error('ONNX не може да се зареди.'));};document.head.appendChild(script);
+ script.onload=()=>{const ort=(window as unknown as {ort:OrtRuntime}).ort;if(!ort){reject(new Error('ONNX_LOAD'));return;}ort.env.wasm.numThreads=1;resolve(ort);};
+ script.onerror=()=>{script.remove();reject(new Error('ONNX_NETWORK'));};document.head.appendChild(script);
  }).catch(e=>{runtimePromise=undefined;throw e;});
 }
 async function stylizeHead(cut:HTMLCanvasElement){
@@ -22,7 +22,7 @@ async function stylizeHead(cut:HTMLCanvasElement){
  const n=512*512,d=g.getImageData(0,0,512,512).data,t=new Float32Array(n*3);
  for(let i=0;i<n;i++)for(let k=0;k<3;k++)t[k*n+i]=d[i*4+k]/127.5-1;
  const result=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',t,[1,3,512,512])});
- const a=result[session.outputNames[0]].data;if(a.length!==n*3)throw new Error('Неочакван AI резултат.');
+ const a=result[session.outputNames[0]].data;if(a.length!==n*3)throw new Error('UNEXPECTED_AI');
  const pixels=new Uint8ClampedArray(n*4);for(let i=0;i<n;i++){for(let k=0;k<3;k++)pixels[i*4+k]=(a[k*n+i]+1)*127.5;pixels[i*4+3]=255;}
  g.putImageData(new ImageData(pixels,512,512),0,0);
  const ctx=cut.getContext('2d')!;ctx.clearRect(0,0,cut.width,cut.height);ctx.drawImage(c,x,y,w,h,0,0,cut.width,cut.height);
@@ -34,224 +34,97 @@ document.title = 'Nosia – v' + version;
 @Component({
  selector: 'app-root',
  template: `
- <main class="min-h-screen text-green-50" style="background:#000a03;">
- <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
- <span class="inline-flex items-center gap-3" aria-label="НОСИЯ"><svg viewBox="0 0 40 40" class="w-8 h-8 shrink-0" aria-hidden="true"><path d="M0 20L20 0 40 20 20 40Z M8 20L20 8 32 20 20 32Z" fill="#47944e" fill-rule="evenodd"/><path d="M13 20L20 13 27 20 20 27Z" fill="#c9a65b"/><path d="M0 0h8v8H0M32 0h8v8h-8M0 32h8v8H0M32 32h8v8h-8" fill="#a8cf72"/></svg><span class="font-black leading-none whitespace-nowrap" style="font-size:clamp(22px,3vw,32px)"><span style="color:#f2f2e8">НО</span><span style="color:#47944e">СИ</span><span style="color:#c74b45;font-size:1.256410256em">Я</span></span></span><span class="text-xs text-green-300">v{{version}} · PREVIEW</span>
+ <main class="min-h-screen bg-stone-950 text-stone-100">
+ <div class="h-2 bg-gradient-to-r from-white via-emerald-600 to-red-600"></div>
+ <header class="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between border-b border-stone-800">
+ <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><div class="flex items-center gap-3"><div class="flex gap-1 text-xs"><button type="button" (click)="language.set('bg')" [attr.aria-pressed]="language()==='bg'" class="rounded px-2 py-1 border border-stone-600" [class.text-emerald-400]="language()==='bg'">BG</button><button type="button" (click)="language.set('en')" [attr.aria-pressed]="language()==='en'" class="rounded px-2 py-1 border border-stone-600" [class.text-emerald-400]="language()==='en'">EN</button></div><span class="text-xs text-stone-400">v{{version}}</span></div>
  </header>
- <section class="w-full px-5 py-8">
- <div class="text-center mb-8">
- <svg viewBox="0 0 280 32" class="w-64 max-w-full mx-auto" aria-hidden="true"><defs><pattern id="folk" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 16h6v-4h6V8h6V4h10V0h4v4h10v4h6v4h6v4h2v4h-8v4h-6v4H32v4h-4v-4H18v-4h-6v-4H6v-4Z" fill="#47944e"/><path d="M18 16l12-10 12 10-12 10Z" fill="#000a03"/><path d="M24 16l6-6 6 6-6 6Z" fill="#c9a65b"/><path d="M0 0h8v4H4v4H0M56 32h-8v-4h4v-4h4" fill="#c9a65b"/></pattern></defs><rect width="280" height="32" fill="url(#folk)"/></svg>
- <p class="text-xs tracking-[.3em] text-amber-300 mt-4">БЪЛГАРСКИ ДУХ · БОЙНА АРЕНА</p>
- <h1 class="text-4xl md:text-6xl font-black text-[#a8cf72] mt-3">Фолклорна арена</h1>
- <p class="text-green-200 mt-3">Влез в арената. Създай своя герой.</p>
+ <section class="max-w-6xl mx-auto px-6 py-12">
+ <div class="text-center mb-10">
+ <div class="text-red-400 tracking-[.5em] text-xl" aria-hidden="true">◇ ◆ ◇ ◆ ◇</div>
+ <h1 class="text-4xl md:text-5xl font-black mt-4">Облечи героя си в носия</h1>
+ <p class="text-stone-400 mt-4">Дай български дух на любимия си герой.</p>
  </div>
- <div class="grid md:grid-cols-2 gap-5">
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5 flex flex-col">
- <h2 class="text-lime-300 font-bold tracking-wider mb-4">01 / ТВОЯТ ГЕРОЙ</h2>
+ <div class="grid gap-6 max-w-3xl mx-auto">
+ <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
+ <h2 class="font-bold mb-4">1. Оригинално изображение</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
- <button type="button" (click)="picking() ? null : picker.click()" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" class="w-full flex-1 min-h-64 rounded-lg border-2 border-dashed border-green-700 hover:border-lime-400 bg-black/20 flex flex-col items-center justify-center p-4">
- @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
- @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
+ <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? eyedropperCursor : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
+ @if (preview()) { <img (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)" [style.cursor]="picking() ? eyedropperCursor : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
+ @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до {{maxFileSizeMb}} MB</span> }
  </button>
- @if(preview()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="color.set($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="color.set(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
- @if(preview()){
- <div class="mt-4 rounded-lg border border-green-800 bg-black/20 p-3">
-  <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-green-100 text-sm">Локален анализ на очилата</strong><span class="text-xs" [class.text-lime-300]="glassesStatus()==='yes'" [class.text-green-300]="glassesStatus()==='no'" [class.text-amber-300]="glassesStatus()==='analyzing'||glassesStatus()==='uncertain'">{{glassesLabel()}}</span></div>
-  @if(glassesStatus()==='analyzing'){<p class="text-xs text-green-300 mt-2">Проверявам областта около очите…</p>}
-  @if(glassesStatus()==='yes'||glassesStatus()==='no'){<p class="text-xs text-green-300 mt-2">Предварителна оценка: {{glassesConfidence()}}% увереност. Анализът се изпълнява на устройството.</p>}
-  @if(glassesStatus()==='uncertain'){<p class="text-xs text-amber-200 mt-2">{{glassesMessage()}}</p>}
-  <div class="flex flex-wrap gap-2 mt-3" role="group" aria-label="Потвърди наличие на очила">
-   <button type="button" (click)="glassesMode.set('auto')" [attr.aria-pressed]="glassesMode()==='auto'" [style.background]="glassesMode()==='auto'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Автоматично</button>
-   <button type="button" (click)="glassesMode.set('yes')" [attr.aria-pressed]="glassesMode()==='yes'" [style.background]="glassesMode()==='yes'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Има очила</button>
-   <button type="button" (click)="glassesMode.set('no')" [attr.aria-pressed]="glassesMode()==='no'" [style.background]="glassesMode()==='no'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Няма очила</button>
-  </div>
- </div>
- } 
- @if(error()){<p role="alert" class="text-red-300 mt-3">{{error()}}</p>}
- </section>
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
- <h2 class="text-lime-300 font-bold tracking-wider mb-4">02 / ИЗБЕРИ ПОЗА</h2>
- <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
- <button type="button" (click)="selectTemplate(poses[0])" [attr.aria-pressed]="selectedPose()===poses[0]" [style.border]="selectedPose()===poses[0] ? '2px solid #8bc76a' : '1px solid #14532d'" [style.box-shadow]="selectedPose()===poses[0] ? '0 0 22px #47944e66' : 'none'" [style.background]="selectedPose()===poses[0] ? 'linear-gradient(to bottom,#47944e,#153a24)' : 'rgba(0,0,0,.2)'" class="rounded-lg p-3 transition-all cursor-pointer"><img src="templates/pose-01.png" alt="Знаменосец" class="h-32 w-full object-contain"><span class="block text-green-50 font-bold text-sm mt-2">Знаменосец</span><span class="block text-[10px] mt-1" [class.text-lime-300]="selectedPose()===poses[0]" [class.text-green-400]="selectedPose()!==poses[0]">{{selectedPose()===poses[0]?'Избрана поза':'Избери позата'}}</span></button>
- @for(name of ['Хороиграч','Поза 1','Поза 2','Поза 3'];track name){<button disabled type="button" class="rounded-lg border border-green-800 bg-black/20 p-3 text-green-400/60"><span class="flex h-32 items-center justify-center text-4xl">◇</span><span class="block text-sm">{{name}}</span><span class="text-[10px]">Очаквайте скоро</span></button>}
- </div>
- </section>
- </div>
- <section class="mt-5 rounded-xl border border-green-700 bg-green-950/70 p-5">
- <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lime-300 font-bold tracking-wider">03 / ПОДГОТОВКА НА ЗАЯВКАТА</h2><label class="flex gap-2 items-center text-sm"><input type="checkbox" [checked]="promptOpen()" (change)="promptOpen.set($any($event.target).checked)">Разширен режим</label></div>
- <div class="mt-4">
-  <p class="text-sm text-green-200 mb-2">Стил на преобразяване</p>
-  <div class="grid sm:grid-cols-2 gap-2" role="group" aria-label="Стил на преобразяване">
-   <button type="button" (click)="setRenderMode('preserve')" [attr.aria-pressed]="renderMode()==='preserve'" [style.background]="renderMode()==='preserve'?'#47944e':'rgba(0,0,0,.2)'" [style.border-color]="renderMode()==='preserve'?'#a8cf72':'#166534'" class="rounded-lg border px-4 py-3 text-left">
-    <strong class="block text-sm">Запазване на оригинала</strong><span class="block text-xs mt-1 text-green-100/80">Максимално реалистично лице и външен вид</span>
-   </button>
-   <button type="button" (click)="setRenderMode('illustrated')" [attr.aria-pressed]="renderMode()==='illustrated'" [style.background]="renderMode()==='illustrated'?'#47944e':'rgba(0,0,0,.2)'" [style.border-color]="renderMode()==='illustrated'?'#a8cf72':'#166534'" class="rounded-lg border px-4 py-3 text-left">
-    <strong class="block text-sm">Художествено прерисуване</strong><span class="block text-xs mt-1 text-green-100/80">Прерисуване от нулата в стила на носията</span>
-   </button>
-  </div>
-  <p class="text-xs text-green-400 mt-2">Настройката за очилата и избраният цвят важат и за двата режима.</p>
- </div>
- @if(promptOpen()){
- <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Prompt"></textarea>
- <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="promptEdit.set(null)">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
- <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
- <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Seed: случаен · FLUX.2 Klein 4B</p>
- @if(promptEdit()!==null){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
+ @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
+ @if (preview()) {
+ <div class="mt-5 border-t border-stone-700 pt-4">
+ <h3 class="font-semibold">Характерен цвят на героя</h3>
+ <div class="flex items-center gap-3 mt-3 flex-wrap">
+ <input type="color" aria-label="Цвят на ризата" [value]="color()" (input)="color.set($any($event.target).value)" class="w-12 h-10 cursor-pointer">
+ <span class="font-mono">{{color()}}</span>
+ <button type="button" title="Натисни върху желания пиксел от снимката." (click)="picking.set(!picking()); lens.set(null)" [attr.aria-pressed]="picking()" class="flex items-center gap-2 rounded-lg border border-stone-600 px-3 py-2 hover:border-emerald-400" [class.text-emerald-400]="picking()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M3 21l3-1 12-12a2.8 2.8 0 0 0-4-4L2 16v5z"/></svg>Пипетка</button>
+
+ @for (swatch of palette(); track swatch) {
+ <button type="button" [style.background-color]="swatch" [attr.aria-label]="'Избери '+swatch" [attr.aria-pressed]="color() === swatch" (click)="color.set(swatch)" class="w-9 h-9 rounded-lg border border-stone-500"></button>
  }
+ </div>
+ <p class="text-xs text-stone-400 mt-2">Автоматично предложение за цвета на ризата. Можеш да го смениш.</p>
+ </div>
+ }
+ @if (error()) { <p role="alert" class="mt-3 text-red-400 text-sm">{{error()}}</p> }
  </section>
- <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Seed: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
+
+ </div>
+ @if (picking() && lens(); as l) { <div aria-hidden="true" class="fixed z-50 pointer-events-none rounded-full overflow-hidden border-2 border-white shadow-xl" [style.left.px]="l.x" [style.top.px]="l.y" style="width:132px;height:132px;transform:none"><canvas #lensCanvas width="11" height="11" [style.width.px]="132" [style.height.px]="132" style="image-rendering:pixelated"></canvas><div class="absolute inset-0" style="background-image:linear-gradient(to right,#0005 1px,transparent 1px),linear-gradient(to bottom,#0005 1px,transparent 1px);background-size:12px 12px"></div><div class="absolute border-2 border-white outline outline-black" style="width:12px;height:12px;left:58px;top:58px"></div></div> }
+ <section class="max-w-3xl mx-auto mt-6 rounded-2xl border border-stone-700 bg-stone-900 p-5">
+ <h2 class="font-bold mb-3">Избери носия</h2>
+ <div class="grid grid-cols-2 gap-3">
+ @for (pose of poses; track pose) {
+ <button type="button" (click)="selectTemplate(pose)" [attr.aria-pressed]="selectedPose() === pose" [class.ring-2]="selectedPose() === pose" class="rounded-xl border border-stone-700 ring-emerald-400 p-2 hover:border-emerald-400">
+ <span class="block font-semibold mb-2">{{$index === 0 ? "Знаменосец" : "Хороиграч"}}</span><img [src]="pose" [alt]="$index === 0 ? 'Знаменосец' : 'Хороиграч'" class="h-28 w-full object-contain">
+ </button>
+ }
+ </div>
+ <p class="text-xs text-stone-400 mt-3">Избраният цвят се прилага върху бялата риза. Лицето се открива автоматично.</p>
  </section>
- <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
+ <div class="text-center mt-8">
+ <label class="flex justify-center items-center gap-2 mb-4 text-sm"><input type="checkbox" [checked]="stylize()" [disabled]="processing()" (change)="stylize.set($any($event.target).checked)"> AI рисуван стил (експериментален)</label>
+ <button type="button" [disabled]="!preview() || !templateUrl() || processing()" (click)="renderCostume()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed px-10 py-4 font-bold text-white">{{processing() ? stage() : "Облечи в носия"}}</button>
+ @if (notice()) { <p role="status" class="mt-4 text-amber-300 text-sm">Изображението е готово за обработка. Генерирането ще бъде добавено в следваща версия.</p> }
+ <p class="mt-5 text-xs text-stone-500">Изображението остава в твоя браузър.</p>
+ </div>
+ <div class="max-w-3xl mx-auto mt-8">
+ <section class="rounded-2xl border border-stone-700 bg-stone-900 p-5">
+ <h2 class="font-bold mb-4">2. Герой в носия</h2>
+ <div class="min-h-72 rounded-xl border border-stone-700 bg-stone-950 flex flex-col items-center justify-center text-center p-6">
+ @if (resultUrl()) { <img [src]="resultUrl()" alt="Преоцветена носия" class="max-h-96 max-w-full object-contain"><a [href]="resultUrl()" download="nosia.png" class="mt-4 rounded-lg bg-emerald-700 px-5 py-3">Свали PNG</a> } @else { <span class="text-5xl text-stone-600 mb-4">◇</span><p class="text-stone-400">Тук ще се появи резултатът</p> }
+ </div>
+ <label class="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" [checked]="debug()" (change)="debug.set($any($event.target).checked)"> Debug режим</label>
+ @if(debug()){<div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">@for(frame of debugFrames();track frame.label){<div class="rounded-lg border border-stone-700 p-3"><p class="text-xs mb-2">{{frame.label}}</p><img [src]="frame.url" [alt]="frame.label" class="w-full max-h-80 object-contain bg-stone-950"></div>}</div>}
+ <button type="button" disabled class="mt-4 rounded-xl border border-stone-700 px-5 py-3 text-stone-500 disabled:cursor-not-allowed">+ Генерирай друга поза</button><p class="mt-2 text-xs text-stone-500">Допълнителните пози ще се появяват под първия резултат.</p>
+ </section>
+ </div>
+ </section>
+ <footer class="text-center text-stone-500 text-xs py-8 border-t border-stone-800">◇ NOSIA · Създадено с български дух ◇ <a class="underline" href="ai-test.html">AI лаборатория</a></footer>
  </main>`
 })
+const ERROR_MESSAGES: Record<string, { bg: string; en: string }> = {
+  onnxLoad: { bg: 'ONNX не се зареди.', en: 'ONNX failed to load.' },
+  onnxNetwork: { bg: 'ONNX не може да се зареди.', en: 'ONNX could not be loaded.' },
+  unexpectedAi: { bg: 'Неочакван AI резултат.', en: 'Unexpected AI result.' },
+  templateRead: { bg: 'Шаблонът не може да бъде прочетен.', en: 'The template could not be read.' },
+  templateCoordinates: { bg: 'Липсват координати на шаблона.', en: 'Template coordinates are missing.' },
+  faceOriginal: { bg: 'Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.', en: 'No face was detected in the original image. Try a clearer image or a closer face.' },
+  faceTemplate: { bg: 'Не е открито лице в избрания шаблон на носията.', en: 'No face was detected in the selected costume template.' },
+  headProcess: { bg: 'Не може да се обработи главата.', en: 'The head could not be processed.' },
+  noMask: { bg: 'AI моделът не върна маска.', en: 'The AI model did not return a mask.' },
+  headSegment: { bg: 'AI моделът не успя да отдели главата. Опитай с по-ясно лице.', en: 'The AI model could not isolate the head. Try a clearer face.' },
+  faceDetect: { bg: 'Грешка при разпознаване на лице.', en: 'Face detection error.' },
+  fileType: { bg: 'Избери PNG, JPG или WEBP изображение.', en: 'Choose a PNG, JPG, or WEBP image.' },
+  fileSize: { bg: 'Максималният размер е {limit} MB.', en: 'Maximum file size is {limit} MB.' },
+  imageRead: { bg: 'Изображението не може да бъде прочетено.', en: 'The image could not be read.' }
+};
+
 class App implements OnDestroy {
  readonly version = version;
- readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
- elapsed = signal(0);
- cloudError = signal('');
- cloudSeed = signal('');
- private async cloudReference(source:string):Promise<Blob>{
-   const img=new Image();img.src=source;await img.decode();
-   const scale=Math.min(1,500/Math.max(img.naturalWidth,img.naturalHeight));
-   const canvas=document.createElement('canvas');
-   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
-   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се подготви изображението.');
-   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Не може да се кодира изображението.')),'image/png'));
- }
- async generateCloud(){
-   const source=this.preview(),pose=this.templateUrl(),prompt=this.englishPrompt().trim();
-   if(!this.localCloud||!source||!pose||this.processing())return;
-   if(!prompt||prompt.length>5000){this.cloudError.set('Prompt трябва да съдържа между 1 и 5000 символа.');return;}
-   const token=this.pending,templateToken=this.templateToken;
-   this.processing.set(true);this.cloudError.set('');this.resultUrl.set('');this.cloudSeed.set('');this.elapsed.set(0);
-   this.stage.set('Подготовка на изображенията…');
-   const start=Date.now(),timer=window.setInterval(()=>this.elapsed.set(Math.floor((Date.now()-start)/1000)),250);
-   try{
-     const [original,reference]=await Promise.all([this.cloudReference(source),this.cloudReference(pose)]);
-     if(token!==this.pending||templateToken!==this.templateToken)return;
-     const form=new FormData();form.append('prompt',prompt);form.append('image0',original,'original.png');form.append('image1',reference,'pose.png');form.append('aspectRatio','auto');
-     this.stage.set('Cloudflare създава героя…');
-     const response=await fetch('/api/nosia/generate',{method:'POST',body:form,headers:{'X-Nosia-Local':'1'}});
-     if(!response.ok){
-       const data = await response.json().catch(() => ({})) as {code?: string; error?: string};
-       throw new Error(data.code==='DAILY_NEURON_SAFETY_LIMIT'?'Достигнат е дневният предпазен праг от Neurons.':data.code==='NEURON_USAGE_UNAVAILABLE'?'Cloudflare не може да провери дневния бюджет.':data.error||('Cloudflare: HTTP '+response.status));
-     }
-     if(!response.headers.get('content-type')?.startsWith('image/'))throw new Error('Не е получено изображение. Провери локалния proxy.');
-     const url=URL.createObjectURL(await response.blob());
-     try{
-       const image=new Image();image.src=url;await image.decode();
-       const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
-       const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се прочете резултатът.');
-       ctx.drawImage(image,0,0);
-       if(token===this.pending&&templateToken===this.templateToken){this.resultUrl.set(canvas.toDataURL('image/png'));this.cloudSeed.set(response.headers.get('X-Nosia-Seed')||'—');}
-     }finally{URL.revokeObjectURL(url);}
-   }catch(e){if(token===this.pending&&templateToken===this.templateToken)this.cloudError.set(e instanceof Error?e.message:'Генерирането е неуспешно.');}
-   finally{window.clearInterval(timer);this.elapsed.set(Math.floor((Date.now()-start)/1000));this.processing.set(false);this.stage.set('');}
- }
-
- promptOpen=signal(true);
- renderMode=signal<'preserve'|'illustrated'>('preserve');
- setRenderMode(mode:'preserve'|'illustrated'){
-  if(this.renderMode()===mode)return;
-  this.renderMode.set(mode);
-  // A mode change must restore the matching generated prompt, not retain edits from the other mode.
-  this.promptEdit.set(null);
-  this.promptStatus.set('');
- }
- promptLang=signal('bg');
- promptEdit=signal<string|null>(null);
- promptStatus=signal('');
- glassesStatus=signal<'analyzing'|'yes'|'no'|'uncertain'>('uncertain');
- glassesMode=signal<'auto'|'yes'|'no'>('auto');
- glassesConfidence=signal(0);
- glassesMessage=signal('Качи снимка, за да проверя лицето локално.');
- glassesLabel():string {
-  if(this.glassesStatus()==='analyzing')return 'Анализирам…';
-  const mode=this.glassesMode();
-  if(mode==='yes')return 'Потвърдено: има очила';
-  if(mode==='no')return 'Потвърдено: няма очила';
-  if(this.glassesStatus()==='yes')return 'Вероятно има очила';
-  if(this.glassesStatus()==='no')return 'Вероятно няма очила';
-  return 'Нужна е проверка';
- }
- private glassesInstruction(lang:'bg'|'en'):string {
-  const detected=this.glassesStatus();
-  const mode=this.glassesMode();
-  const wears=mode==='yes'||(mode==='auto'&&detected==='yes');
-  const absent=mode==='no'||(mode==='auto'&&detected==='no');
-  if(lang==='bg'){
-   if(wears)return 'Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.';
-   if(absent)return 'ВНИМАНИЕ: Избрано е умишлено премахване на очилата, независимо че ги има в оригиналната снимка. Премахни очилата напълно. Изобрази естествено двете очи, клепачите и веждите. Не оставяй рамки, стъкла, отблясъци или части от очилата. Не добавяй никакви очила или други аксесоари върху очите.';
-   return 'Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.';
-  }
-  if(wears)return 'The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.';
-  if(absent)return 'IMPORTANT: The glasses are intentionally requested to be removed, even though they are visible in the original reference photo. Completely remove the glasses. Render both eyes, eyelids and eyebrows naturally. Leave no frames, lenses, reflections or remnants of the glasses. Do not add any eyewear or accessories over the eyes.';
-  return 'Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.';
- }
- async analyzeGlasses(img:HTMLImageElement,token:number){
-  this.glassesStatus.set('analyzing');this.glassesConfidence.set(0);this.glassesMessage.set('Зареждам локалния модел за лице…');
-  const started=performance.now();
-  try{
-   const detector=await this.detector();
-   if(token!==this.pending)return;
-   const scale=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight));
-   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се анализира изображението.');
-   ctx.drawImage(img,0,0,canvas.width,canvas.height);
-   const detections=detector.detect(canvas).detections;
-   const face=detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0];
-   const box=face?.boundingBox;const eyes=face?.keypoints?.slice(0,2);
-   if(!box||!eyes||eyes.length<2){this.glassesStatus.set('uncertain');this.glassesMessage.set('Не открих достатъчно ясни лицеви ориентири. Можеш ръчно да потвърдиш резултата.');return;}
-   const imageData=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-   const eyeScores=eyes.map(point=>{
-    const ex=point.x*canvas.width,ey=point.y*canvas.height;
-    const rw=Math.max(8,box.width*.25),rh=Math.max(6,box.height*.19);
-    const x0=Math.max(0,Math.floor(ex-rw/2)),x1=Math.min(canvas.width-1,Math.ceil(ex+rw/2));
-    const y0=Math.max(0,Math.floor(ey-rh/2)),y1=Math.min(canvas.height-1,Math.ceil(ey+rh/2));
-    let dark=0,edge=0,ring=0,ringEdge=0,inner=0,innerEdge=0;
-    for(let y=y0+1;y<y1;y++)for(let x=x0+1;x<x1;x++){
-     const idx=(y*canvas.width+x)*4,lum=.299*imageData[idx]+.587*imageData[idx+1]+.114*imageData[idx+2];
-     const left=(y*canvas.width+x-1)*4,up=((y-1)*canvas.width+x)*4;
-     const contrast=Math.max(Math.abs(lum-(.299*imageData[left]+.587*imageData[left+1]+.114*imageData[left+2])),Math.abs(lum-(.299*imageData[up]+.587*imageData[up+1]+.114*imageData[up+2])));
-     const isRing=(x-x0)<rw*.18||(x1-x)<rw*.18||(y-y0)<rh*.2||(y1-y)<rh*.2;
-     if(isRing){ring++;if(lum<115&&contrast>28)ringEdge++;}
-     else{inner++;if(lum<115&&contrast>28)innerEdge++;}
-     if(lum<95&&contrast>32)dark++;
-     if(contrast>40)edge++;
-    }
-    const perimeter=ringEdge/Math.max(1,ring),center=innerEdge/Math.max(1,inner);
-    return Math.max(0,Math.min(1,perimeter*2.5-center*.35+(dark/Math.max(1,(x1-x0)*(y1-y0)))*.25));
-   });
-   const avg=(eyeScores[0]+eyeScores[1])/2,diff=Math.abs(eyeScores[0]-eyeScores[1]);
-   if(avg>.105&&diff<.12){this.glassesStatus.set('yes');this.glassesConfidence.set(Math.min(88,Math.round(58+avg*150-diff*80)));this.glassesMessage.set('Открити са сходни контрастни рамки около двете очи.');}
-   else if(avg<.045){this.glassesStatus.set('no');this.glassesConfidence.set(Math.min(86,Math.round(68+(0.045-avg)*350)));this.glassesMessage.set('Не са открити ясни рамки около очите.');}
-   else{this.glassesStatus.set('uncertain');this.glassesConfidence.set(Math.round(Math.max(35,Math.min(65,100-Math.abs(avg-.075)*500))));this.glassesMessage.set('Сигналът около очите е нееднозначен. Провери и избери „Има очила“ или „Няма очила“.');}
-   this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
-  }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
- }
- defaultPrompt(lang:string):string {
- const color=this.colorInfo(),glasses=this.glassesInstruction(lang as 'bg'|'en');
- const illustrated=this.renderMode()==='illustrated';
- const identityBg=illustrated
-  ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
-  : 'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност.';
- const identityEn=illustrated
-  ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
-  : 'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity.';
- const colorBg='Цвят на ризата: '+color.bg+' ('+color.hex+', '+color.rgb+'). Възпроизведи точно този нюанс. Цветът трябва ясно да остане '+color.hueBg+', а не да се измества към синьо или друг цвят.';
- const colorEn='Shirt color: '+color.en+' ('+color.hex+', '+color.rgb+'). Reproduce this exact hue. Keep the shirt visibly '+color.hueEn+'; do not shift it toward blue or any other hue.';
- return lang==='bg'?
- 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. '+identityBg+' '+glasses+' Облечи го в традиционна българска носия с риза. '+colorBg+' Добави бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
- 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. '+identityEn+' '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt. '+colorEn+' Add an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
- }
- englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
-
- async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
-
  templateUrl = signal('');
  resultUrl = signal('');
  private templateImage: HTMLImageElement | null = null;
@@ -260,12 +133,11 @@ class App implements OnDestroy {
  selectedPose = signal('');
  constructor() { this.selectTemplate(this.poses[0]); }
  selectTemplate(pose: string) {
- if(this.processing())return;
  const token=++this.templateToken;
  this.selectedPose.set(pose); this.templateImage=null; this.templateUrl.set(''); this.resultUrl.set('');
  const img=new Image();
  img.onload=()=>{if(token!==this.templateToken)return;this.templateImage=img;this.templateUrl.set(pose);};
- img.onerror=()=>{if(token===this.templateToken)this.error.set('Шаблонът не може да бъде прочетен.');};
+ img.onerror=()=>{if(token===this.templateToken)this.setError('templateRead');};
  img.src=pose;
  }
  private segmenterPromise?: Promise<ImageSegmenter>;
@@ -284,9 +156,9 @@ class App implements OnDestroy {
  }
  async renderCostume() {
  let img=this.templateImage;const source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
- this.processing.set(true);this.stage.set('Разпознаване на лице…');this.error.set('');this.debugFrames.set([]);
+ this.processing.set(true);this.stage.set('Разпознаване на лице…');this.errorKey.set(null);this.debugFrames.set([]);
  try {
- const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('Липсват координати на шаблона.');return r.json() as Promise<{body:string;face:{x:number;y:number;width:number;height:number};eyes:{x:number;y:number}[];chin:{x:number;y:number};neck:{x:number;y:number};crown:{x:number;y:number};nose:{x:number;y:number}}>;}):null;
+ const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('TEMPLATE_COORDINATES');return r.json();}):null;
  if(fixed){const body=new Image();body.src=fixed.body;await body.decode();img=body;}
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
@@ -317,9 +189,9 @@ class App implements OnDestroy {
  return scan(0,0,w,h)??scan(0,0,w,h*.5)??scan(w*.2,0,w*.6,h*.4)??scan(0,h*.1,w,h*.45);
  };
  const face=detectHead(original);
- if(!face)throw new Error('Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.');
+ if(!face)throw new Error('FACE_ORIGINAL');
  const dest:typeof face|undefined=fixed?{originX:fixed.face.x*canvas.width,originY:fixed.face.y*canvas.height,width:fixed.face.width*canvas.width,height:fixed.face.height*canvas.height,eyes:fixed.eyes.map((p:{x:number,y:number})=>({x:p.x*canvas.width,y:p.y*canvas.height}))}:detectHead(img);
- if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
+ if(!dest)throw new Error('FACE_TEMPLATE');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
  const mark=(image:HTMLImageElement,box:typeof face,crop:typeof a,label:string)=>{
@@ -330,7 +202,7 @@ class App implements OnDestroy {
  mark(original,face,a,'1. Оригинал – лице, очи и зона за изрязване');
  mark(img,dest,b,'2. Шаблон – лице, очи и зона за поставяне');
  const cut=document.createElement('canvas');cut.width=512;cut.height=Math.max(1,Math.round(512*a.h/a.w));
- const g=cut.getContext('2d');if(!g)throw new Error('Не може да се обработи главата.');
+ const g=cut.getContext('2d');if(!g)throw new Error('HEAD_PROCESS');
  g.drawImage(original,a.x,a.y,a.w,a.h,0,0,cut.width,cut.height);
  this.debugFrame("3. Изрязана глава преди AI",cut);
  if(this.stylize()){this.stage.set("AI стилизиране…");await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));await stylizeHead(cut);this.debugFrame("3а. Стилизирана глава",cut);}
@@ -338,7 +210,7 @@ class App implements OnDestroy {
  const segmenter=await this.segmenter();
  const result=segmenter.segment(cut);
  const mask=result.categoryMask;
- if(!mask){result.close();throw new Error('AI моделът не върна маска.');}
+ if(!mask){result.close();throw new Error('NO_MASK');}
  const labels=mask.getAsUint8Array(),mw=mask.width,mh=mask.height;
  const pixels=g.getImageData(0,0,cut.width,cut.height);
  let count=0;
@@ -354,7 +226,7 @@ class App implements OnDestroy {
  }
  const mc=document.createElement("canvas");mc.width=mw;mc.height=mh;const mg=mc.getContext("2d");if(mg){const md=mg.createImageData(mw,mh);const colors=[[0,0,0],[160,90,240],[255,180,90],[80,220,130],[230,70,70],[80,160,255]];for(let i=0;i<labels.length;i++){const c=colors[labels[i]]??[255,255,255];md.data.set([...c,255],i*4);}mg.putImageData(md,0,0);this.debugFrame("4. AI маска – лилаво: коса, зелено: лице, синьо: аксесоари",mc);}
  result.close();
- if(count<cut.width*cut.height*.12)throw new Error('AI моделът не успя да отдели главата. Опитай с по-ясно лице.');
+ if(count<cut.width*cut.height*.12)throw new Error('HEAD_SEGMENT');
  g.putImageData(pixels,0,0);this.debugFrame("5. Глава след AI сегментация",cut);
  if(this.stylize()){
  const w=cut.width,h=cut.height,d=pixels.data;
@@ -407,42 +279,21 @@ class App implements OnDestroy {
  }else ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  this.debugFrame("6. Краен резултат",canvas);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
- } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
+ } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.setError(({ONNX_LOAD:'onnxLoad',ONNX_NETWORK:'onnxNetwork',UNEXPECTED_AI:'unexpectedAi',TEMPLATE_COORDINATES:'templateCoordinates',FACE_ORIGINAL:'faceOriginal',FACE_TEMPLATE:'faceTemplate',HEAD_PROCESS:'headProcess',NO_MASK:'noMask',HEAD_SEGMENT:'headSegment'} as Record<string,string>)[e instanceof Error?e.message:''] ?? 'faceDetect');} finally {this.processing.set(false);}
  }
 
  preview = signal('');
  filename = signal('');
- error = signal('');
+ language = signal<'bg'|'en'>('bg');
+ readonly maxFileSizeMb = 20;
+ readonly maxFileSizeBytes = this.maxFileSizeMb * 1024 * 1024;
+ private errorKey = signal<{key:string; params?:Record<string,string|number>} | null>(null);
+ error = computed(() => { const item=this.errorKey(); if(!item)return ''; const message=ERROR_MESSAGES[item.key]?.[this.language()] ?? item.key; return message.replace(/\{(\w+)\}/g,(_,name)=>String(item.params?.[name] ?? '')); });
+ private setError(key:string, params?:Record<string,string|number>) { this.errorKey.set({key,params}); }
  dragging = signal(false);
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
- colorInfo(){
-  const hex=this.color().replace('#','');
-  const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
-  const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
-  const rn=r/255,gn=g/255,bn=b/255,max=Math.max(rn,gn,bn),min=Math.min(rn,gn,bn),delta=max-min;
-  let h=0;
-  if(delta){if(max===rn)h=60*(((gn-bn)/delta)%6);else if(max===gn)h=60*((bn-rn)/delta+2);else h=60*((rn-gn)/delta+4);}
-  if(h<0)h+=360;
-  const l=(max+min)/2,sat=delta===0?0:delta/(1-Math.abs(2*l-1));
-  let hueBg='зелено',hueEn='green';
-  if(h<15||h>=345){hueBg='червено';hueEn='red';}
-  else if(h< 40){hueBg='оранжево';hueEn='orange';}
-  else if(h<65){hueBg='жълто';hueEn='yellow';}
-  else if(h<165){hueBg='зелено';hueEn='green';}
-  else if(h<195){hueBg='тюркоазено';hueEn='teal';}
-  else if(h<255){hueBg='синьо';hueEn='blue';}
-  else if(h<285){hueBg='виолетово';hueEn='violet';}
-  else if(h<330){hueBg='пурпурно';hueEn='magenta';}
-  else{hueBg='червено';hueEn='red';}
-  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':'средно';
-  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':'medium';
-  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:sat>.78?'наситено и ярко '+hueBg:'меко наситено '+hueBg;
-  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:sat>.78?'vivid and highly saturated '+hueEn:'softly saturated '+hueEn;
-  const rgb='RGB ('+r+', '+g+', '+b+')';
-  return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:toneBg+' '+mutedBg,en:toneEn+' '+mutedEn};
- }
  readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
  picking = signal(false);
  lens = signal<{x:number,y:number}|null>(null);
@@ -506,19 +357,19 @@ class App implements OnDestroy {
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
  choose(file: File | null | undefined) {
- if (!file || this.processing()) return;
+ if (!file) return;
  const token = ++this.pending;
- this.error.set(''); this.notice.set(false); this.picking.set(false); this.glassesStatus.set('analyzing'); this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
- if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
- if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
+ this.errorKey.set(null); this.notice.set(false); this.picking.set(false);
+ if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.setError('fileType'); return; }
+ if (file.size > this.maxFileSizeBytes) { this.setError('fileSize',{limit:this.maxFileSizeMb}); return; }
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); void this.analyzeGlasses(img,token); };
- img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
+ img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); };
+ img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.setError('imageRead'); };
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
- ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
+ clear() { this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.errorKey.set(null); this.notice.set(false); }
+ ngOnDestroy() { this.clear(); ++this.templateToken;  }
 }
 bootstrapApplication(App).catch(console.error);
