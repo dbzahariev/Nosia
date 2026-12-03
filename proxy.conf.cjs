@@ -6,6 +6,12 @@ module.exports = {
     secure: true,
     changeOrigin: true,
     rewrite: () => '/',
+    bypass(req) {
+      if (!secret) return 503;
+      if (req.method !== 'POST' || req.headers['x-nosia-local'] !== '1') return 403;
+      const origin = req.headers.origin;
+      if (origin && origin !== 'http://' + req.headers.host) return 403;
+    },
     configure(proxy) {
       proxy.on('proxyReq', (out, req) => {
         out.removeHeader('authorization');
