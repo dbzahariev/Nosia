@@ -117,3 +117,41 @@ npx wrangler deploy
 Enter the read-only Account Analytics token and the 32-character account ID interactively. Never commit credentials. Renew the token before its expiration (90 days for the current test token). Existing TEST_SECRET and ADMIN_SECRET remain required.
 
 GET /admin/stats with the existing ADMIN_SECRET bearer authorization returns the original counters plus a cloudflare object. It queries aiInferenceAdaptiveGroups for the current UTC day across models. The 10000 Neuron free daily allowance is assumed; remainingNeurons is derived from reported usage, which can be sampled or delayed. Unavailable analytics returns null usage, not zero. This is informational only and does not enforce a Neuron-based generation cutoff. No additional Durable Object migration is needed. Runtime deployment and verification are still required.
+
+
+## v0.2.4 - Persistent DEV and PROD limits
+
+The DEV administration panel is available with `npm start` on localhost only.
+Production builds disable it through Angular `isDevMode()`. It shows both
+`test_user_dev` and `test_user_prod`: applied limits, used and remaining daily
+counts, the UTC date, and global usage. Refresh obtains current counters.
+
+Each limit is an integer from 0 to DAILY_GENERATION_LIMIT (currently 50).
+Zero pauses that profile. Saving both values is atomic; existing usage is
+preserved, and changes apply to the next reservation. A revision prevents stale
+tabs from overwriting newer edits. Lowering a limit below usage blocks further
+reservations; increasing it permits more, subject to the global and Neuron caps.
+Counters reset each UTC day; limits persist across days and restarts.
+DEV usage includes the legacy `test-user` daily counter from before the rename.
+The two counters are summed when displaying usage and checking the DEV limit;
+stored counts and the global total are not copied, reset, or increased.
+
+Limits live under `test-user-limits` in the existing UsageLimiter Durable Object.
+Default DEV is 10 and PROD is 5, matching the prior live setup. No new migration
+is required. Old local `.nosia-local-admin.json` settings are no longer read.
+The old per-request X-Nosia-Local-User-Limit override is no longer honored.
+
+The proxy listens on 127.0.0.1:4201 only and validates Host, Origin (when sent),
+and X-Nosia-Local: 1. GET/PUT /api/nosia/admin/limits forwards to the Worker's
+protected GET/PUT /admin/limits. The browser never receives an admin credential.
+Set NOSIA_ADMIN_SECRET in the ignored local .env, with the same value as the
+Worker's new DEV_ADMIN_SECRET secret. Existing ADMIN_SECRET and TEST_SECRET
+remain unchanged. Generation credentials cannot read or change limits.
+
+Deploy worker.js v0.2.4, configure DEV_ADMIN_SECRET, and restart `npm run proxy`.
+The local proxy identifies generation requests as test_user_dev. Requests
+without an explicit identity default to test_user_prod. The public Angular
+build still has generation disabled. Neither Origin nor Referer selects the
+user identity. Both profiles share the global daily and Neuron budgets.
+
+Worker validation: `node --test cloudflare/worker.test.mjs`.
