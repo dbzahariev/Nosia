@@ -137,8 +137,13 @@ class App implements OnDestroy {
      this.stage.set('Cloudflare създава героя…');
      const response=await fetch('/api/nosia/generate',{method:'POST',body:form,headers:{'X-Nosia-Local':'1'}});
      if(!response.ok){
-       const data = await response.json().catch(() => ({})) as {code?: string; error?: string};
-       throw new Error(data.code==='DAILY_NEURON_SAFETY_LIMIT'?'Достигнат е дневният предпазен праг от Neurons.':data.code==='NEURON_USAGE_UNAVAILABLE'?'Cloudflare не може да провери дневния бюджет.':data.error||('Cloudflare: HTTP '+response.status));
+       const data = await response.json().catch(() => ({})) as {code?: string; error?: string; userCount?: number; limit?: number};
+       const userLimitMessage = data.code === 'user_daily_limit'
+         ? (Number.isFinite(data.userCount) && Number.isFinite(data.limit)
+             ? `Дневният лимит за този потребител е достигнат: ${data.userCount} от ${data.limit} генерации.`
+             : 'Дневният лимит за генериране за този потребител е достигнат.')
+         : null;
+       throw new Error(userLimitMessage || (data.code==='DAILY_NEURON_SAFETY_LIMIT'?'Достигнат е дневният предпазен праг от Neurons.':data.code==='NEURON_USAGE_UNAVAILABLE'?'Cloudflare не може да провери дневния бюджет.':data.error||('Cloudflare: HTTP '+response.status)));
      }
      if(!response.headers.get('content-type')?.startsWith('image/'))throw new Error('Не е получено изображение. Провери локалния proxy.');
      const url=URL.createObjectURL(await response.blob());
