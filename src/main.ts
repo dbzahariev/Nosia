@@ -215,8 +215,8 @@ class App implements OnDestroy {
  }
  defaultPrompt(lang:string):string {
  const color=this.colorInfo(),glasses=this.glassesInstruction(lang as 'bg'|'en');
- const colorBg='Цвят на ризата: '+color.bg+' ('+color.hex+', '+color.rgb+'). Възпроизведи точно този нюанс. Цветът трябва ясно да остане '+color.bg.split(' ').slice(1,2).join(' ')+', а не да се измества към синьо или друг цвят.';
- const colorEn='Shirt color: '+color.en+' ('+color.hex+', '+color.rgb+'). Reproduce this exact hue. Keep the shirt visibly '+color.en.split(' ').slice(1,2).join(' ')+'; do not shift it toward blue or any other hue.';
+ const colorBg='Цвят на ризата: '+color.bg+' ('+color.hex+', '+color.rgb+'). Възпроизведи точно този нюанс. Цветът трябва ясно да остане '+color.hueBg+', а не да се измества към синьо или друг цвят.';
+ const colorEn='Shirt color: '+color.en+' ('+color.hex+', '+color.rgb+'). Reproduce this exact hue. Keep the shirt visibly '+color.hueEn+'; do not shift it toward blue or any other hue.';
  return lang==='bg'?
  'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, характерните черти и стила на оригиналния герой. '+glasses+' Облечи го в традиционна българска носия с риза. '+colorBg+' Добави бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
  'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, distinctive features and illustration style. '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt. '+colorEn+' Add an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
@@ -410,10 +410,10 @@ class App implements OnDestroy {
   else{hueBg='червено';hueEn='red';}
   const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':'средно';
   const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':'medium';
-  const mutedBg=sat<.22?'приглушено със сивкав оттенък':sat<.42?'умерено наситено':sat>.78?'наситено и ярко':'меко наситено';
-  const mutedEn=sat<.22?'muted with a gray undertone':sat<.42?'moderately saturated':sat>.78?'vivid and highly saturated':'softly saturated';
+  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:sat>.78?'наситено и ярко '+hueBg:'меко наситено '+hueBg;
+  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:sat>.78?'vivid and highly saturated '+hueEn:'softly saturated '+hueEn;
   const rgb='RGB ('+r+', '+g+', '+b+')';
-  return {hex:'#'+value.toUpperCase(),rgb,bg:toneBg+' '+hueBg+' '+mutedBg,en:toneEn+' '+hueEn+' '+mutedEn};
+  return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:toneBg+' '+mutedBg,en:toneEn+' '+mutedEn};
  }
  readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
  picking = signal(false);
