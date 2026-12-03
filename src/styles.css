@@ -1,2 +1,8 @@
 @import "tailwindcss";
 body { margin: 0; font-family: system-ui, sans-serif; }
+button:enabled, a[href], select:enabled, input[type="checkbox"]:enabled, input[type="color"]:enabled {
+  cursor: pointer;
+}
+button:disabled, select:disabled {
+  cursor: not-allowed;
+}
