@@ -1,5 +1,5 @@
 import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { Component, signal, OnDestroy } from '@angular/core';
+import { Component, signal, computed, OnDestroy } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
@@ -9,8 +9,8 @@ let styleSession:Promise<OrtSession>|undefined;
 function loadOrt():Promise<OrtRuntime>{
  return runtimePromise??=new Promise<OrtRuntime>((resolve,reject)=>{
  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.11.0/dist/ort.js';
- script.onload=()=>{const ort=(window as unknown as {ort:OrtRuntime}).ort;if(!ort){reject(new Error('ONNX не се зареди.'));return;}ort.env.wasm.numThreads=1;resolve(ort);};
- script.onerror=()=>{script.remove();reject(new Error('ONNX не може да се зареди.'));};document.head.appendChild(script);
+ script.onload=()=>{const ort=(window as unknown as {ort:OrtRuntime}).ort;if(!ort){reject(new Error('ONNX_LOAD'));return;}ort.env.wasm.numThreads=1;resolve(ort);};
+ script.onerror=()=>{script.remove();reject(new Error('ONNX_NETWORK'));};document.head.appendChild(script);
  }).catch(e=>{runtimePromise=undefined;throw e;});
 }
 async function stylizeHead(cut:HTMLCanvasElement){
@@ -22,7 +22,7 @@ async function stylizeHead(cut:HTMLCanvasElement){
  const n=512*512,d=g.getImageData(0,0,512,512).data,t=new Float32Array(n*3);
  for(let i=0;i<n;i++)for(let k=0;k<3;k++)t[k*n+i]=d[i*4+k]/127.5-1;
  const result=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',t,[1,3,512,512])});
- const a=result[session.outputNames[0]].data;if(a.length!==n*3)throw new Error('Неочакван AI резултат.');
+ const a=result[session.outputNames[0]].data;if(a.length!==n*3)throw new Error('UNEXPECTED_AI');
  const pixels=new Uint8ClampedArray(n*4);for(let i=0;i<n;i++){for(let k=0;k<3;k++)pixels[i*4+k]=(a[k*n+i]+1)*127.5;pixels[i*4+3]=255;}
  g.putImageData(new ImageData(pixels,512,512),0,0);
  const ctx=cut.getContext('2d')!;ctx.clearRect(0,0,cut.width,cut.height);ctx.drawImage(c,x,y,w,h,0,0,cut.width,cut.height);
@@ -31,13 +31,37 @@ async function stylizeHead(cut:HTMLCanvasElement){
 const version = packageInfo.version;
 document.title = 'Nosia – v' + version;
 
+type FixedTemplate = {
+ body: string;
+ face: { x: number; y: number; width: number; height: number };
+ eyes: Array<{ x: number; y: number }>;
+ neck: { x: number; y: number };
+};
+
+const ERROR_MESSAGES: Record<string, { bg: string; en: string }> = {
+  onnxLoad: { bg: 'ONNX не се зареди.', en: 'ONNX failed to load.' },
+  onnxNetwork: { bg: 'ONNX не може да се зареди.', en: 'ONNX could not be loaded.' },
+  unexpectedAi: { bg: 'Неочакван AI резултат.', en: 'Unexpected AI result.' },
+  templateRead: { bg: 'Шаблонът не може да бъде прочетен.', en: 'The template could not be read.' },
+  templateCoordinates: { bg: 'Липсват координати на шаблона.', en: 'Template coordinates are missing.' },
+  faceOriginal: { bg: 'Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.', en: 'No face was detected in the original image. Try a clearer image or a closer face.' },
+  faceTemplate: { bg: 'Не е открито лице в избрания шаблон на носията.', en: 'No face was detected in the selected costume template.' },
+  headProcess: { bg: 'Не може да се обработи главата.', en: 'The head could not be processed.' },
+  noMask: { bg: 'AI моделът не върна маска.', en: 'The AI model did not return a mask.' },
+  headSegment: { bg: 'AI моделът не успя да отдели главата. Опитай с по-ясно лице.', en: 'The AI model could not isolate the head. Try a clearer face.' },
+  faceDetect: { bg: 'Грешка при разпознаване на лице.', en: 'Face detection error.' },
+  fileType: { bg: 'Избери PNG, JPG или WEBP изображение.', en: 'Choose a PNG, JPG, or WEBP image.' },
+  fileSize: { bg: 'Максималният размер е {limit} MB.', en: 'Maximum file size is {limit} MB.' },
+  imageRead: { bg: 'Изображението не може да бъде прочетено.', en: 'The image could not be read.' }
+};
+
 @Component({
  selector: 'app-root',
  template: `
  <main class="min-h-screen bg-stone-950 text-stone-100">
  <div class="h-2 bg-gradient-to-r from-white via-emerald-600 to-red-600"></div>
  <header class="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between border-b border-stone-800">
- <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><span class="text-xs text-stone-400">v{{version}} — ИИИИХУУУУУУУ!</span>
+ <span class="font-black text-2xl tracking-widest text-emerald-400">NOSIA 🇧🇬</span><div class="flex items-center gap-3"><div class="flex gap-1 text-xs"><button type="button" (click)="language.set('bg')" [attr.aria-pressed]="language()==='bg'" class="rounded px-2 py-1 border border-stone-600" [class.text-emerald-400]="language()==='bg'">BG</button><button type="button" (click)="language.set('en')" [attr.aria-pressed]="language()==='en'" class="rounded px-2 py-1 border border-stone-600" [class.text-emerald-400]="language()==='en'">EN</button></div><span class="text-xs text-stone-400">v{{version}}</span></div>
  </header>
  <section class="max-w-6xl mx-auto px-6 py-12">
  <div class="text-center mb-10">
@@ -51,7 +75,7 @@ document.title = 'Nosia – v' + version;
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
  <button type="button" (click)="picking() ? null : picker.click()" [style.cursor]="picking() ? eyedropperCursor : null" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" [class.border-emerald-400]="dragging()" class="w-full min-h-72 rounded-xl border-2 border-dashed border-stone-600 bg-stone-950 flex flex-col items-center justify-center p-4 hover:border-emerald-400 cursor-pointer">
  @if (preview()) { <img (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)" [style.cursor]="picking() ? eyedropperCursor : null" [src]="preview()" alt="Оригинално изображение" class="max-h-64 max-w-full object-contain"> <span class="text-xs text-stone-400 mt-3 break-all">{{filename()}}</span> }
- @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до 20 MB</span> }
+ @else { <span class="text-5xl text-emerald-400 mb-4">↑</span><span class="font-semibold">Пусни изображение тук</span><span class="text-sm text-stone-400 mt-2">или натисни, за да избереш файл</span><span class="text-xs text-stone-500 mt-4">PNG, JPG, WEBP · до {{maxFileSizeMb}} MB</span> }
  </button>
  @if (preview()) { <button type="button" class="mt-4 text-sm text-red-400 hover:underline" (click)="clear()">Премахни изображението</button> }
  @if (preview()) {
@@ -120,7 +144,7 @@ class App implements OnDestroy {
  this.selectedPose.set(pose); this.templateImage=null; this.templateUrl.set(''); this.resultUrl.set('');
  const img=new Image();
  img.onload=()=>{if(token!==this.templateToken)return;this.templateImage=img;this.templateUrl.set(pose);};
- img.onerror=()=>{if(token===this.templateToken)this.error.set('Шаблонът не може да бъде прочетен.');};
+ img.onerror=()=>{if(token===this.templateToken)this.setError('templateRead');};
  img.src=pose;
  }
  private segmenterPromise?: Promise<ImageSegmenter>;
@@ -139,9 +163,9 @@ class App implements OnDestroy {
  }
  async renderCostume() {
  let img=this.templateImage;const source=this.preview(), pose=this.selectedPose(), token=this.pending, templateToken=this.templateToken;if(!img || !source || this.processing())return;
- this.processing.set(true);this.stage.set('Разпознаване на лице…');this.error.set('');this.debugFrames.set([]);
+ this.processing.set(true);this.stage.set('Разпознаване на лице…');this.errorKey.set(null);this.debugFrames.set([]);
  try {
- const fixed=pose===this.poses[0]?await fetch('templates/pose-01.json').then(r=>{if(!r.ok)throw new Error('Липсват координати на шаблона.');return r.json();}):null;
+ const fixed: FixedTemplate | null = pose===this.poses[0] ? await fetch('templates/pose-01.json').then(async r=>{if(!r.ok)throw new Error('TEMPLATE_COORDINATES');return await r.json() as FixedTemplate;}) : null;
  if(fixed){const body=new Image();body.src=fixed.body;await body.decode();img=body;}
  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.drawImage(img,0,0);
@@ -172,9 +196,9 @@ class App implements OnDestroy {
  return scan(0,0,w,h)??scan(0,0,w,h*.5)??scan(w*.2,0,w*.6,h*.4)??scan(0,h*.1,w,h*.45);
  };
  const face=detectHead(original);
- if(!face)throw new Error('Не е открито лице в оригиналното изображение. Опитай с по-ясно или по-близко лице.');
+ if(!face)throw new Error('FACE_ORIGINAL');
  const dest:typeof face|undefined=fixed?{originX:fixed.face.x*canvas.width,originY:fixed.face.y*canvas.height,width:fixed.face.width*canvas.width,height:fixed.face.height*canvas.height,eyes:fixed.eyes.map((p:{x:number,y:number})=>({x:p.x*canvas.width,y:p.y*canvas.height}))}:detectHead(img);
- if(!dest)throw new Error('Не е открито лице в избрания шаблон на носията.');
+ if(!dest)throw new Error('FACE_TEMPLATE');
  const head=(b:typeof face,w:number,h:number)=>{const x=Math.max(0,b.originX-b.width*.24),y=Math.max(0,b.originY-b.height*.48);return {x,y,w:Math.min(w-x,b.width*1.48),h:Math.min(h-y,b.height*1.58)};};
  const a=head(face,original.naturalWidth,original.naturalHeight),b=head(dest,canvas.width,canvas.height);
  const mark=(image:HTMLImageElement,box:typeof face,crop:typeof a,label:string)=>{
@@ -185,7 +209,7 @@ class App implements OnDestroy {
  mark(original,face,a,'1. Оригинал – лице, очи и зона за изрязване');
  mark(img,dest,b,'2. Шаблон – лице, очи и зона за поставяне');
  const cut=document.createElement('canvas');cut.width=512;cut.height=Math.max(1,Math.round(512*a.h/a.w));
- const g=cut.getContext('2d');if(!g)throw new Error('Не може да се обработи главата.');
+ const g=cut.getContext('2d');if(!g)throw new Error('HEAD_PROCESS');
  g.drawImage(original,a.x,a.y,a.w,a.h,0,0,cut.width,cut.height);
  this.debugFrame("3. Изрязана глава преди AI",cut);
  if(this.stylize()){this.stage.set("AI стилизиране…");await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));await stylizeHead(cut);this.debugFrame("3а. Стилизирана глава",cut);}
@@ -193,7 +217,7 @@ class App implements OnDestroy {
  const segmenter=await this.segmenter();
  const result=segmenter.segment(cut);
  const mask=result.categoryMask;
- if(!mask){result.close();throw new Error('AI моделът не върна маска.');}
+ if(!mask){result.close();throw new Error('NO_MASK');}
  const labels=mask.getAsUint8Array(),mw=mask.width,mh=mask.height;
  const pixels=g.getImageData(0,0,cut.width,cut.height);
  let count=0;
@@ -209,7 +233,7 @@ class App implements OnDestroy {
  }
  const mc=document.createElement("canvas");mc.width=mw;mc.height=mh;const mg=mc.getContext("2d");if(mg){const md=mg.createImageData(mw,mh);const colors=[[0,0,0],[160,90,240],[255,180,90],[80,220,130],[230,70,70],[80,160,255]];for(let i=0;i<labels.length;i++){const c=colors[labels[i]]??[255,255,255];md.data.set([...c,255],i*4);}mg.putImageData(md,0,0);this.debugFrame("4. AI маска – лилаво: коса, зелено: лице, синьо: аксесоари",mc);}
  result.close();
- if(count<cut.width*cut.height*.12)throw new Error('AI моделът не успя да отдели главата. Опитай с по-ясно лице.');
+ if(count<cut.width*cut.height*.12)throw new Error('HEAD_SEGMENT');
  g.putImageData(pixels,0,0);this.debugFrame("5. Глава след AI сегментация",cut);
  if(this.stylize()){
  const w=cut.width,h=cut.height,d=pixels.data;
@@ -262,12 +286,17 @@ class App implements OnDestroy {
  }else ctx.drawImage(cut,b.x,b.y,b.w,b.h);
  this.debugFrame("6. Краен резултат",canvas);
  if(token===this.pending && templateToken===this.templateToken && pose===this.selectedPose())this.resultUrl.set(canvas.toDataURL('image/png'));
- } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.error.set(e instanceof Error?e.message:'Грешка при разпознаване на лице.');} finally {this.processing.set(false);}
+ } catch(e) {if(token===this.pending && templateToken===this.templateToken)this.setError(({ONNX_LOAD:'onnxLoad',ONNX_NETWORK:'onnxNetwork',UNEXPECTED_AI:'unexpectedAi',TEMPLATE_COORDINATES:'templateCoordinates',FACE_ORIGINAL:'faceOriginal',FACE_TEMPLATE:'faceTemplate',HEAD_PROCESS:'headProcess',NO_MASK:'noMask',HEAD_SEGMENT:'headSegment'} as Record<string,string>)[e instanceof Error?e.message:''] ?? 'faceDetect');} finally {this.processing.set(false);}
  }
 
  preview = signal('');
  filename = signal('');
- error = signal('');
+ language = signal<'bg'|'en'>('bg');
+ readonly maxFileSizeMb = 20;
+ readonly maxFileSizeBytes = this.maxFileSizeMb * 1024 * 1024;
+ private errorKey = signal<{key:string; params?:Record<string,string|number>} | null>(null);
+ error = computed(() => { const item=this.errorKey(); if(!item)return ''; const message=ERROR_MESSAGES[item.key]?.[this.language()] ?? item.key; return message.replace(/\{(\w+)\}/g,(_,name)=>String(item.params?.[name] ?? '')); });
+ private setError(key:string, params?:Record<string,string|number>) { this.errorKey.set({key,params}); }
  dragging = signal(false);
  notice = signal(false);
  color = signal('#059669');
@@ -337,17 +366,17 @@ class App implements OnDestroy {
  choose(file: File | null | undefined) {
  if (!file) return;
  const token = ++this.pending;
- this.error.set(''); this.notice.set(false); this.picking.set(false);
- if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
- if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
+ this.errorKey.set(null); this.notice.set(false); this.picking.set(false);
+ if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.setError('fileType'); return; }
+ if (file.size > this.maxFileSizeBytes) { this.setError('fileSize',{limit:this.maxFileSizeMb}); return; }
  const url = URL.createObjectURL(file);
  const img = new Image();
  img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); };
- img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
+ img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.setError('imageRead'); };
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
+ clear() { this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.errorKey.set(null); this.notice.set(false); }
  ngOnDestroy() { this.clear(); ++this.templateToken;  }
 }
 bootstrapApplication(App).catch(console.error);

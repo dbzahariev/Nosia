@@ -1,0 +1,27 @@
+# Copy this file to wrangler.toml and replace the Worker name with the
+# exact existing Worker name from Cloudflare Dashboard.
+name = "REPLACE_WITH_EXISTING_WORKER_NAME"
+main = "worker.js"
+compatibility_date = "2026-12-02"
+
+[ai]
+binding = "AI"
+
+[vars]
+DAILY_GENERATION_LIMIT = "50"
+USER_DAILY_GENERATION_LIMIT = "5"
+MAX_IMAGE_BYTES = "5242880"
+DAILY_NEURON_LIMIT = "10000"
+NEURON_STOP_PERCENT = "80"
+
+[[durable_objects.bindings]]
+name = "USAGE_LIMITER"
+class_name = "UsageLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UsageLimiter"]
+
+# Set secrets separately; never put their values in this file:
+# npx wrangler secret put TEST_SECRET
+# npx wrangler secret put ADMIN_SECRET
