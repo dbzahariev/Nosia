@@ -57,6 +57,12 @@ test('local administration forwards only server-held credentials and rejects ext
     assert.equal(upstream.headers.Authorization, 'Bearer test-generation-credential');
     assert.equal(upstream.headers['X-Nosia-User-Id'], undefined);
     assert.equal(upstream.headers['X-Nosia-Local-User-Limit'], undefined);
+    assert.equal((await send('/api/nosia/admin/slots')).status,404);
+    // Exhaust both anonymous local quotas without consuming trusted admin capacity.
+    for (let i=0;i<140;i++) await send('/health');
+    for (let i=0;i<20;i++) await send('/api/nosia/admin/limits','GET',undefined,{Origin:'https://outside.example'});
+    assert.equal((await send('/api/nosia/admin/limits')).status,200);
+    assert.equal((await send('/api/nosia/admin/slots')).status,429); // never proxied
     upstreamStatus = 429;
     for (const [path,method,body] of [['/api/nosia/admin/limits','GET',undefined],['/api/nosia/generate','POST',form]]) {
       const response = await send(path,method,body);

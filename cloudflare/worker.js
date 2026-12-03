@@ -227,7 +227,7 @@ async function handleAuthorized(request, env, identity) {
               requestId: reservation.requestId,
               userId: reservation.userId,
               durationMs: Date.now() - startedAt,
-              error: safeErrorMessage(error)
+              error: "Generation operation failed"
             })
           });
         } catch {
@@ -252,11 +252,6 @@ function jsonError(message, status, extraHeaders = {}) {
     status,
     headers: { "Cache-Control": "no-store", ...extraHeaders }
   });
-}
-
-function safeErrorMessage(error) {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.slice(0, 500);
 }
 
 function readPositiveInt(value, fallback) {

@@ -14,12 +14,12 @@ const ALLOWED_ORIGINS = new Set(['http://localhost:4200', 'http://127.0.0.1:4200
 const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const tooMany = seconds => { res.writeHead(429, { 'Content-Type': 'application/json', 'Retry-After': String(seconds) }); res.end(JSON.stringify({error:'Too many requests'})); };
-  const blocked = gate.enter();
-  if (blocked) { tooMany(blocked); return; }
+  // Anonymous counters never gate validated local administration or generation.
   let slot;
   try {
 
     if (req.url === '/health' && req.method === 'GET') {
+      const blocked = gate.enter(); if (blocked) { tooMany(blocked); return; }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: true, service: 'NOSIA local proxy' }));
       return;
@@ -32,6 +32,7 @@ const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (r
 
     const admin = req.url === '/api/nosia/admin/limits';
     if (!admin && req.url !== '/api/nosia/generate') {
+      const blocked = gate.enter(); if (blocked) { tooMany(blocked); return; }
       res.writeHead(404);
       res.end('Not found');
       return;

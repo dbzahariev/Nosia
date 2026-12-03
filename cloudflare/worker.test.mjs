@@ -17,6 +17,7 @@ function fixture() {
     }
   };
   const env = { DAILY_GENERATION_LIMIT: '50', DEV_GENERATION_SECRET: 'generation-only', PROD_GENERATION_SECRET: 'prod-only', DEV_ADMIN_SECRET: 'admin-only' };
+  env.EDGE_RATE_LIMITER = { limit: async () => ({ success: true }) };
   const gateRecords = new Map();
   const gateStorage = { get: async k => structuredClone(gateRecords.get(k)), put: async (k,v) => gateRecords.set(k,structuredClone(v)), transaction: fn => storage.transaction(() => fn(gateStorage)) };
   const gate = new RequestGate({storage:gateStorage},env);

@@ -20,7 +20,15 @@ function fixture(t, options = {}) {
   };
   t.after(() => { globalThis.fetch = originalFetch; });
   let aiCalls = 0;
+  const edgeBuckets = new Map();
   const env = {
+    EDGE_RATE_LIMITER: { limit: async ({ key }) => {
+      const now = Date.now();
+      const b = edgeBuckets.get(key);
+      const current = b && b.until > now ? b : { count: 0, until: now + 60000 };
+      edgeBuckets.set(key, current);
+      return { success: ++current.count <= 5 };
+    } },
     TEST_SECRET: 'legacy-test-key',
     DEV_GENERATION_SECRET: 'dev-fixture', PROD_GENERATION_SECRET: 'prod-fixture',
     DEV_ADMIN_SECRET: 'limits-fixture', ADMIN_SECRET: 'stats-fixture',
@@ -32,7 +40,7 @@ function fixture(t, options = {}) {
   env.REQUEST_GATE = { getByName: () => ({ fetch: (url, init) => gate.fetch(new Request(url, init)) }) };
   env.USAGE_LIMITER = { getByName: () => ({ fetch: (url, init) => usage.fetch(new Request(url, init)) }) };
   return {
-    env, usage, calls: () => aiCalls,
+    env, usage, gateStorage, calls: () => aiCalls,
     restartGate() { gate = new RequestGate({ storage: gateStorage }, env); },
     generate(token = 'dev-fixture', spoof = 'test_user_prod', fields = {}) {
       const body = new FormData(); body.set('prompt', 'fixture only'); body.set('userId', spoof);
@@ -79,11 +87,12 @@ test('failed authentication is throttled and access recovers after the configure
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   t.after(() => { Date.now = realNow; });
   const f = fixture(t);
-  for (let i = 0; i < 4; i++) assert.equal((await f.generate('wrong')).status, 401);
+  for (let i = 0; i < 5; i++) assert.equal((await f.generate('wrong')).status, 401);
   const blocked = await f.generate('wrong');
   assert.equal(blocked.status, 429); assert.ok(Number(blocked.headers.get('Retry-After')) > 0);
-  assert.equal((await f.generate()).status, 429);
+  assert.equal((await f.generate()).status, 200);
   now += 61000;
+  assert.equal((await f.generate('wrong')).status, 401);
   assert.equal((await f.generate()).status, 200);
 });
 
@@ -100,11 +109,14 @@ test('profile throughput limits include successful requests and recover without 
 });
 
 test('strict concurrency survives gate restart and releases only when work finishes', async t => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  t.after(() => { Date.now = realNow; });
   const f = fixture(t, { MAX_CONCURRENT_GENERATIONS: 1 });
   let entered; const started = new Promise(resolve => { entered = resolve; });
   let finish; const held = new Promise(resolve => { finish = resolve; });
   f.env.AI.run = async () => { entered(); await held; return { image: 'aA==' }; };
   const first = f.generate(); await started;
+  now += 86400000; // Age alone must never expire a still-running operation.
   f.restartGate();
   assert.equal((await f.generate()).status, 429);
   assert.equal((await f.generate('prod-fixture')).status, 429);
@@ -133,31 +145,50 @@ test('absolute upload deadline rejects slow streams and releases concurrency', a
   assert.equal((await f.generate()).status, 200);
 });
 
-test('global/IP gates and edge gate return 429 with Retry-After', async t => {
+test('authenticated global gate and native invalid-IP gate return 429 with Retry-After', async t => {
   const f = fixture(t, { RATE_GLOBAL_PER_WINDOW: 1 });
   assert.equal((await f.generate()).status, 200);
   const denied = await f.generate('prod-fixture');
   assert.equal(denied.status, 429); assert.ok(denied.headers.get('Retry-After'));
   f.env.EDGE_RATE_LIMITER = { limit: async () => ({ success: false }) };
-  assert.equal((await f.generate()).status, 429);
+  assert.equal((await f.generate('wrong')).status, 429);
 });
 
-test('IP quota cannot be evaded by switching roles or identity fields', async t => {
-  const f = fixture(t, { RATE_IP_PER_WINDOW: 1 });
-  assert.equal((await f.generate()).status, 200);
-  const blocked = await f.generate('prod-fixture', 'different-id');
-  assert.equal(blocked.status, 429); assert.ok(blocked.headers.get('Retry-After'));
+test('IP addresses and hashes never reach RequestGate storage or its requests', async t => {
+  const f = fixture(t);
+  const ip = '192.0.2.1';
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip))).toString('hex');
+  const old = { buckets: { ['ip:' + hash]: {count: 2, until: Date.now()+60000}, ['bad:' + hash]: {count: 1, until: Date.now()+60000} }, leases: {} };
+  await f.gateStorage.put('gate', old);
+  const nativeGet = f.env.REQUEST_GATE.getByName;
+  f.env.REQUEST_GATE.getByName = name => ({ fetch(url, init) {
+    assert.equal(init.body.includes(ip), false); assert.equal(init.body.includes(hash), false);
+    return nativeGet(name).fetch(url, init);
+  } });
+  let key;
+  f.env.EDGE_RATE_LIMITER = { limit: async input => { key = input.key; return {success:true}; } };
+  assert.equal((await f.generate('wrong')).status,401);
+  assert.equal(key, 'invalid:' + ip);
+  assert.equal((await f.generate()).status,200);
+  const persisted = JSON.stringify(await f.gateStorage.get('gate'));
+  assert.equal(persisted.includes(ip),false); assert.equal(persisted.includes(hash),false);
+  assert.equal((await f.stats()).total,1);
 });
 
-test('global authentication failure throttle covers distinct client addresses', async t => {
-  const f = fixture(t, { RATE_AUTH_GLOBAL_PER_WINDOW: 2 });
-  async function attempt(ip, token) {
-    return worker.fetch(new Request('https://worker/', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'CF-Connecting-IP': ip } }), f.env);
+test('unauthorized/public floods and global generation cap do not block valid administrators', async t => {
+  const f = fixture(t, { RATE_GLOBAL_PER_WINDOW: 1 });
+  for (let i = 0; i < 140; i++) {
+    const response = await f.generate('wrong');
+    assert.equal(response.status, i < 5 ? 401 : 429);
   }
-  assert.equal((await attempt('192.0.2.1', 'wrong')).status, 401);
-  assert.equal((await attempt('192.0.2.2', 'wrong')).status, 429);
-  assert.equal((await attempt('192.0.2.3', 'dev-fixture')).status, 429);
-  assert.equal(f.calls(), 0);
+  assert.equal(await f.gateStorage.get('gate'), undefined);
+  assert.equal((await f.generate()).status,200);
+  assert.equal((await f.generate('prod-fixture')).status,429);
+  f.env.EDGE_RATE_LIMITER = { limit: async () => ({success:false}) };
+  assert.equal((await worker.fetch(new Request('https://worker/health'),f.env)).status,429);
+  for (const [path, token] of [['limits','limits-fixture'],['stats','stats-fixture'],['slots','limits-fixture']]) {
+    assert.equal((await worker.fetch(new Request('https://worker/admin/'+path, {headers:{Authorization:'Bearer '+token}}),f.env)).status,200);
+  }
 });
 
 test('unknown paths, wrong methods and missing protection fail closed', async t => {
@@ -201,4 +232,60 @@ test('administrative bodies have the same size/deadline protections after admin 
   assert.equal((await worker.fetch(slow,f.env)).status,408);
   const read = new Request('https://worker/admin/limits',{headers:{Authorization:'Bearer limits-fixture'}});
   assert.equal((await worker.fetch(read,f.env)).status,200);
+});
+
+
+test('manual recovery requires limits administrator, exact slot and explicit stopped confirmation', async t => {
+  const f = fixture(t);
+  assert.equal((await f.generate()).status,200);
+  const lease = crypto.randomUUID(); const startedAt = Date.now()-86400000;
+  const before = await f.gateStorage.get('gate');
+  before.leases[lease] = {role:'test_user_dev',group:'generation',startedAt};
+  // Even stuck admin slots must not lock the recovery route.
+  for (let i=0;i<2;i++) before.leases[crypto.randomUUID()] = {role:'limits-admin',group:'admin',startedAt};
+  await f.gateStorage.put('gate',before); f.restartGate();
+  async function admin(method='GET',body,token='limits-fixture') {
+    return worker.fetch(new Request('https://worker/admin/slots',{method,headers:token?{Authorization:'Bearer '+token}:{},...(body===undefined?{}:{body:JSON.stringify(body)})}),f.env);
+  }
+  for (const token of [null,'wrong','dev-fixture','prod-fixture','stats-fixture']) assert.equal((await admin('GET',undefined,token)).status,401);
+  assert.equal((await f.generate()).status,429);
+  const listed = await (await admin()).json();
+  assert.equal(listed.slots.length,3); assert.ok(listed.slots.some(slot=>slot.lease===lease && slot.startedAt===startedAt));
+  assert.equal((await admin('DELETE',{lease,startedAt,confirmStopped:false})).status,400);
+  assert.equal((await admin('DELETE',{lease,startedAt:startedAt+1,confirmStopped:true})).status,409);
+  assert.equal((await admin('DELETE',{lease,startedAt,confirmStopped:true,ip:'192.0.2.9'})).status,400);
+  assert.equal((await admin('DELETE',{lease,startedAt,confirmStopped:true})).status,200);
+  assert.equal((await admin('DELETE',{lease,startedAt,confirmStopped:true})).status,409);
+  assert.equal(Object.keys((await f.gateStorage.get('gate')).leases).length,2);
+  assert.equal((await f.stats()).total,1);
+  assert.equal((await f.generate()).status,200);
+  assert.equal((await f.stats()).total,2);
+});
+
+test('native IP protection is required for anonymous traffic but cannot disable authenticated admin', async t => {
+  const f = fixture(t); delete f.env.EDGE_RATE_LIMITER;
+  assert.equal((await f.generate('wrong')).status,503);
+  assert.equal((await worker.fetch(new Request('https://worker/health'),f.env)).status,503);
+  assert.equal((await worker.fetch(new Request('https://worker/admin/slots',{headers:{Authorization:'Bearer limits-fixture'}}),f.env)).status,200);
+});
+
+test('recovery bodies are bounded and authenticated before reading; recovery has its own rate quota', async t => {
+  const f = fixture(t,{UPLOAD_TIMEOUT_MS:15,RATE_ADMIN_PER_WINDOW:1});
+  const request = body => new Request('https://worker/admin/slots',{method:'DELETE',headers:{Authorization:'Bearer limits-fixture'},body,duplex:'half'});
+  assert.equal((await worker.fetch(request('x'.repeat(1025)),f.env)).status,413);
+  assert.equal((await worker.fetch(request(new ReadableStream({start(){}})),f.env)).status,408);
+  assert.equal((await worker.fetch(request('{'),f.env)).status,400);
+  const read = () => worker.fetch(new Request('https://worker/admin/slots',{headers:{Authorization:'Bearer limits-fixture'}}),f.env);
+  assert.equal((await read()).status,200);
+  const denied=await read(); assert.equal(denied.status,429); assert.ok(denied.headers.get('Retry-After'));
+});
+
+
+test('upstream error text cannot introduce IP addresses or credentials into usage events or responses', async t => {
+  const f = fixture(t);
+  f.env.AI.run = async () => { throw new Error('Failure from 192.0.2.77 / 2001:db8::77 using dev-fixture'); };
+  const response = await f.generate(); assert.equal(response.status,500);
+  const serialized = (await response.text()) + JSON.stringify(await f.stats());
+  for (const sensitive of ['192.0.2.77','2001:db8::77','dev-fixture']) assert.equal(serialized.includes(sensitive),false);
+  assert.equal((await f.stats()).errors,1);
 });

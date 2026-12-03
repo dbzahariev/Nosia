@@ -17,9 +17,6 @@ MAX_REQUEST_BYTES = "25165824"
 UPLOAD_TIMEOUT_MS = "20000"
 RATE_WINDOW_SECONDS = "60"
 RATE_GLOBAL_PER_WINDOW = "120"
-RATE_IP_PER_WINDOW = "30"
-RATE_AUTH_GLOBAL_PER_WINDOW = "60"
-RATE_AUTH_IP_PER_WINDOW = "5"
 RATE_GENERATION_PER_WINDOW = "6"
 RATE_ADMIN_PER_WINDOW = "30"
 MAX_CONCURRENT_GENERATIONS = "2"
@@ -39,11 +36,11 @@ new_sqlite_classes = ["UsageLimiter"]
 # npx wrangler secret put ADMIN_SECRET
 
 
-# Approximate early protection only. Confirm this namespace ID is unused in your account.
+# Approximate IP protection for invalid/public traffic only; authenticated roles bypass it. Confirm this namespace ID is unused in your account.
 [[ratelimits]]
 name = "EDGE_RATE_LIMITER"
 namespace_id = "120125"
-simple = { limit = 60, period = 60 }
+simple = { limit = 5, period = 60 }
 
 [[durable_objects.bindings]]
 name = "REQUEST_GATE"

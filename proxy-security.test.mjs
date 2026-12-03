@@ -37,6 +37,7 @@ test('proxy blocks excessive attempts and recovers after the window, without fre
     const next = gate.acquire('generation'); assert.ok(next.release); next.release();
     for (let i = 0; i < 5; i++) gate.failed();
     assert.ok(gate.enter() > 0);
+    const admin = gate.acquire('admin'); assert.ok(admin.release); admin.release();
     now += 61000; assert.equal(gate.enter(), 0);
   } finally { Date.now = realNow; }
 });
