@@ -452,7 +452,7 @@ class App implements OnDestroy {
  choose(file: File | null | undefined) {
  if (!file || this.processing()) return;
  const token = ++this.pending;
- this.error.set(''); this.notice.set(false); this.picking.set(false);
+ this.error.set(''); this.notice.set(false); this.picking.set(false); this.glassesStatus.set('analyzing'); this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
