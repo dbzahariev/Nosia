@@ -54,6 +54,19 @@ document.title = 'Nosia – v' + version;
  @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
  @if(preview()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="color.set($any($event.target).value)"><span>{{color()}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="color.set(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
+ @if(preview()){
+ <div class="mt-4 rounded-lg border border-green-800 bg-black/20 p-3">
+  <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-green-100 text-sm">Локален анализ на очилата</strong><span class="text-xs" [class.text-lime-300]="glassesStatus()==='yes'" [class.text-green-300]="glassesStatus()==='no'" [class.text-amber-300]="glassesStatus()==='analyzing'||glassesStatus()==='uncertain'">{{glassesLabel()}}</span></div>
+  @if(glassesStatus()==='analyzing'){<p class="text-xs text-green-300 mt-2">Проверявам областта около очите…</p>}
+  @if(glassesStatus()==='yes'||glassesStatus()==='no'){<p class="text-xs text-green-300 mt-2">Предварителна оценка: {{glassesConfidence()}}% увереност. Анализът се изпълнява на устройството.</p>}
+  @if(glassesStatus()==='uncertain'){<p class="text-xs text-amber-200 mt-2">{{glassesMessage()}}</p>}
+  <div class="flex flex-wrap gap-2 mt-3" role="group" aria-label="Потвърди наличие на очила">
+   <button type="button" (click)="glassesMode.set('auto')" [attr.aria-pressed]="glassesMode()==='auto'" [style.background]="glassesMode()==='auto'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Автоматично</button>
+   <button type="button" (click)="glassesMode.set('yes')" [attr.aria-pressed]="glassesMode()==='yes'" [style.background]="glassesMode()==='yes'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Има очила</button>
+   <button type="button" (click)="glassesMode.set('no')" [attr.aria-pressed]="glassesMode()==='no'" [style.background]="glassesMode()==='no'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Няма очила</button>
+  </div>
+ </div>
+ } 
  @if(error()){<p role="alert" class="text-red-300 mt-3">{{error()}}</p>}
  </section>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5">
@@ -132,11 +145,79 @@ class App implements OnDestroy {
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
  promptStatus=signal('');
+ glassesStatus=signal<'analyzing'|'yes'|'no'|'uncertain'>('uncertain');
+ glassesMode=signal<'auto'|'yes'|'no'>('auto');
+ glassesConfidence=signal(0);
+ glassesMessage=signal('Качи снимка, за да проверя лицето локално.');
+ glassesLabel():string {
+  if(this.glassesStatus()==='analyzing')return 'Анализирам…';
+  const mode=this.glassesMode();
+  if(mode==='yes')return 'Потвърдено: има очила';
+  if(mode==='no')return 'Потвърдено: няма очила';
+  if(this.glassesStatus()==='yes')return 'Вероятно има очила';
+  if(this.glassesStatus()==='no')return 'Вероятно няма очила';
+  return 'Нужна е проверка';
+ }
+ private glassesInstruction(lang:'bg'|'en'):string {
+  const detected=this.glassesStatus();
+  const mode=this.glassesMode();
+  const wears=mode==='yes'||(mode==='auto'&&detected==='yes');
+  const absent=mode==='no'||(mode==='auto'&&detected==='no');
+  if(lang==='bg'){
+   if(wears)return 'Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.';
+   if(absent)return 'Оригиналният човек НЕ носи очила. Не добавяй очила, слънчеви очила или други аксесоари върху очите.';
+   return 'Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.';
+  }
+  if(wears)return 'The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.';
+  if(absent)return 'The person in the original photo does NOT wear glasses. Do not add eyeglasses, sunglasses, or any accessories over the eyes.';
+  return 'Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.';
+ }
+ async analyzeGlasses(img:HTMLImageElement,token:number){
+  this.glassesStatus.set('analyzing');this.glassesConfidence.set(0);this.glassesMessage.set('Зареждам локалния модел за лице…');
+  const started=performance.now();
+  try{
+   const detector=await this.detector();
+   if(token!==this.pending)return;
+   const scale=Math.min(1,768/Math.max(img.naturalWidth,img.naturalHeight));
+   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се анализира изображението.');
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const detections=detector.detect(canvas).detections;
+   const face=detections.sort((a,b)=>(b.boundingBox?.width??0)-(a.boundingBox?.width??0))[0];
+   const box=face?.boundingBox;const eyes=face?.keypoints?.slice(0,2);
+   if(!box||!eyes||eyes.length<2){this.glassesStatus.set('uncertain');this.glassesMessage.set('Не открих достатъчно ясни лицеви ориентири. Можеш ръчно да потвърдиш резултата.');return;}
+   const imageData=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+   const eyeScores=eyes.map(point=>{
+    const ex=point.x*canvas.width,ey=point.y*canvas.height;
+    const rw=Math.max(8,box.width*.25),rh=Math.max(6,box.height*.19);
+    const x0=Math.max(0,Math.floor(ex-rw/2)),x1=Math.min(canvas.width-1,Math.ceil(ex+rw/2));
+    const y0=Math.max(0,Math.floor(ey-rh/2)),y1=Math.min(canvas.height-1,Math.ceil(ey+rh/2));
+    let dark=0,edge=0,ring=0,ringEdge=0,inner=0,innerEdge=0;
+    for(let y=y0+1;y<y1;y++)for(let x=x0+1;x<x1;x++){
+     const idx=(y*canvas.width+x)*4,lum=.299*imageData[idx]+.587*imageData[idx+1]+.114*imageData[idx+2];
+     const left=(y*canvas.width+x-1)*4,up=((y-1)*canvas.width+x)*4;
+     const contrast=Math.max(Math.abs(lum-(.299*imageData[left]+.587*imageData[left+1]+.114*imageData[left+2])),Math.abs(lum-(.299*imageData[up]+.587*imageData[up+1]+.114*imageData[up+2])));
+     const isRing=(x-x0)<rw*.18||(x1-x)<rw*.18||(y-y0)<rh*.2||(y1-y)<rh*.2;
+     if(isRing){ring++;if(lum<115&&contrast>28)ringEdge++;}
+     else{inner++;if(lum<115&&contrast>28)innerEdge++;}
+     if(lum<95&&contrast>32)dark++;
+     if(contrast>40)edge++;
+    }
+    const perimeter=ringEdge/Math.max(1,ring),center=innerEdge/Math.max(1,inner);
+    return Math.max(0,Math.min(1,perimeter*2.5-center*.35+(dark/Math.max(1,(x1-x0)*(y1-y0)))*.25));
+   });
+   const avg=(eyeScores[0]+eyeScores[1])/2,diff=Math.abs(eyeScores[0]-eyeScores[1]);
+   if(avg>.105&&diff<.12){this.glassesStatus.set('yes');this.glassesConfidence.set(Math.min(88,Math.round(58+avg*150-diff*80)));this.glassesMessage.set('Открити са сходни контрастни рамки около двете очи.');}
+   else if(avg<.045){this.glassesStatus.set('no');this.glassesConfidence.set(Math.min(86,Math.round(68+(0.045-avg)*350)));this.glassesMessage.set('Не са открити ясни рамки около очите.');}
+   else{this.glassesStatus.set('uncertain');this.glassesConfidence.set(Math.round(Math.max(35,Math.min(65,100-Math.abs(avg-.075)*500))));this.glassesMessage.set('Сигналът около очите е нееднозначен. Провери и избери „Има очила“ или „Няма очила“.');}
+   this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
+  }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
+ }
  defaultPrompt(lang:string):string {
- const color=this.color();
+ const color=this.color(),glasses=this.glassesInstruction(lang as 'bg'|'en');
  return lang==='bg'?
- 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, очилата (ако има такива), характерните черти и стила на оригиналния герой. Облечи го в традиционна българска носия с риза в цвят '+color+', бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
- 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, glasses if present, distinctive features and illustration style. Dress the character in traditional Bulgarian folk costume with a shirt in color '+color+', an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
+ 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, характерните черти и стила на оригиналния герой. '+glasses+' Облечи го в традиционна българска носия с риза в цвят '+color+', бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
+ 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, distinctive features and illustration style. '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt in color '+color+', an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
  }
  englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
  async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
@@ -376,12 +457,12 @@ class App implements OnDestroy {
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); };
+ img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); void this.analyzeGlasses(img,token); };
  img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); }
+ clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
  ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);
