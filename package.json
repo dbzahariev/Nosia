@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build --base-href /Nosia/"
+    "build": "ng build --base-href /Nosia/",
+    "proxy": "node local-proxy.mjs"
   },
   "dependencies": {
     "@angular/core": "^21.0.0",
