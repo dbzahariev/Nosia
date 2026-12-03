@@ -53,7 +53,7 @@ document.title = 'Nosia – v' + version;
  @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
  @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
- @if(preview()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="color.set($any($event.target).value)"><span>{{color()}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="color.set(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
+ @if(preview()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="color.set($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="color.set(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
  @if(preview()){
  <div class="mt-4 rounded-lg border border-green-800 bg-black/20 p-3">
   <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-green-100 text-sm">Локален анализ на очилата</strong><span class="text-xs" [class.text-lime-300]="glassesStatus()==='yes'" [class.text-green-300]="glassesStatus()==='no'" [class.text-amber-300]="glassesStatus()==='analyzing'||glassesStatus()==='uncertain'">{{glassesLabel()}}</span></div>
@@ -214,10 +214,12 @@ class App implements OnDestroy {
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
  defaultPrompt(lang:string):string {
- const color=this.color(),glasses=this.glassesInstruction(lang as 'bg'|'en');
+ const color=this.colorInfo(),glasses=this.glassesInstruction(lang as 'bg'|'en');
+ const colorBg='Цвят на ризата: '+color.bg+' ('+color.hex+', '+color.rgb+'). Възпроизведи точно този нюанс. Цветът трябва ясно да остане '+color.bg.split(' ').slice(1,2).join(' ')+', а не да се измества към синьо или друг цвят.';
+ const colorEn='Shirt color: '+color.en+' ('+color.hex+', '+color.rgb+'). Reproduce this exact hue. Keep the shirt visibly '+color.en.split(' ').slice(1,2).join(' ')+'; do not shift it toward blue or any other hue.';
  return lang==='bg'?
- 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, характерните черти и стила на оригиналния герой. '+glasses+' Облечи го в традиционна българска носия с риза в цвят '+color+', бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
- 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, distinctive features and illustration style. '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt in color '+color+', an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
+ 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. Запази лицето, прическата, характерните черти и стила на оригиналния герой. '+glasses+' Облечи го в традиционна българска носия с риза. '+colorBg+' Добави бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
+ 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. Preserve the original face, hairstyle, distinctive features and illustration style. '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt. '+colorEn+' Add an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
  }
  englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
  async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
@@ -387,6 +389,32 @@ class App implements OnDestroy {
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
+ colorInfo(){
+  const hex=this.color().replace('#','');
+  const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
+  const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  const rn=r/255,gn=g/255,bn=b/255,max=Math.max(rn,gn,bn),min=Math.min(rn,gn,bn),delta=max-min;
+  let h=0;
+  if(delta){if(max===rn)h=60*(((gn-bn)/delta)%6);else if(max===gn)h=60*((bn-rn)/delta+2);else h=60*((rn-gn)/delta+4);}
+  if(h<0)h+=360;
+  const l=(max+min)/2,sat=delta===0?0:delta/(1-Math.abs(2*l-1));
+  let hueBg='зелено',hueEn='green';
+  if(h<15||h>=345){hueBg='червено';hueEn='red';}
+  else if(h< 40){hueBg='оранжево';hueEn='orange';}
+  else if(h<65){hueBg='жълто';hueEn='yellow';}
+  else if(h<165){hueBg='зелено';hueEn='green';}
+  else if(h<195){hueBg='тюркоазено';hueEn='teal';}
+  else if(h<255){hueBg='синьо';hueEn='blue';}
+  else if(h<285){hueBg='виолетово';hueEn='violet';}
+  else if(h<330){hueBg='пурпурно';hueEn='magenta';}
+  else{hueBg='червено';hueEn='red';}
+  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':'средно';
+  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':'medium';
+  const mutedBg=sat<.22?'приглушено със сивкав оттенък':sat<.42?'умерено наситено':sat>.78?'наситено и ярко':'меко наситено';
+  const mutedEn=sat<.22?'muted with a gray undertone':sat<.42?'moderately saturated':sat>.78?'vivid and highly saturated':'softly saturated';
+  const rgb='RGB ('+r+', '+g+', '+b+')';
+  return {hex:'#'+value.toUpperCase(),rgb,bg:toneBg+' '+hueBg+' '+mutedBg,en:toneEn+' '+hueEn+' '+mutedEn};
+ }
  readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
  picking = signal(false);
  lens = signal<{x:number,y:number}|null>(null);
