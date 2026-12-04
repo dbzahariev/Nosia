@@ -41,7 +41,7 @@ document.title = 'Nosia – v' + version;
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
- <span class="inline-flex items-center gap-3" aria-label="НОСИЯ"><svg viewBox="0 0 40 40" class="w-8 h-8 shrink-0" aria-hidden="true"><path d="M0 20L20 0 40 20 20 40Z M8 20L20 8 32 20 20 32Z" fill="#47944e" fill-rule="evenodd"/><path d="M13 20L20 13 27 20 20 27Z" fill="#c9a65b"/><path d="M0 0h8v8H0M32 0h8v8h-8M0 32h8v8H0M32 32h8v8h-8" fill="#a8cf72"/></svg><span class="font-black leading-none whitespace-nowrap" style="font-size:clamp(22px,3vw,32px)"><span style="color:#f2f2e8">НО</span><span style="color:#47944e">СИ</span><span style="color:#c74b45;font-size:1.256410256em">Я</span></span></span><span class="text-xs text-green-300">v{{version}} · PREVIEW</span>
+ <span class="inline-flex items-center gap-3" aria-label="НОСИЯ"><svg viewBox="0 0 40 40" class="w-8 h-8 shrink-0" aria-hidden="true"><path d="M0 20L20 0 40 20 20 40Z M8 20L20 8 32 20 20 32Z" fill="#47944e" fill-rule="evenodd"/><path d="M13 20L20 13 27 20 20 27Z" fill="#c9a65b"/><path d="M0 0h8v8H0M32 0h8v8h-8M0 32h8v8H0M32 32h8v8h-8" fill="#a8cf72"/></svg><span class="font-black leading-none whitespace-nowrap" style="font-size:clamp(22px,3vw,32px)"><span style="color:#f2f2e8">НО</span><span style="color:#47944e">СИ</span><span style="color:#c74b45;font-size:1.256410256em">Я</span></span></span><span class="text-xs text-green-300">v{{version}} · ПРЕГЛЕД</span>
  </header>
  @if(devAdmin){
  <aside class="mx-5 mt-5 rounded-xl border border-amber-700 bg-green-950/70" aria-label="Локална администрация">
@@ -128,18 +128,18 @@ document.title = 'Nosia – v' + version;
  </div>
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Prompt"></textarea>
+ <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
  <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
- <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Seed: случаен · FLUX.2 Klein 4B</p>
+ <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
- @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">{{promptLang()==='en'?'The color instructions could not be updated safely. Review and edit the English prompt manually before generating.':'Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.'}}</p>}
+ @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.</p>}
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Seed: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
- @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">{{promptLang()==='en' ? 'The image is ready, but could not be saved to your local album. You can still view and download it above. Check browser storage and permissions.' : 'Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.'}}</p>}
- <nosia-album #albumView [language]="promptLang()==='en' ? 'en' : 'bg'" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" />
+ <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Начална стойност: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
+ @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.</p>}
+ <nosia-album #albumView [language]="interfaceLanguage" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
@@ -257,6 +257,8 @@ class App implements OnDestroy {
   this.resetPrompt();
   this.promptStatus.set('');
  }
+ // UI localization is independent of the prompt content preview language.
+ readonly interfaceLanguage='bg' as const;
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
  promptStatus=signal('');
@@ -266,13 +268,12 @@ class App implements OnDestroy {
  resetPrompt(){this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
  reuseAlbumSettings(record:AlbumRecord):boolean {
   if(this.processing())return false;
-  const en=this.promptLang()==='en';
   if(!/^#[0-9a-f]{6}$/i.test(record.colorHex) || !this.poses.includes(record.pose) || record.pose!==this.poses[0]){
-   this.promptStatus.set(en?'These saved settings are not supported.':'Тези запазени настройки не се поддържат.');return false;
+   this.promptStatus.set('Тези запазени настройки не се поддържат.');return false;
   }
   const edited=this.promptEdit();
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
-   !confirm(en?'Replace your unsaved prompt edits with the saved settings?':'Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
+   !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
   this.color.set(record.colorHex);
   this.renderMode.set(record.style);
   this.glassesMode.set(record.glasses.mode);
@@ -283,7 +284,7 @@ class App implements OnDestroy {
   this.promptEdit.set(record.prompt);
   this.reuseBaseline=record.prompt;
   this.reusingSettings.set(true);this.reuseWarning.set(false);this.promptStatus.set('');
-  this.promptLang.set('en');this.promptOpen.set(true);
+  this.promptOpen.set(true);
   queueMicrotask(()=>{
    const preparation=document.getElementById('generation-preparation');
    preparation?.scrollIntoView({behavior:'smooth',block:'start'});preparation?.focus({preventScroll:true});

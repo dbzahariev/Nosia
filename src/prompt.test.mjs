@@ -9,8 +9,9 @@ const tree = ts.createSourceFile('main.ts', source, ts.ScriptTarget.Latest, true
 const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'App');
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
-const methods = app.members.filter(node => ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'choose', 'analyze'].includes(node.name.getText(tree)));
+const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'choose', 'analyze'].includes(node.name.getText(tree))) ||
+  (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -63,7 +64,7 @@ for (const style of ['preserve', 'illustrated']) for (const mode of ['auto', 'ye
     assert.equal(a.colorInfo().rgb, 'RGB (182, 45, 59)');
     assert.equal(a.renderMode(), style); assert.equal(a.glassesMode(), mode);
     assert.equal(a.selectedPose(), record.pose); assert.equal(a.preview(), '');
-    assert.equal(a.cloudSeed(), 'current-seed'); assert.equal(a.promptLang(), 'en');
+    assert.equal(a.cloudSeed(), 'current-seed'); assert.equal(a.promptLang(), 'bg');
     assert.equal(a.promptOpen(), true); assert.deepEqual(record, original);
   });
 }
@@ -108,7 +109,7 @@ for (const language of ['bg', 'en']) test(`unsaved edits require confirmation, c
   const color = a.color(); assert.equal(a.reuseAlbumSettings(record), false);
   assert.equal(a.englishPrompt(), 'Unsaved manual edit'); assert.equal(a.color(), color);
   assert.equal(a.reusingSettings(), false);
-  assert.match(message, language === 'en' ? /Replace your unsaved/ : /Да заменя ли незапазените/);
+  assert.match(message, /Да заменя ли незапазените/);
 });
 
 test('confirmation acceptance restores settings, untouched reuse does not ask again, manual edits do', () => {
@@ -174,6 +175,39 @@ test('reuse scrolls and focuses preparation after the preview close event', asyn
   a.reuseAlbumSettings(savedSettings(a)); assert.deepEqual(calls, []);
   await Promise.resolve(); assert.deepEqual(calls, ['scroll', 'focus']);
   assert.ok(source.includes('reuseAlbumSettings($event) && albumView.closePreview()'));
+});
+
+for (const language of ['bg', 'en']) test(`reuse preserves ${language} preview while UI stays Bulgarian and submission stays English`, async () => {
+  const sent = [];
+  const a = fixture({ window: { setInterval: () => 1, clearInterval() {} }, fetch: async (url, options) => {
+    sent.push(options.body.get('prompt'));
+    return Response.json({ error: 'Mocked rejection: no AI call' }, { status: 400 });
+  } });
+  const record = savedSettings(a);
+  a.promptLang.set(language); assert.equal(a.interfaceLanguage, 'bg');
+  a.reuseAlbumSettings(record);
+  assert.equal(a.promptLang(), language); assert.equal(a.interfaceLanguage, 'bg');
+  assert.equal(a.englishPrompt(), record.prompt);
+  assert.match(a.defaultPrompt('bg'), /Преобразувай човека/);
+  a.cloudReference = async () => new Blob(['mock reference'], { type: 'image/png' });
+  await a.generateCloud(); assert.deepEqual(sent, [record.prompt]);
+  a.promptLang.set(language === 'bg' ? 'en' : 'bg'); assert.equal(a.interfaceLanguage, 'bg');
+  const unsupported = { ...record, pose: 'unsupported.png' };
+  assert.equal(a.reuseAlbumSettings(unsupported), false);
+  assert.equal(a.promptStatus(), 'Тези запазени настройки не се поддържат.');
+});
+
+test('prompt preview language is wired only to editor content, language tabs and copying', () => {
+  const uses = source.split('\n').filter(line => line.includes('promptLang'));
+  for (const line of uses) assert.ok(
+    line.includes('@for(lang of') || line.includes('<textarea') ||
+    line.includes("promptLang=signal('bg')") || line.includes('async copyPrompt()'),
+    'Unexpected coupling of prompt language: ' + line);
+  assert.ok(source.includes('[language]="interfaceLanguage"'));
+  const warning = source.split('\n').find(line => line.includes('@if(reuseWarning())'));
+  const saveError = source.split('\n').find(line => line.includes('@if(albumSaveFailed()'));
+  assert.match(warning, /Цветовите инструкции не могат да се обновят безопасно/);
+  assert.match(saveError, /Изображението е готово, но не беше запазено/);
 });
 
 const colors = [['#273731', 'green', 'зелено'], ['#2457A6', 'blue', 'синьо'],
@@ -332,7 +366,7 @@ test('package and lock versions drive browser title and application header', asy
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(source, /const version = packageInfo\.version/);
   assert.match(source, /document\.title = 'Nosia – v' \+ version/);
-  assert.ok(source.includes('v{{version}} · PREVIEW'));
+  assert.ok(source.includes('v{{version}} · ПРЕГЛЕД'));
 });
 
 
