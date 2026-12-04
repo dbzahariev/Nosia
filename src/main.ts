@@ -1,7 +1,9 @@
 import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { Component, signal, OnDestroy, isDevMode } from '@angular/core';
+import { Component, signal, OnDestroy, isDevMode, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
+import { AlbumComponent } from './album.component';
+import { AlbumMetadata, AlbumService } from './album.service';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
 type TestUser = 'test_user_dev'|'test_user_prod';
 type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
@@ -35,6 +37,7 @@ document.title = 'Nosia – v' + version;
 
 @Component({
  selector: 'app-root',
+ imports: [AlbumComponent],
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
@@ -134,12 +137,16 @@ document.title = 'Nosia – v' + version;
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Seed: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
+ @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">{{promptLang()==='en' ? 'The image is ready, but could not be saved to your local album. You can still view and download it above. Check browser storage and permissions.' : 'Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.'}}</p>}
+ <nosia-album [language]="promptLang()==='en' ? 'en' : 'bg'" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
 })
 class App implements OnDestroy {
  readonly version = version;
+ private readonly album = inject(AlbumService);
+ readonly albumSaveFailed = signal(false);
  readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  readonly devAdmin = isDevMode() && this.localCloud;
  adminOpen = signal(false);
@@ -200,7 +207,10 @@ class App implements OnDestroy {
    const source=this.preview(),pose=this.templateUrl(),prompt=this.englishPrompt().trim();
    if(!this.localCloud||!source||!pose||this.processing())return;
    if(!prompt||prompt.length>5000){this.cloudError.set('Prompt трябва да съдържа между 1 и 5000 символа.');return;}
+   const albumId=crypto.randomUUID();
+   const albumMetadata:AlbumMetadata={pose,colorHex:this.colorInfo().hex,style:this.renderMode(),glasses:{mode:this.glassesMode(),detected:this.glassesStatus()},prompt,appVersion:this.version};
    const token=this.pending,templateToken=this.templateToken;
+   this.albumSaveFailed.set(false);
    this.processing.set(true);this.cloudError.set('');this.resultUrl.set('');this.cloudSeed.set('');this.elapsed.set(0);
    this.stage.set('Подготовка на изображенията…');
    const start=Date.now(),timer=window.setInterval(()=>this.elapsed.set(Math.floor((Date.now()-start)/1000)),250);
@@ -220,13 +230,18 @@ class App implements OnDestroy {
        throw new Error(userLimitMessage || (data.code==='DAILY_NEURON_SAFETY_LIMIT'?'Достигнат е дневният предпазен праг от Neurons.':data.code==='NEURON_USAGE_UNAVAILABLE'?'Cloudflare не може да провери дневния бюджет.':data.error||('Cloudflare: HTTP '+response.status)));
      }
      if(!response.headers.get('content-type')?.startsWith('image/'))throw new Error('Не е получено изображение. Провери локалния proxy.');
-     const url=URL.createObjectURL(await response.blob());
+     const resultBlob=await response.blob();
+     const url=URL.createObjectURL(resultBlob);
      try{
        const image=new Image();image.src=url;await image.decode();
        const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
        const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Не може да се прочете резултатът.');
        ctx.drawImage(image,0,0);
-       if(token===this.pending&&templateToken===this.templateToken){this.resultUrl.set(canvas.toDataURL('image/png'));this.cloudSeed.set(response.headers.get('X-Nosia-Seed')||'—');}
+       if(token===this.pending&&templateToken===this.templateToken){
+         this.resultUrl.set(canvas.toDataURL('image/png'));this.cloudSeed.set(response.headers.get('X-Nosia-Seed')||'—');
+         try{await this.album.add({...albumMetadata,id:response.headers.get('X-Nosia-Request-Id')||albumId,image:resultBlob,generatedAt:new Date().toISOString(),seed:response.headers.get('X-Nosia-Seed')||undefined});}
+         catch{this.albumSaveFailed.set(true);}
+       }
      }finally{URL.revokeObjectURL(url);}
    }catch(e){if(token===this.pending&&templateToken===this.templateToken)this.cloudError.set(e instanceof Error?e.message:'Генерирането е неуспешно.');}
    finally{window.clearInterval(timer);this.elapsed.set(Math.floor((Date.now()-start)/1000));this.processing.set(false);this.stage.set('');}
@@ -337,7 +352,7 @@ ${identityBg} ${glasses}
 - Традиционните кафяви кожени цървули.
 - Бродираната бяла кърпичка.
 
-Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази избрания ${color.hueBg} нюанс, без да го изместваш към друга цветова гама.
+Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.
 
 Приложи избрания цвят според следните правила:
 - Риза: възпроизведи точно избрания основен цвят.
