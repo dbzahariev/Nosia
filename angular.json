@@ -22,12 +22,17 @@
                 "input": "public"
               }
             ]
-          }
+          },
+          "configurations": {
+            "development": { "optimization": false, "sourceMap": true },
+            "production": { "optimization": true }
+          },
+          "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "nosia:build",
+            "buildTarget": "nosia:build:development",
             "proxyConfig": "proxy.conf.json",
             "host": "localhost"
           }

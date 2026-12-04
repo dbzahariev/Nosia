@@ -13,6 +13,15 @@ USER_DAILY_GENERATION_LIMIT = "5"
 MAX_IMAGE_BYTES = "5242880"
 DAILY_NEURON_LIMIT = "10000"
 NEURON_STOP_PERCENT = "80"
+MAX_REQUEST_BYTES = "25165824"
+UPLOAD_TIMEOUT_MS = "20000"
+RATE_WINDOW_SECONDS = "60"
+RATE_GLOBAL_PER_WINDOW = "120"
+RATE_GENERATION_PER_WINDOW = "6"
+RATE_ADMIN_PER_WINDOW = "30"
+MAX_CONCURRENT_GENERATIONS = "2"
+MAX_CONCURRENT_PER_PROFILE = "1"
+MAX_CONCURRENT_ADMIN = "2"
 
 [[durable_objects.bindings]]
 name = "USAGE_LIMITER"
@@ -26,3 +35,23 @@ new_sqlite_classes = ["UsageLimiter"]
 # npx wrangler secret put TEST_SECRET
 # npx wrangler secret put ADMIN_SECRET
 
+
+# Approximate IP protection for invalid/public traffic only; authenticated roles bypass it. Confirm this namespace ID is unused in your account.
+[[ratelimits]]
+name = "EDGE_RATE_LIMITER"
+namespace_id = "120125"
+simple = { limit = 5, period = 60 }
+
+[[durable_objects.bindings]]
+name = "REQUEST_GATE"
+class_name = "RequestGate"
+
+# Additive migration: preserve UsageLimiter and its v1 namespace/data.
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RequestGate"]
+
+# Generation roles are distinct; TEST_SECRET is no longer accepted.
+# npx wrangler secret put DEV_GENERATION_SECRET
+# npx wrangler secret put PROD_GENERATION_SECRET
+# Keep DEV_ADMIN_SECRET, ADMIN_SECRET and analytics secrets unchanged.

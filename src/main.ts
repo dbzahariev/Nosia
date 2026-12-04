@@ -1,8 +1,10 @@
 import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { Component, signal, OnDestroy } from '@angular/core';
+import { Component, signal, OnDestroy, isDevMode } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
+type TestUser = 'test_user_dev'|'test_user_prod';
+type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
 type OrtRuntime = {env:{wasm:{numThreads:number}};InferenceSession:{create(url:string,options:{executionProviders:string[]}):Promise<OrtSession>};Tensor:new(type:string,data:Float32Array,dims:number[])=>unknown};
 let runtimePromise:Promise<OrtRuntime>|undefined;
 let styleSession:Promise<OrtSession>|undefined;
@@ -38,6 +40,36 @@ document.title = 'Nosia – v' + version;
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
  <span class="inline-flex items-center gap-3" aria-label="НОСИЯ"><svg viewBox="0 0 40 40" class="w-8 h-8 shrink-0" aria-hidden="true"><path d="M0 20L20 0 40 20 20 40Z M8 20L20 8 32 20 20 32Z" fill="#47944e" fill-rule="evenodd"/><path d="M13 20L20 13 27 20 20 27Z" fill="#c9a65b"/><path d="M0 0h8v8H0M32 0h8v8h-8M0 32h8v8H0M32 32h8v8h-8" fill="#a8cf72"/></svg><span class="font-black leading-none whitespace-nowrap" style="font-size:clamp(22px,3vw,32px)"><span style="color:#f2f2e8">НО</span><span style="color:#47944e">СИ</span><span style="color:#c74b45;font-size:1.256410256em">Я</span></span></span><span class="text-xs text-green-300">v{{version}} · PREVIEW</span>
  </header>
+ @if(devAdmin){
+ <aside class="mx-5 mt-5 rounded-xl border border-amber-700 bg-green-950/70" aria-label="Локална администрация">
+  <button type="button" class="block w-full rounded-xl p-5 text-left font-bold text-amber-200" [attr.aria-expanded]="adminOpen()" aria-controls="dev-admin-content" (click)="toggleAdmin()">Административен панел · DEV</button>
+  @if(adminOpen()){
+   <div id="dev-admin-content" class="px-5 pb-5">
+   <p class="mt-3 text-sm text-green-200">Отделни дневни лимити за DEV и PROD. Промените важат веднага и запазват използваните генерации. Въведи 0, за да спреш даден профил.</p>
+   @if(adminSnapshot(); as snapshot){
+    <p class="mt-3 text-sm text-green-200">Ден: {{snapshot.day}} (UTC) · Общ бюджет: {{snapshot.total}} / {{snapshot.dailyLimit}}. Защитата за Neurons продължава да важи.</p>
+   }
+    <div class="mt-4 grid sm:grid-cols-2 gap-3">
+     @for(userId of adminUsers; track userId){
+      <div class="rounded-lg border border-green-800 p-4">
+       <strong class="block">{{userId}}</strong>
+       @if(adminUserStats(userId); as user){<p class="my-2 text-sm text-green-200">Приложен лимит: {{user.limit}} · Използвани: {{user.used}} · Остават: {{user.remaining}}</p>}
+       @else{<p class="my-2 text-sm text-green-200">Данните още не са заредени.</p>}
+       <label class="text-sm">Нов дневен лимит<input type="number" min="0" [max]="adminSnapshot()?.dailyLimit ?? 50" step="1" [attr.aria-label]="'Дневен лимит за ' + userId" class="ml-3 w-24 rounded border border-green-700 bg-[#000a03] px-3 py-2" [value]="adminLoaded() ? adminDraft()[userId] : ''" [disabled]="adminBusy() || !adminLoaded()" (input)="editAdminLimit(userId,$any($event.target).value)"></label>
+      </div>
+     }
+    </div>
+   <div class="mt-4 flex flex-wrap items-end gap-3">
+    <button type="button" class="rounded border border-green-700 px-4 py-2" (click)="loadAdmin()" [disabled]="adminBusy()">Обнови</button>
+    <button type="button" class="rounded bg-[#47944e] px-4 py-2 font-bold" (click)="saveAdmin()" [disabled]="adminBusy() || !adminLoaded() || !adminDraftValid()">{{adminBusy() ? 'Изчаквай…' : 'Запази двата лимита'}}</button>
+   </div>
+   @if(adminLoaded() && !adminDraftValid()){<p class="mt-3 text-sm text-amber-200">Въведи цели числа между 0 и общия дневен лимит.</p>}
+   <p role="status" class="mt-2 text-sm text-green-200">{{adminMessage()}}</p>
+   @if(adminError()){<p role="alert" class="mt-2 text-sm text-red-300">{{adminError()}}</p>}
+   </div>
+  }
+ </aside>
+ }
  <section class="w-full px-5 py-8">
  <div class="text-center mb-8">
  <svg viewBox="0 0 280 32" class="w-64 max-w-full mx-auto" aria-hidden="true"><defs><pattern id="folk" width="56" height="32" patternUnits="userSpaceOnUse"><path d="M0 16h6v-4h6V8h6V4h10V0h4v4h10v4h6v4h6v4h2v4h-8v4h-6v4H32v4h-4v-4H18v-4h-6v-4H6v-4Z" fill="#47944e"/><path d="M18 16l12-10 12 10-12 10Z" fill="#000a03"/><path d="M24 16l6-6 6 6-6 6Z" fill="#c9a65b"/><path d="M0 0h8v4H4v4H0M56 32h-8v-4h4v-4h4" fill="#c9a65b"/></pattern></defs><rect width="280" height="32" fill="url(#folk)"/></svg>
@@ -109,6 +141,48 @@ document.title = 'Nosia – v' + version;
 class App implements OnDestroy {
  readonly version = version;
  readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+ readonly devAdmin = isDevMode() && this.localCloud;
+ adminOpen = signal(false);
+ adminBusy = signal(false);
+ adminLoaded = signal(false);
+ adminSnapshot = signal<AdminLimits|null>(null);
+ readonly adminUsers:TestUser[] = ['test_user_dev','test_user_prod'];
+ adminUserStats(user:TestUser){ return this.adminLoaded() ? this.adminSnapshot()?.users.find(item=>item.userId===user) : undefined; }
+ adminDraft = signal<Record<TestUser,number>>({test_user_dev:10,test_user_prod:5});
+ editAdminLimit(user:TestUser,value:string){ this.adminDraft.update(draft => ({...draft,[user]:value.trim()===''?NaN:Number(value)})); }
+ adminDraftValid(){
+   const snapshot=this.adminSnapshot();
+   return !!snapshot && Object.values(this.adminDraft()).every(value => Number.isSafeInteger(value) && value>=0 && value<=snapshot.dailyLimit);
+ }
+ adminMessage = signal('');
+ adminError = signal('');
+ toggleAdmin(){
+   this.adminOpen.update(open => !open);
+   if(this.adminOpen()) void this.loadAdmin();
+ }
+ async loadAdmin(){ await this.adminRequest('GET'); }
+ async saveAdmin(){ if(this.adminLoaded() && this.adminDraftValid()) await this.adminRequest('PUT'); }
+ private async adminRequest(method:'GET'|'PUT'){
+   if(!this.devAdmin || this.adminBusy()) return;
+   this.adminBusy.set(true); this.adminError.set(''); this.adminMessage.set('');
+   try {
+     const response = await fetch('/api/nosia/admin/limits', {
+       method, headers: {'X-Nosia-Local':'1', ...(method==='PUT'?{'Content-Type':'application/json'}:{})},
+       ...(method==='PUT'?{body:JSON.stringify({revision:this.adminSnapshot()?.revision,limits:this.adminDraft()})}:{}),
+       signal:AbortSignal.timeout(20000)
+     });
+     const data = await response.json() as AdminLimits & {error?:string};
+     if(!response.ok) throw new Error(response.status===409 ? 'Лимитите са променени от друг прозорец. Натисни „Обнови“ преди нов запис.' : response.status===401 ? 'Административният ключ не е приет от Worker-а. Провери настройките на проксито.' : data.error || 'Администрацията не е достъпна.');
+     if(!Number.isSafeInteger(data.revision) || !Array.isArray(data.users) || data.users.length!==2 || !['test_user_dev','test_user_prod'].every(id=>data.users.some(user=>user.userId===id && Number.isSafeInteger(user.limit)))) throw new Error('Неочакван отговор от проксито.');
+     this.adminSnapshot.set(data);
+     this.adminDraft.set(Object.fromEntries(data.users.map(user=>[user.userId,user.limit])) as Record<TestUser,number>);
+     this.adminLoaded.set(true);
+     if(method==='PUT') this.adminMessage.set('Двата лимита са записани в облака. Броячите са запазени.');
+   } catch(error) {
+     this.adminLoaded.set(false);
+     this.adminError.set(error instanceof Error ? error.message : 'Неуспешна връзка с локалното прокси.');
+   } finally { this.adminBusy.set(false); }
+ }
  elapsed = signal(0);
  cloudError = signal('');
  cloudSeed = signal('');

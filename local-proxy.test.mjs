@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+
+test('local administration forwards only server-held credentials and rejects external callers', async () => {
+  const nativeFetch = globalThis.fetch;
+  const savedAdmin = process.env.NOSIA_ADMIN_SECRET;
+  const savedGeneration = process.env.NOSIA_DEV_GENERATION_SECRET;
+  process.env.NOSIA_ADMIN_SECRET = 'test-admin-credential';
+  process.env.NOSIA_DEV_GENERATION_SECRET = 'test-generation-credential';
+  let upstream;
+  let upstreamStatus = 200;
+  globalThis.fetch = async (url, options) => {
+    upstream = { url, ...options };
+    return Response.json({ accepted: true }, {status:upstreamStatus, headers:upstreamStatus===429?{'Retry-After':'17'}:{}});
+  };
+  const source = (await readFile(new URL('./local-proxy.mjs', import.meta.url), 'utf8'))
+    .replace("'./proxy-security.mjs'", JSON.stringify(new URL('./proxy-security.mjs', import.meta.url).href))
+    .replace('const PORT = 4201;', 'const PORT = 0;') + '\nexport { server };';
+  const { server } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  if (!server.listening) await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  async function send(path, method = 'GET', body, headers = {}) {
+    const request = new Request(base + path, {
+      method, headers: { Host: '127.0.0.1:4201', 'X-Nosia-Local': '1', Origin: 'http://localhost:4200', ...headers },
+      ...(body === undefined ? {} : { body })
+    });
+    const bytes = Buffer.from(await request.arrayBuffer());
+    return new Promise((resolve, reject) => {
+      const req = httpRequest(request.url, { method, headers: Object.fromEntries(request.headers) }, response => {
+        const chunks = [];
+        response.on('data', chunk => chunks.push(chunk));
+        response.on('end', () => resolve({ status: response.statusCode, text: Buffer.concat(chunks).toString(), retryAfter:response.headers['retry-after'] }));
+      });
+      req.on('error', reject);
+      req.end(bytes);
+    });
+  }
+  try {
+    const read = await send('/api/nosia/admin/limits');
+    assert.equal(read.status, 200);
+    assert.equal(upstream.url.endsWith('/admin/limits'), true);
+    assert.equal(upstream.headers.Authorization, 'Bearer test-admin-credential');
+    assert.equal(read.text.includes('credential'), false);
+    const input = JSON.stringify({ revision: 1, limits: { test_user_dev: 20, test_user_prod: 7 } });
+    assert.equal((await send('/api/nosia/admin/limits', 'PUT', input)).status, 200);
+    assert.equal(upstream.method, 'PUT');
+    assert.equal(upstream.body.toString(), input);
+    assert.equal((await send('/api/nosia/admin/limits', 'GET', undefined, { Origin: 'https://outside.example' })).status, 403);
+    assert.equal((await send('/api/nosia/admin/limits', 'GET', undefined, { Host: 'outside.example' })).status, 403);
+    assert.equal((await send('/api/nosia/admin/limits', 'GET', undefined, { 'X-Nosia-Local': '' })).status, 403);
+    assert.equal((await send('/api/nosia/admin/limits', 'PUT', 'x'.repeat(1025))).status, 413);
+    const form = new FormData(); form.set('prompt', 'test');
+    assert.equal((await send('/api/nosia/generate', 'POST', form, {Authorization:'Bearer spoofed-prod-key', 'X-Nosia-User-Id':'test_user_prod'})).status, 200);
+    assert.equal(upstream.headers.Authorization, 'Bearer test-generation-credential');
+    assert.equal(upstream.headers['X-Nosia-User-Id'], undefined);
+    assert.equal(upstream.headers['X-Nosia-Local-User-Limit'], undefined);
+    assert.equal((await send('/api/nosia/admin/slots')).status,404);
+    // Exhaust both anonymous local quotas without consuming trusted admin capacity.
+    for (let i=0;i<140;i++) await send('/health');
+    for (let i=0;i<20;i++) await send('/api/nosia/admin/limits','GET',undefined,{Origin:'https://outside.example'});
+    assert.equal((await send('/api/nosia/admin/limits')).status,200);
+    assert.equal((await send('/api/nosia/admin/slots')).status,429); // never proxied
+    upstreamStatus = 429;
+    for (const [path,method,body] of [['/api/nosia/admin/limits','GET',undefined],['/api/nosia/generate','POST',form]]) {
+      const response = await send(path,method,body);
+      assert.equal(response.status,429); assert.equal(response.retryAfter,'17');
+    }
+  } finally {
+    globalThis.fetch = nativeFetch;
+    if (savedAdmin === undefined) delete process.env.NOSIA_ADMIN_SECRET; else process.env.NOSIA_ADMIN_SECRET = savedAdmin;
+    if (savedGeneration === undefined) delete process.env.NOSIA_DEV_GENERATION_SECRET; else process.env.NOSIA_DEV_GENERATION_SECRET = savedGeneration;
+    await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+  }
+});

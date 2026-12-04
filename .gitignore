@@ -4,3 +4,5 @@ dist/
 .wrangler/
 .env
 .env.*
+.nosia-local-admin.json
+.nosia-local-admin.json.tmp

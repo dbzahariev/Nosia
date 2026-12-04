@@ -1,119 +1,75 @@
-# NOSIA – Cloudflare Worker
+# NOSIA AI — Cloudflare Worker v0.2.5
 
-Тази папка съдържа кода, резервните версии и инструкциите за облачния AI генератор на NOSIA.
+Текущият код е **Worker v0.2.5**, съвместно с **Angular v0.12.1** в бранч `feature/v.0.12.1`. Това е подготвена промяна за независим review, без deployment.
 
-## Къде се намира кодът в Cloudflare
+Подробните настройки, тестове и безопасният ръчен преход са в **[Identity & Rate Limiting v0.2.5](SECURITY-v0.2.5.md)**.
 
-1. Отвори [Cloudflare Dashboard](https://dash.cloudflare.com/) и влез в акаунта си.
-2. От лявото меню избери **Workers & Pages**.
-3. Намери Worker-а за NOSIA AI и го отвори.
-4. Отвори **Edit code**, за да видиш JavaScript кода.
-5. За настройките отвори **Settings**. Там са Bindings, Variables и Secrets.
+## Архитектура
 
-Имената на бутоните може да се променят с времето. Публичният адрес на Worker-а се вижда в **Overview → Domains & Routes**.
+- Моделът остава `@cf/black-forest-labs/flux-2-klein-4b`.
+- Съществуващ Worker: `nosia-ai-test-1141`.
+- Адрес: https://nosia-ai-test-1141.dbzahariev.workers.dev/
+- `AI` — съществуващ Workers AI binding.
+- `USAGE_LIMITER` / `UsageLimiter` — съществуващите дневни броячи и запазени DEV/PROD лимити. Namespace-ът и миграцията `v1` се запазват.
+- `REQUEST_GATE` / `RequestGate` — нов, отделен Durable Object за строги краткосрочни ограничения и активни заявки; additive миграция `v2`.
+- `EDGE_RATE_LIMITER` — предварителна, приблизителна Cloudflare защита. Строгите ограничения се изпълняват независимо в RequestGate.
 
-## Версии в GitHub
+## Удостоверяване
 
-- `versions/v0.1.0/worker.js` – първото работещо копие, преди разширенията.
-- `versions/v0.2.0/worker.js` – новата версия с резолюция, Seed, до 4 референции, файлови имена и квоти.
-- `worker.js` – копие на текущата версия за лесно намиране и бъдеща работа.
-- `wrangler.example.toml` – примерна конфигурация за Wrangler и Durable Object.
+| Secret | Разрешение |
+| --- | --- |
+| `DEV_GENERATION_SECRET` | Генериране само като `test_user_dev` |
+| `PROD_GENERATION_SECRET` | Генериране само като `test_user_prod` |
+| `DEV_ADMIN_SECRET` | Съществуващото управление на лимити |
+| `ADMIN_SECRET` | Съществуващата подробна статистика |
 
-## Cloudflare Worker v0.2.0
+Защитените операции изискват `Authorization: Bearer <credential>` преди четене на тялото. Ключовете трябва да са различни. Клиентски `userId`, `X-Nosia-User-Id` и поле `secret` не променят профила и не дават удостоверяване. Старият `TEST_SECRET` не се приема от v0.2.5.
 
-### Функции
-- FLUX.2 Klein 4B чрез Workers AI binding `AI`.
-- Автоматичен формат: квадрат по подразбиране; при референция избира портрет/пейзаж според първата снимка.
-- Изходни размери: 1024×1024, 768×1024 или 1024×768.
-- По желание може да се подаде Seed; ако липсва, Worker създава случаен Seed и го връща в `X-Nosia-Seed`.
-- До четири референтни изображения.
-- Проверка на PNG/JPEG/WebP, размера на файла и размерите на референцията.
-- Резултатът се връща като PNG с уникално име и `Content-Disposition`.
-- `GET /health` – проверка на услугата.
-- `GET /admin/stats` – статистика, защитена с `ADMIN_SECRET`.
-- Durable Object брояч: 50 генерации общо и 5 на потребител за UTC ден по подразбиране.
-- Неуспешна генерация освобождава предварително резервираното място и се записва като грешка.
+Локалното прокси използва `NOSIA_DEV_GENERATION_SECRET` и съществуващия `NOSIA_ADMIN_SECRET` от игнорирания `.env`. Не е нужен PROD ключ на локалната машина. Пример: `../local-proxy.env.example`.
 
-### Ограничения на референциите
-Cloudflare посочва, че FLUX.2 Klein 4B приема до 4 референтни изображения и всяко трябва да е по-малко от 512×512 пиксела. Worker проверява това преди заявката към модела.
+Публичното генериране в Angular остава изключено. Тестовата Worker форма продължава да поддържа удостоверено генериране чрез header и изтегляне на PNG.
 
-### API за NOSIA backend
-Изпращай `multipart/form-data` към Worker-а с:
-- `prompt` – задължително.
-- `image0` ... `image3` – незадължителни референции. Приема се и старото име `image` за първата референция.
-- `aspectRatio` – незадължително: `auto`, `square`, `portrait`, `landscape`.
-- `seed` – незадължително цяло число.
-- `userId` – идентификатор от удостоверения NOSIA backend. Не го приемай директно от браузъра на крайния потребител.
+## API
 
-Изпрати споделената тайна като HTTP header `Authorization: Bearer <TEST_SECRET>`. Не я включвай в клиентския код на NOSIA.
+| Метод и път | Предназначение |
+| --- | --- |
+| `GET /health` | Версия `0.2.5` и `managedTestLimits` |
+| `GET /` | Тестова форма |
+| `POST /` | Генериране с DEV или PROD credential |
+| `GET/PUT /admin/limits` | Лимити и дневни броячи; изисква DEV_ADMIN_SECRET |
+| `GET/DELETE /admin/slots` | ???????/????? ????????????? ?? ????????? ????????? ????????? ????; DEV_ADMIN_SECRET, ??? Angular ????????? |
+| `GET /admin/stats` | Подробни броячи и Analytics; изисква ADMIN_SECRET |
 
-Успешният отговор е PNG. Полезни response headers:
-- `X-Nosia-Filename`
-- `X-Nosia-Seed`
-- `X-Nosia-Width`
-- `X-Nosia-Height`
-- `X-Nosia-Request-Id`
+Генерирането приема `multipart/form-data`: prompt до 5000 символа, до четири референции `image0` … `image3`, aspectRatio и незадължителен seed. Запазени са PNG/JPEG/WebP проверките, ограничението под 512 px на страна, изходните размери и PNG metadata headers.
 
-### Предпазен лимит за дневните Neurons
+Прилага се действителен лимит 24 MiB на тялото, включително без Content-Length, и абсолютен срок 20 секунди за качване. Административното тяло е до 1024 байта. Rate/concurrency ограниченията връщат 429 с Retry-After; голямо тяло — 413, бавно качване — 408.
 
-Worker спира новите генерации при 80% от дневния Neurons бюджет по подразбиране:
-- Дневен бюджет: 10 000 Neurons (DAILY_NEURON_LIMIT).
-- Праг за спиране: 80% = 8 000 Neurons (NEURON_STOP_PERCENT).
-- Остават 2 000 Neurons резерв до обявения дневен бюджет.
+## Дневни лимити и Neurons
 
-Проверката се изпълнява в Worker преди заявката към Workers AI, а не само в браузъра. При достигнат праг Worker връща HTTP 429 с код DAILY_NEURON_SAFETY_LIMIT. Генерирането се възобновява след смяната на UTC деня.
+Запазени са съществуващите данни и логика: начални лимити DEV 10, PROD 5, общ дневен лимит 50, атомарно запазване на настройките и броячите по UTC. Реалните запазени стойности имат предимство пред началните.
 
-**Важно:** Cloudflare Analytics е отчетен източник със забавяне/семплиране, не синхронен брояч на всяка заявка. Прагът от 80% оставя резерв, но не е математическа гаранция, че реалното потребление никога няма да надхвърли 10 000. При недостъпна или непълна Analytics справка Worker работи fail-closed и не стартира генерация (HTTP 503), за да не харчи без проверка. Няколко паралелни заявки или забавен отчет все пак могат да доведат до надхвърляне на прага.
+Старият брояч `test-user` продължава да участва в използваните DEV генерации, без копиране или двойно увеличаване на общия брояч. Не променяй namespace-а на UsageLimiter.
 
-Стойностите се настройват в wrangler.toml чрез DAILY_NEURON_LIMIT и NEURON_STOP_PERCENT. Отговорът на GET /admin/stats показва stopAtNeurons, remainingBeforeStop и stopReached.
+Neurons логиката е непроменена: Analytics проверка, праг 80% от 10 000 и отказ при недостъпна справка. Тя все още не е строг бюджет при забавени Analytics данни. Настоящият етап не отстранява този отделен риск.
 
-### Лимити и статистика
-По подразбиране:
-- Общ дневен лимит: 50.
-- Лимит на потребител: 5.
-- Денят се сменя по UTC.
+## Проверки и бъдещо активиране
 
-Стойностите могат да се променят чрез Worker variables:
-- `DAILY_GENERATION_LIMIT`
-- `USER_DAILY_GENERATION_LIMIT`
-- `MAX_IMAGE_BYTES`
+От корена: `npm.cmd test` и `npm.cmd run build`.
 
-Статистика: `GET /admin/stats` с `Authorization: Bearer <ADMIN_SECRET>`. Показват се броят генерации, потребителските броячи, грешките и последните заявки. Workers AI не връща в този отговор точния разход на Neurons за отделната генерация; за реалното потребление използвай Workers AI → Usage в Cloudflare Dashboard. Не приемай броя генерации като точен Neurons отчет.
+Локално bundling без публикуване, от cloudflare:
 
-### Важно за първоначалното внедряване на v0.2.0
-Тази версия използва Durable Object `UsageLimiter` за точни, атомарни дневни лимити. Worker кодът е записан в `worker.js` и в архив `versions/v0.2.0/worker.js`. Само качването на JavaScript кода не е достатъчно – трябва да се създаде binding и namespace с миграцията.
-
-1. Запази името на съществуващия Worker от Cloudflare Dashboard.
-2. Копирай `wrangler.example.toml` като `wrangler.toml` и замени `REPLACE_WITH_EXISTING_WORKER_NAME` с точното име.
-3. Инсталирай Wrangler и влез в Cloudflare от терминала: `npx wrangler login`.
-4. От директорията на проекта изпълни `npx wrangler deploy`. Това създава Durable Object namespace и binding според конфигурацията.
-5. Задай тайните отделно:
-   - `npx wrangler secret put TEST_SECRET`
-   - `npx wrangler secret put ADMIN_SECRET`
-6. Провери `/health`, после тествай генерация и `/admin/stats`.
-
-Ако предпочиташ Dashboard-only редакция, не публикувай v0.2.0 преди да конфигурираш Durable Object binding и миграцията. v0.1.0 остава резервният работещ вариант.
-
-## Сигурност
-- Никога не commit-вай стойностите на `TEST_SECRET`, `ADMIN_SECRET`, API токени или други тайни.
-- Не излагай `TEST_SECRET` в браузърния код на NOSIA. Само защитения backend трябва да го изпраща.
-- `userId` трябва да идва от удостоверения backend, не от потребителския браузър.
-- Лимитите в Worker-ът са базови защити; администраторският интерфейс за промяната им ще се добави по-късно.
-
-
-## v0.2.1 — Cloudflare Analytics
-
-Existing Worker: `nosia-ai-test-1141`, https://nosia-ai-test-1141.dbzahariev.workers.dev/
-
-Keep the existing local wrangler.toml and SQLite migration v1. From the cloudflare directory:
 ```powershell
-git fetch origin
-git switch cloudflare-v0.2.1
-npx wrangler secret put CF_ANALYTICS_TOKEN
-npx wrangler secret put CF_ACCOUNT_ID
-npx wrangler deploy --dry-run
-npx wrangler deploy
+npx.cmd wrangler deploy --dry-run --outdir .wrangler/security-review-bundle
 ```
-Enter the read-only Account Analytics token and the 32-character account ID interactively. Never commit credentials. Renew the token before its expiration (90 days for the current test token). Existing TEST_SECRET and ADMIN_SECRET remain required.
 
-GET /admin/stats with the existing ADMIN_SECRET bearer authorization returns the original counters plus a cloudflare object. It queries aiInferenceAdaptiveGroups for the current UTC day across models. The 10000 Neuron free daily allowance is assumed; remainingNeurons is derived from reported usage, which can be sampled or delayed. Unavailable analytics returns null usage, not zero. This is informational only and does not enforce a Neuron-based generation cutoff. No additional Durable Object migration is needed. Runtime deployment and verification are still required.
+**Не изпълнявай deployment или запис на Cloudflare secrets преди отделно одобрение.** Следвай [ръчния migration план](SECURITY-v0.2.5.md#safe-credential-transition-manual-after-approval), за да смениш координирано Worker credentials и локалното прокси, без нулиране на броячи или лимити.
+
+## Файлове
+
+- `worker.js` — генератор, административни API и съществуващ UsageLimiter.
+- `security.mjs` — удостоверяване, ограничен входен поток и RequestGate.
+- `worker.test.mjs`, `security.test.mjs` — автоматизирани тестове с фиктивен AI.
+- `wrangler.toml`, `wrangler.example.toml` — текущи и примерни bindings/variables/migrations.
+- `versions/` — исторически Worker копия; не описват текущото поведение.
+
+?? IP ????????????? ?? Cloudflare, ????????????? ?? ???????? ? ??????????? ?????????????? ??? [????????????? ??????????](SECURITY-v0.2.5.md#manual-slot-recovery).

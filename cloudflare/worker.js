@@ -1,16 +1,34 @@
+import { secureRequest, readBody, positive } from './security.mjs';
+export { RequestGate } from './security.mjs';
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 const DEFAULT_DAILY_LIMIT = 50;
 const DEFAULT_USER_DAILY_LIMIT = 5;
 const MAX_PROMPT_LENGTH = 5000;
 const DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const TEST_USERS = ["test_user_dev", "test_user_prod"];
+const DEFAULT_TEST_LIMITS = { test_user_dev: 10, test_user_prod: 5 };
 
-export default {
-  async fetch(request, env) {
+export default { fetch(request, env) { return secureRequest(request, env, handleAuthorized); } };
+async function handleAuthorized(request, env, identity) {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.2" }, {
+      return Response.json({ ok: true, service: "NOSIA AI", version: "0.2.5", managedTestLimits: true }, {
         headers: { "Cache-Control": "no-store" }
+      });
+    }
+
+    if (url.pathname === "/admin/limits") {
+      if (!isAuthorized(request, env.DEV_ADMIN_SECRET)) return jsonError("Unauthorized", 401);
+      if (!env.USAGE_LIMITER) return jsonError("Usage limiter is not configured", 503);
+      if (!["GET", "PUT"].includes(request.method)) return jsonError("Method not allowed", 405);
+      if (request.method === "GET") return env.USAGE_LIMITER.getByName("global").fetch("https://usage-limiter/limits");
+      let body;
+      try { body = new TextDecoder().decode(await readBody(request, 1024, positive(env.UPLOAD_TIMEOUT_MS, 20000))); }
+      catch (error) { return jsonError(error.message, error.status || 400); }
+      try { JSON.parse(body); } catch { return jsonError("Invalid JSON", 400); }
+      return env.USAGE_LIMITER.getByName("global").fetch("https://usage-limiter/limits", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body
       });
     }
 
@@ -42,20 +60,20 @@ export default {
     }
 
     const contentLength = Number(request.headers.get("Content-Length") || 0);
-    if (contentLength > 24 * 1024 * 1024) return jsonError("Request body exceeds 24 MB", 413);
+    if (contentLength > positive(env.MAX_REQUEST_BYTES, 24 * 1024 * 1024)) return jsonError("Request body exceeds 24 MB", 413);
 
     let reservation = null;
     let limiter = null;
     const startedAt = Date.now();
 
     try {
-      const data = await request.formData();
-      const suppliedSecret = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "")
-        || String(data.get("secret") || "");
-
-      if (!env.TEST_SECRET || suppliedSecret !== env.TEST_SECRET) {
-        return jsonError("Invalid password", 401);
-      }
+      const type = request.headers.get('Content-Type') || '';
+      if (!type.toLowerCase().startsWith('multipart/form-data;')) return jsonError('Expected multipart/form-data', 415);
+      let data;
+      try {
+        const bytes = await readBody(request, positive(env.MAX_REQUEST_BYTES, 24 * 1024 * 1024), positive(env.UPLOAD_TIMEOUT_MS, 20000));
+        data = await new Response(bytes, { headers: { 'Content-Type': type } }).formData();
+      } catch (error) { return jsonError(error.message || 'Invalid multipart body', error.status || 400); }
 
       const prompt = String(data.get("prompt") || "").trim();
       if (!prompt) return jsonError("Prompt is required", 400);
@@ -106,16 +124,7 @@ export default {
         return jsonError("Seed must be an integer between 0 and 2147483647", 400);
       }
 
-      let userId;
-      try {
-        userId = normalizeUserId(
-          request.headers.get("X-Nosia-User-Id") ||
-          data.get("userId") ||
-          "test-user"
-        );
-      } catch {
-        return jsonError("Invalid user identifier", 400);
-      }
+      const userId = identity;
 
       // Fail closed: never start a paid AI request when usage data is unavailable.
       const neuronUsage = await readCloudflareUsage(env, new Date().toISOString().slice(0, 10));
@@ -218,7 +227,7 @@ export default {
               requestId: reservation.requestId,
               userId: reservation.userId,
               durationMs: Date.now() - startedAt,
-              error: safeErrorMessage(error)
+              error: "Generation operation failed"
             })
           });
         } catch {
@@ -228,8 +237,7 @@ export default {
 
       return jsonError("Image generation failed. Check the Worker logs for details.", 500);
     }
-  }
-};
+}
 
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
@@ -246,22 +254,17 @@ function jsonError(message, status, extraHeaders = {}) {
   });
 }
 
-function safeErrorMessage(error) {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.slice(0, 500);
-}
-
 function readPositiveInt(value, fallback) {
   const number = Number(value);
   return Number.isSafeInteger(number) && number > 0 ? number : fallback;
 }
 
 function normalizeUserId(value) {
-  const userId = String(value || "test-user").trim();
+  const userId = String(value || "test_user_prod").trim();
   if (!userId || userId.length > 128 || !/^[a-zA-Z0-9._:@-]+$/.test(userId)) {
     throw new Error("Invalid user identifier");
   }
-  return userId;
+  return userId === "test-user" ? "test_user_dev" : userId;
 }
 
 function getReferenceFile(data, index) {
@@ -377,13 +380,13 @@ function renderTestPage() {
   return `<!doctype html>
 <html lang="bg">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NOSIA AI v0.2.2</title></head>
+<title>NOSIA AI v0.2.5</title></head>
 <body style="font-family:Arial;max-width:680px;margin:32px auto;padding:0 16px">
-  <h1>NOSIA AI v0.2.2</h1>
+  <h1>NOSIA AI v0.2.5</h1>
   <p>Тестова форма. За интеграция изпращайте multipart/form-data от защитения backend на NOSIA.</p>
-  <form method="POST" enctype="multipart/form-data">
+  <form id="generate" method="POST" enctype="multipart/form-data">
     <label>Тестова парола:</label><br>
-    <input name="secret" type="password" required><br><br>
+    <input id="credential" type="password" autocomplete="off" required><br><br>
     <label>Prompt:</label><br>
     <textarea name="prompt" rows="6" style="width:100%" required></textarea><br><br>
     <label>Референции (до 4 изображения, всяко под 512 × 512 px):</label><br>
@@ -402,7 +405,24 @@ function renderTestPage() {
     <input name="seed" type="number" min="0" max="2147483647"><br><br>
     <button type="submit">Генерирай</button>
   </form>
-  <p style="color:#666;font-size:13px">Резултатът се връща като PNG с уникално име. Лимитите са общо 50 и до 5 на тестов потребител за UTC ден.</p>
+  <p style="color:#666;font-size:13px">Резултатът се връща като PNG с уникално име. Дневните лимити се управляват от локалния административен панел. Броячите се обновяват по UTC.</p>
+  <p id="status" role="status"></p>
+  <script>
+  document.getElementById('generate').addEventListener('submit', async function(event) {
+    event.preventDefault();
+    const status = document.getElementById('status');
+    const button = this.querySelector('button'); button.disabled = true;
+    try {
+      const response = await fetch('/', { method: 'POST', headers: { Authorization: 'Bearer ' + document.getElementById('credential').value }, body: new FormData(this) });
+      if (!response.ok) { const data = await response.json(); throw new Error(data.error || ('HTTP ' + response.status)); }
+      const link = document.createElement('a'); const url = URL.createObjectURL(await response.blob());
+      link.href = url; link.download = response.headers.get('X-Nosia-Filename') || 'nosia-hero.png';
+      link.textContent = 'Download PNG'; status.replaceChildren(link);
+      link.addEventListener('click', () => setTimeout(() => URL.revokeObjectURL(url), 1000), { once: true });
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  </script>
 </body></html>`;
 }
 
@@ -416,6 +436,39 @@ export class UsageLimiter {
     const url = new URL(request.url);
     const day = new Date().toISOString().slice(0, 10);
     const key = `usage:${day}`;
+
+    if (url.pathname === "/limits" && ["GET", "PUT"].includes(request.method)) {
+      let input;
+      if (request.method === "PUT") {
+        try { input = await request.json(); } catch { return jsonError("Invalid JSON", 400); }
+        const maximum = readPositiveInt(this.env.DAILY_GENERATION_LIMIT, DEFAULT_DAILY_LIMIT);
+        if (!input || !Number.isSafeInteger(input.revision) || input.revision < 0 ||
+            !input.limits || Object.keys(input.limits).length !== TEST_USERS.length ||
+            TEST_USERS.some(user => !Number.isSafeInteger(input.limits[user]) || input.limits[user] < 0 || input.limits[user] > maximum)) {
+          return jsonError(`Both user limits must be integers between 0 and ${maximum}`, 400);
+        }
+      }
+      const result = await this.ctx.storage.transaction(async transaction => {
+        const settings = await transaction.get("test-user-limits") || { revision: 0, limits: { ...DEFAULT_TEST_LIMITS } };
+        if (input) {
+          if (input.revision !== settings.revision) return { conflict: true };
+          settings.limits = { ...input.limits };
+          settings.revision += 1;
+          await transaction.put("test-user-limits", settings);
+        }
+        const usage = await transaction.get(key) || emptyUsageState();
+        return {
+          day, revision: settings.revision,
+          dailyLimit: readPositiveInt(this.env.DAILY_GENERATION_LIMIT, DEFAULT_DAILY_LIMIT), total: usage.total,
+          users: TEST_USERS.map(userId => ({
+            userId, limit: settings.limits[userId], used: usedByUser(usage, userId),
+            remaining: Math.max(0, settings.limits[userId] - usedByUser(usage, userId))
+          }))
+        };
+      });
+      if (result.conflict) return jsonError("Limits were changed elsewhere. Refresh before saving.", 409);
+      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+    }
 
     if (url.pathname === "/stats" && request.method === "GET") {
       const state = await this.ctx.storage.get(key) || emptyUsageState();
@@ -437,16 +490,19 @@ export class UsageLimiter {
       const result = await this.ctx.storage.transaction(async transaction => {
         const state = await transaction.get(key) || emptyUsageState();
         const userKey = `u:${input.userId}`;
-        const userCount = state.users[userKey] || 0;
+        const userCount = usedByUser(state, input.userId);
+        const settings = await transaction.get("test-user-limits");
+        const userDailyLimit = TEST_USERS.includes(input.userId)
+          ? (settings?.limits || DEFAULT_TEST_LIMITS)[input.userId] : input.userDailyLimit;
         if (state.total >= input.dailyLimit) {
           return { allowed: false, reason: "daily_limit", total: state.total, limit: input.dailyLimit };
         }
-        if (userCount >= input.userDailyLimit) {
-          return { allowed: false, reason: "user_daily_limit", userCount, limit: input.userDailyLimit };
+        if (userCount >= userDailyLimit) {
+          return { allowed: false, reason: "user_daily_limit", userCount, limit: userDailyLimit };
         }
 
         state.total += 1;
-        state.users[userKey] = userCount + 1;
+        state.users[userKey] = (state.users[userKey] || 0) + 1;
         state.events.unshift({
           requestId: input.requestId,
           status: "processing",
@@ -500,6 +556,13 @@ export class UsageLimiter {
 
 function emptyUsageState() {
   return { total: 0, users: {}, errors: 0, events: [] };
+}
+
+function usedByUser(state, userId) {
+  const current = state.users[`u:${userId}`] || 0;
+  // The local proxy used this identity before DEV/PROD were separated.
+  // Include its existing daily usage without copying or changing the total.
+  return current + (userId === "test_user_dev" ? (state.users["u:test-user"] || 0) : 0);
 }
 
 function readPercentage(value, fallback) {
