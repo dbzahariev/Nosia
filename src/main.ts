@@ -3,7 +3,7 @@ import { Component, signal, OnDestroy, isDevMode, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
 import { AlbumComponent } from './album.component';
-import { AlbumMetadata, AlbumService } from './album.service';
+import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
 type TestUser = 'test_user_dev'|'test_user_prod';
 type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
@@ -81,15 +81,15 @@ document.title = 'Nosia – v' + version;
  <p class="text-green-200 mt-3">Влез в арената. Създай своя герой.</p>
  </div>
  <div class="grid md:grid-cols-2 gap-5">
- <section class="rounded-xl border border-green-700 bg-green-950/70 p-5 flex flex-col">
+ <section id="generation-preparation" tabindex="-1" class="rounded-xl border border-green-700 bg-green-950/70 p-5 flex flex-col">
  <h2 class="text-lime-300 font-bold tracking-wider mb-4">01 / ТВОЯТ ГЕРОЙ</h2>
  <input #picker type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="choose(picker.files?.item(0)); picker.value = ''">
  <button type="button" (click)="picking() ? null : picker.click()" (dragover)="drag($event,true)" (dragleave)="drag($event,false)" (drop)="drop($event)" class="w-full flex-1 min-h-64 rounded-lg border-2 border-dashed border-green-700 hover:border-lime-400 bg-black/20 flex flex-col items-center justify-center p-4">
  @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
  @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
- @if(preview()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="color.set($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="color.set(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
- @if(preview()){
+ @if(preview() || reusingSettings()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="setColor($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="setColor(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
+ @if(preview() || reusingSettings()){
  <div class="mt-4 rounded-lg border border-green-800 bg-black/20 p-3">
   <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-green-100 text-sm">Локален анализ на очилата</strong><span class="text-xs" [class.text-lime-300]="glassesStatus()==='yes'" [class.text-green-300]="glassesStatus()==='no'" [class.text-amber-300]="glassesStatus()==='analyzing'||glassesStatus()==='uncertain'">{{glassesLabel()}}</span></div>
   @if(glassesStatus()==='analyzing'){<p class="text-xs text-green-300 mt-2">Проверявам областта около очите…</p>}
@@ -129,16 +129,17 @@ document.title = 'Nosia – v' + version;
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
  <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Prompt"></textarea>
- <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="promptEdit.set(null)">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
+ <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Seed: случаен · FLUX.2 Klein 4B</p>
- @if(promptEdit()!==null){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
+ @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
+ @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">{{promptLang()==='en'?'The color instructions could not be updated safely. Review and edit the English prompt manually before generating.':'Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.'}}</p>}
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Seed: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
  @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">{{promptLang()==='en' ? 'The image is ready, but could not be saved to your local album. You can still view and download it above. Check browser storage and permissions.' : 'Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.'}}</p>}
- <nosia-album [language]="promptLang()==='en' ? 'en' : 'bg'" />
+ <nosia-album #albumView [language]="promptLang()==='en' ? 'en' : 'bg'" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
@@ -253,12 +254,60 @@ class App implements OnDestroy {
   if(this.renderMode()===mode)return;
   this.renderMode.set(mode);
   // A mode change must restore the matching generated prompt, not retain edits from the other mode.
-  this.promptEdit.set(null);
+  this.resetPrompt();
   this.promptStatus.set('');
  }
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
  promptStatus=signal('');
+ reusingSettings=signal(false);
+ reuseWarning=signal(false);
+ private reuseBaseline:string|null=null;
+ resetPrompt(){this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ reuseAlbumSettings(record:AlbumRecord):boolean {
+  if(this.processing())return false;
+  const en=this.promptLang()==='en';
+  if(!/^#[0-9a-f]{6}$/i.test(record.colorHex) || !this.poses.includes(record.pose) || record.pose!==this.poses[0]){
+   this.promptStatus.set(en?'These saved settings are not supported.':'Тези запазени настройки не се поддържат.');return false;
+  }
+  const edited=this.promptEdit();
+  if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
+   !confirm(en?'Replace your unsaved prompt edits with the saved settings?':'Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
+  this.color.set(record.colorHex);
+  this.renderMode.set(record.style);
+  this.glassesMode.set(record.glasses.mode);
+  this.glassesStatus.set(record.glasses.detected);
+  // The only enabled pose is already loaded by the constructor. Do not fetch
+  // another reference image or use the saved generated image as an input.
+  this.selectedPose.set(record.pose);
+  this.promptEdit.set(record.prompt);
+  this.reuseBaseline=record.prompt;
+  this.reusingSettings.set(true);this.reuseWarning.set(false);this.promptStatus.set('');
+  this.promptLang.set('en');this.promptOpen.set(true);
+  queueMicrotask(()=>{
+   const preparation=document.getElementById('generation-preparation');
+   preparation?.scrollIntoView({behavior:'smooth',block:'start'});preparation?.focus({preventScroll:true});
+  });
+  return true;
+ }
+ setColor(hex:string){
+  if(this.color().toLowerCase()===hex.toLowerCase())return;
+  const previous=this.defaultPrompt('en');
+  const paragraph=previous.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
+  const edited=this.promptEdit();
+  this.color.set(hex);
+  if(!this.reusingSettings() || edited===null)return;
+  // Only the unchanged, known color paragraph is safe to replace. Treat custom
+  // color instructions conservatively rather than guessing at their meaning.
+  const customLines=edited.split('\n').filter(line=>line.trim() && !previous.split('\n').includes(line));
+  const ambiguous=customLines.some(line=>/#[0-9a-f]{3,8}\b|\b(rgb|colou?r|hue|shade|shirt|trousers|costume|green|blue|red|violet|purple|navy|crimson|teal)\b/i.test(line));
+  if(edited.split(paragraph).length!==2 || ambiguous){this.reuseWarning.set(true);return;}
+  const replacement=this.defaultPrompt('en').split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
+  const next=edited.replace(paragraph,replacement);
+  if(edited===this.reuseBaseline)this.reuseBaseline=next;
+  this.promptEdit.set(next);this.reuseWarning.set(false);
+ }
+
  glassesStatus=signal<'analyzing'|'yes'|'no'|'uncertain'>('uncertain');
  glassesMode=signal<'auto'|'yes'|'no'>('auto');
  glassesConfidence=signal(0);
@@ -623,7 +672,7 @@ Show the entire character, including the complete flag and traditional footwear,
  ctx.drawImage(img,x,y,1,1,0,0,1,1);
  const d=ctx.getImageData(0,0,1,1).data;
  if(d[3]===0)return;
- this.color.set('#'+Array.from(d.slice(0,3)).map(v=>v.toString(16).padStart(2,'0')).join(''));
+ this.setColor('#'+Array.from(d.slice(0,3)).map(v=>v.toString(16).padStart(2,'0')).join(''));
  this.picking.set(false); this.lens.set(null);
  }
  private pending = 0;
@@ -657,14 +706,14 @@ Show the entire character, including the complete flag and traditional footwear,
  const ranked=[...bins.values()].sort((a,b)=>b.score-a.score);
  const neutral=ranked.filter(v=>{const hi=Math.max(v.r,v.g,v.b)/v.n,lo=Math.min(v.r,v.g,v.b)/v.n;return hi<150 && (hi<55 || (hi-lo)/Math.max(1,hi)<.25);}).sort((a,b)=>b.n-a.n).slice(0,2);
  const colors=[...new Set([...ranked.slice(0,6),...neutral])].map(v=>'#'+[v.r,v.g,v.b].map(c=>Math.round(c/v.n).toString(16).padStart(2,'0')).join(''));
- this.palette.set(colors);this.color.set(colors[0]||'#059669');
+ this.palette.set(colors);if(!this.reusingSettings())this.setColor(colors[0]||'#059669');
  }
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
  choose(file: File | null | undefined) {
  if (!file || this.processing()) return;
  const token = ++this.pending;
- this.error.set(''); this.notice.set(false); this.picking.set(false); this.glassesStatus.set('analyzing'); this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
+ this.error.set(''); this.notice.set(false); this.picking.set(false); this.glassesStatus.set('analyzing'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
@@ -674,7 +723,7 @@ Show the entire character, including the complete flag and traditional footwear,
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.color.set('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
+ clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
  ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);

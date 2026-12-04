@@ -10,7 +10,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest'].includes(node.name.getText(tree)));
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'choose', 'analyze'].includes(node.name.getText(tree)));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -22,21 +22,159 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto,
+    FormData, Blob, Date, Error, crypto, queueMicrotask,
+    document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals
   });
   return Object.assign(new App(), {
-    version: '0.14.0', album: { add: async () => {} }, albumSaveFailed: signal(false),
+    version: '0.14.1', album: { add: async () => {} }, albumSaveFailed: signal(false),
     color: signal('#273731'), renderMode: signal('preserve'),
     glassesMode: signal('auto'), glassesStatus: signal('uncertain'),
-    promptEdit: signal(null), promptStatus: signal(''),
+    promptEdit: signal(null), promptStatus: signal(''), promptLang: signal('bg'), promptOpen: signal(false),
+    reusingSettings: signal(false), reuseWarning: signal(false), reuseBaseline: null,
+    poses: ['templates/pose-01.png'], selectedPose: signal('templates/pose-01.png'), selectTemplate(pose) { this.templateUrl.set(pose); },
     preview: signal('original-fixture'), templateUrl: signal('templates/pose-01.png'),
     processing: signal(false), cloudError: signal(''), resultUrl: signal(''),
     cloudSeed: signal(''), elapsed: signal(0), stage: signal(''),
     pending: 1, templateToken: 1, localCloud: true
   });
 }
+
+function savedSettings(a, overrides = {}) {
+  return Object.freeze({ id: 'legacy-v0140', name: 'Saved', number: 7,
+    pose: 'templates/pose-01.png', colorHex: a.colorInfo().hex, style: a.renderMode(),
+    glasses: Object.freeze({ mode: a.glassesMode(), detected: a.glassesStatus() }),
+    prompt: a.defaultPrompt('en') + '\n\nKeep the expression dignified.', appVersion: '0.14.0',
+    seed: 'saved-seed', image: new Blob(['saved image']), ...overrides });
+}
+
+for (const style of ['preserve', 'illustrated']) for (const mode of ['auto', 'yes', 'no']) {
+  test(`reuse old album record: exact prompt and settings, ${style}/${mode}, without IO or mutation`, () => {
+    const a = fixture(); a.renderMode.set(style); a.glassesMode.set(mode); a.color.set('#B62D3B');
+    const record = savedSettings(a), original = structuredClone(record);
+    a.color.set('#273731'); a.renderMode.set('preserve'); a.glassesMode.set('auto');
+    a.preview.set(''); a.cloudSeed.set('current-seed');
+    a.album.add = () => assert.fail('Reuse must not write an album record');
+    a.generateCloud = () => assert.fail('Reuse must not generate');
+    a.selectTemplate = () => assert.fail('Reuse must not reload reference assets');
+    assert.equal(a.reuseAlbumSettings(record), true);
+    assert.equal(a.englishPrompt(), record.prompt); assert.equal(a.colorInfo().hex, '#B62D3B');
+    assert.equal(a.colorInfo().rgb, 'RGB (182, 45, 59)');
+    assert.equal(a.renderMode(), style); assert.equal(a.glassesMode(), mode);
+    assert.equal(a.selectedPose(), record.pose); assert.equal(a.preview(), '');
+    assert.equal(a.cloudSeed(), 'current-seed'); assert.equal(a.promptLang(), 'en');
+    assert.equal(a.promptOpen(), true); assert.deepEqual(record, original);
+  });
+}
+
+test('reuse color changes update only known color instructions and retain manual edits across changes', () => {
+  const a = fixture(); a.color.set('#B62D3B'); a.glassesMode.set('yes');
+  a.reuseAlbumSettings(savedSettings(a));
+  a.promptEdit.set(a.englishPrompt() + '\n\nPreserve the distinctive smile.');
+  for (const hex of ['#2457A6', '#7C3A99', '#273731']) {
+    a.setColor(hex); const prompt = a.englishPrompt(), info = a.colorInfo();
+    assert.ok(prompt.includes(info.en)); assert.ok(prompt.includes(info.hex));
+    assert.ok(prompt.includes(info.rgb)); assert.ok(prompt.includes(`selected ${info.hueEn} hue`));
+    assert.ok(prompt.endsWith('Preserve the distinctive smile.'));
+    assert.ok(prompt.includes('Keep the expression dignified.'));
+    assert.match(prompt, /Preserve their glasses and frame shape/);
+    assert.doesNotMatch(prompt, /#B62D3B|RGB \(182, 45, 59\)|selected red hue/);
+    assert.equal((prompt.match(/as the primary costume color/g) || []).length, 1);
+    assert.equal(a.reuseWarning(), false);
+  }
+});
+
+for (const custom of ['Make the shirt crimson.', 'Use #123456 for the trousers.', 'Use a different navy hue.']) {
+  test(`ambiguous custom color instructions warn without destroying edits: ${custom}`, () => {
+    const a = fixture(); const record = savedSettings(a);
+    a.reuseAlbumSettings(record); const edited = record.prompt + '\n\n' + custom;
+    a.promptEdit.set(edited); a.setColor('#2457A6');
+    assert.equal(a.englishPrompt(), edited); assert.equal(a.reuseWarning(), true);
+    assert.equal(a.colorInfo().hex, '#2457A6');
+  });
+}
+
+test('custom or duplicated color paragraphs are left intact with a warning', () => {
+  for (const prompt of ['Completely custom instructions.', fixture().defaultPrompt('en').repeat(2)]) {
+    const a = fixture(); a.reuseAlbumSettings(savedSettings(a, { prompt }));
+    a.setColor('#2457A6'); assert.equal(a.englishPrompt(), prompt); assert.equal(a.reuseWarning(), true);
+  }
+});
+
+for (const language of ['bg', 'en']) test(`unsaved edits require confirmation, cancel preserves all state (${language})`, () => {
+  let message; const a = fixture({ confirm: text => { message = text; return false; } });
+  const record = savedSettings(a); a.promptEdit.set('Unsaved manual edit'); a.promptLang.set(language);
+  const color = a.color(); assert.equal(a.reuseAlbumSettings(record), false);
+  assert.equal(a.englishPrompt(), 'Unsaved manual edit'); assert.equal(a.color(), color);
+  assert.equal(a.reusingSettings(), false);
+  assert.match(message, language === 'en' ? /Replace your unsaved/ : /Да заменя ли незапазените/);
+});
+
+test('confirmation acceptance restores settings, untouched reuse does not ask again, manual edits do', () => {
+  let confirmations = 0;
+  const a = fixture({ confirm: () => { confirmations++; return true; } });
+  const record = savedSettings(a); a.promptEdit.set('Manual');
+  a.reuseAlbumSettings(record); assert.equal(confirmations, 1);
+  a.setColor('#2457A6'); a.reuseAlbumSettings(record); assert.equal(confirmations, 1);
+  a.promptEdit.set(a.englishPrompt() + '\nPersonal adjustment'); a.reuseAlbumSettings(record);
+  assert.equal(confirmations, 2);
+  a.resetPrompt(); assert.equal(a.reusingSettings(), true); assert.equal(a.promptEdit(), null);
+});
+
+for (const mode of ['auto', 'yes', 'no']) test(`upload preserves restored eyewear choice (${mode}) and original upload flow`, () => {
+  let image, analyses = 0;
+  const a = fixture({ Image: class { constructor() { image = this; } },
+    URL: { createObjectURL: () => 'blob:uploaded-original', revokeObjectURL() {} } });
+  a.glassesMode.set(mode); a.reuseAlbumSettings(savedSettings(a));
+  for (const key of ['error', 'notice', 'picking', 'glassesConfidence', 'glassesMessage', 'filename']) a[key] = signal('');
+  a.release = () => {}; a.analyze = () => { analyses++; };
+  a.analyzeGlasses = async () => { a.glassesStatus.set('no'); };
+  a.choose({ type: 'image/png', size: 12, name: 'original.png' }); image.onload();
+  assert.equal(a.glassesMode(), mode); assert.equal(a.preview(), 'blob:uploaded-original');
+  assert.equal(analyses, 1);
+  // An explicit choice after reuse also survives the next upload.
+  a.glassesMode.set('yes'); a.choose({ type: 'image/png', size: 12, name: 'second.png' });
+  assert.equal(a.glassesMode(), 'yes');
+  a.setRenderMode('illustrated'); a.choose({ type: 'image/png', size: 12, name: 'after-style-change.png' });
+  assert.equal(a.glassesMode(), 'yes', 'Changing style must not lose restored eyewear during upload');
+  a.resetPrompt(); a.choose({ type: 'image/png', size: 12, name: 'after-reset.png' });
+  assert.equal(a.glassesMode(), 'yes', 'Resetting prompt must not lose restored eyewear during upload');
+  a.reusingSettings.set(false); a.choose({ type: 'image/png', size: 12, name: 'ordinary.png' });
+  assert.equal(a.glassesMode(), 'auto', 'Outside reuse the previous behavior is preserved');
+});
+
+test('upload color analysis populates palette without overwriting restored color or prompt', () => {
+  const a = fixture({ document: { getElementById: () => null, createElement: () => ({
+    getContext: () => ({ drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([36, 87, 166, 255]) }) })
+  }) } });
+  a.palette = signal([]); a.color.set('#B62D3B');
+  const record = savedSettings(a); a.reuseAlbumSettings(record);
+  a.analyze({ naturalWidth: 1, naturalHeight: 1 });
+  assert.equal(a.palette()[0], '#2457a6'); assert.equal(a.colorInfo().hex, '#B62D3B');
+  assert.equal(a.englishPrompt(), record.prompt);
+  a.reusingSettings.set(false); a.promptEdit.set(null);
+  a.analyze({ naturalWidth: 1, naturalHeight: 1 }); assert.equal(a.colorInfo().hex, '#2457A6');
+});
+
+test('reuse is blocked while processing, unsupported poses are not enabled, and missing original cannot generate', async () => {
+  const a = fixture(), record = savedSettings(a);
+  a.processing.set(true); assert.equal(a.reuseAlbumSettings(record), false);
+  a.processing.set(false); assert.equal(a.reuseAlbumSettings({ ...record, pose: 'templates/action-02.png' }), false);
+  a.reuseAlbumSettings(record); a.preview.set(''); await a.generateCloud();
+  a.localCloud = false; a.preview.set('original'); await a.generateCloud();
+});
+
+test('reuse scrolls and focuses preparation after the preview close event', async () => {
+  const calls = [];
+  const a = fixture({ document: { getElementById: id => {
+    assert.equal(id, 'generation-preparation');
+    return { scrollIntoView: () => calls.push('scroll'), focus: () => calls.push('focus') };
+  } } });
+  a.reuseAlbumSettings(savedSettings(a)); assert.deepEqual(calls, []);
+  await Promise.resolve(); assert.deepEqual(calls, ['scroll', 'focus']);
+  assert.ok(source.includes('reuseAlbumSettings($event) && albumView.closePreview()'));
+});
 
 const colors = [['#273731', 'green', 'зелено'], ['#2457A6', 'blue', 'синьо'],
   ['#B62D3B', 'red', 'червено'], ['#7C3A99', 'violet', 'виолетово']];
@@ -182,7 +320,7 @@ test('reference resize keeps long edge at 500px or below without enlarging small
 
 test('BG preview remains read-only, template reset and original pose selection stay wired', () => {
   assert.match(source, /\[readOnly\]="promptLang\(\)==='bg'"/);
-  assert.match(source, /\(click\)="promptEdit\.set\(null\)"/);
+  assert.match(source, /\(click\)="resetPrompt\(\)"/);
   assert.match(source, /constructor\(\) \{ this\.selectTemplate\(this\.poses\[0\]\); \}/);
   assert.match(source, /readonly poses = \['templates\/pose-01\.png'/);
 });
@@ -190,7 +328,7 @@ test('BG preview remains read-only, template reset and original pose selection s
 test('package and lock versions drive browser title and application header', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url)));
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url)));
-  assert.equal(pkg.version, '0.14.0'); assert.equal(lock.version, pkg.version);
+  assert.equal(pkg.version, '0.14.1'); assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(source, /const version = packageInfo\.version/);
   assert.match(source, /document\.title = 'Nosia – v' \+ version/);
@@ -206,7 +344,7 @@ function successfulGeneration(options = {}) {
     fetch: async () => response,
     URL: { createObjectURL: () => 'blob:fixture', revokeObjectURL: url => revoked.push(url) },
     Image: class { naturalWidth=10; naturalHeight=10; async decode() { if(options.decodeFailure) throw new Error('Bad image'); } },
-    document: { createElement: () => ({ getContext: () => ({drawImage(){}}), toDataURL: () => 'data:image/png;base64,preview' }) }
+    document: { getElementById: () => null, createElement: () => ({ getContext: () => ({drawImage(){}}), toDataURL: () => 'data:image/png;base64,preview' }) }
   });
   a.cloudReference = async () => new Blob(['mock reference'],{type:'image/png'});
   a.album = { add: async input => { if(options.storageFailure) throw new Error('QuotaExceededError'); saved.push(input); } };
@@ -226,10 +364,22 @@ test('successful generation saves the original Blob and request-time metadata ex
   assert.equal(record.colorHex,'#273731');assert.equal(record.style,'preserve');
   assert.equal(record.glasses.mode,'yes');assert.equal(record.glasses.detected,'uncertain');
   assert.equal(record.pose,'templates/pose-01.png');assert.equal(record.prompt,'Actual manually edited EN');
-  assert.equal(record.appVersion,'0.14.0');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
+  assert.equal(record.appVersion,'0.14.1');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
   assert.equal(record.image.type,'image/webp');assert.equal(await record.image.text(),'original result bytes');
   assert.equal(Object.keys(record).some(key=>/original|secret|token|key/i.test(key)),false);
   assert.ok(a.resultUrl());assert.equal(a.albumSaveFailed(),false);assert.deepEqual(revoked,['blob:fixture']);
+});
+
+test('generation after reuse submits restored EN settings and saves a separate result with its new seed', async () => {
+  const {a,saved,finish}=successfulGeneration();
+  const record=savedSettings(a, {id:'original-saved-id',seed:'old-seed'});
+  a.reuseAlbumSettings(record); assert.equal(saved.length,0);
+  a.setColor('#2457A6'); const submitted=a.englishPrompt();
+  const work=a.generateCloud(); finish(); await work;
+  assert.equal(saved.length,1); assert.equal(saved[0].prompt,submitted);
+  assert.equal(saved[0].colorHex,'#2457A6'); assert.equal(saved[0].id,'stable-operation-id');
+  assert.notEqual(saved[0].id,record.id); assert.equal(saved[0].seed,'42');
+  assert.notEqual(saved[0].image,record.image); assert.equal(record.seed,'old-seed');
 });
 
 test('album failure leaves the successful current result downloadable and shows a warning', async () => {

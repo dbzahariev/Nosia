@@ -21,7 +21,7 @@ function load(source, angular, globals = {}) {
   vm.runInNewContext(js, { exports, Blob, signal, Error, Date, ...globals,
     require: name => name === '@angular/core' ? {
       Injectable: () => value => value, Component: () => value => value,
-      ViewChild: () => () => {}, signal, input: signal, effect() {}, ...angular
+      ViewChild: () => () => {}, signal, input: signal, output: () => ({ emit() {} }), effect() {}, ...angular
     } : {} });
   return exports;
 }
@@ -202,6 +202,20 @@ function componentFixture() {
   c.viewer = { nativeElement: dialog };
   return { c, album, records, deleted, revoked, dialog, confirm: () => { confirmation = true; } };
 }
+
+test('album reuse button has BG/EN labels, emits the selected record, and does not write storage', async () => {
+  const f = componentFixture(), events = [];
+  const record = { ...draft('reuse-one'), name: 'Saved', mimeType: 'image/webp' };
+  f.records.push(record); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  assert.equal(f.c.t('reuse'), 'Използвай за нова генерация');
+  f.c.language.set('en'); assert.equal(f.c.t('reuse'), 'Use for new generation');
+  f.c.reuse.emit = item => events.push(item);
+  f.c.reuse.emit(f.c.selected());
+  assert.equal(events[0].id, record.id); assert.equal(events[0].prompt, record.prompt);
+  assert.equal(f.records[0], record); assert.equal(f.deleted.length, 0);
+  assert.equal(f.dialog.open, true, 'Parent closes only after accepting the restoration');
+  assert.ok(componentSource.includes('(click)="reuse.emit(item)"'));
+});
 
 test('album UI confirms deletion and releases URLs only when removed/destroyed, not on rename', async () => {
   const f = componentFixture(); f.records.push({ ...draft('one'), name: 'Знаменосец 001', mimeType: 'image/webp' });

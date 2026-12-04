@@ -1,9 +1,10 @@
-import { Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core';
 import { AlbumRecord, AlbumService } from './album.service';
 
 type AlbumCard = AlbumRecord & { url: string };
 const labels = {
   bg: {
+    reuse: 'Използвай за нова генерация',
     title: 'Моят албум', count: 'запазени изображения',
     local: 'Албумът се съхранява локално в текущия браузър. Изчистването на данните на сайта може да го изтрие.',
     empty: 'Все още нямате запазени изображения. Вашите успешни генерации ще се появяват тук автоматично.',
@@ -17,7 +18,7 @@ const labels = {
     title: 'My Album', count: 'saved images',
     local: 'Your album is stored locally in this browser. Clearing site data may delete it.',
     empty: 'No saved images yet. Your successful generations will appear here automatically.',
-    view: 'View', rename: 'Rename', download: 'Download', remove: 'Delete',
+    reuse: 'Use for new generation', view: 'View', rename: 'Rename', download: 'Download', remove: 'Delete',
     save: 'Save', cancel: 'Cancel', close: 'Close', name: 'Image name',
     confirm: 'Delete this image from your local album? This does not change AI limits.',
     error: 'The local album is unavailable or the operation could not be saved. Check browser storage and permissions, then try again.',
@@ -68,11 +69,13 @@ const labels = {
         <div class="flex items-center justify-between gap-4 mb-3"><h3>{{item.name}}</h3>
           <button type="button" (click)="closePreview()" class="rounded border border-green-700 px-3 py-1">{{t('close')}}</button></div>
         <img [src]="item.url" [alt]="item.name" class="max-h-[78vh] max-w-full object-contain mx-auto">
+        <button type="button" (click)="reuse.emit(item)" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
       }
     </dialog>
   </section>`
 })
 export class AlbumComponent implements OnDestroy {
+  readonly reuse = output<AlbumRecord>();
   readonly language = input<'bg' | 'en'>('bg');
   private readonly album = inject(AlbumService);
   readonly items = signal<AlbumCard[]>([]);
