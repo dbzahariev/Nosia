@@ -60,6 +60,8 @@ for (const [hex, enHue, bgHue] of colors) for (const style of ['preserve', 'illu
       }
       assert.match(en, /Bulgarian folk flag bearer/);
       assert.match(bg, /български народен знаменосец/);
+      assert.match(bg, /Запази точно избрания цвят, без да го изместваш към друга цветова гама/);
+      assert.doesNotMatch(bg, /Запази избрания .* нюанс/);
       assert.match(en, /same hue as the shirt, but in a slightly darker shade/);
       assert.match(bg, /същия нюанс като ризата, но малко по-тъмен/);
       assert.match(en, /traditional brown leather tsarvuli shoes/);

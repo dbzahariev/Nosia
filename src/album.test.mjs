@@ -30,11 +30,11 @@ function load(source, angular, globals = {}) {
 // serialized transactions, structured cloning and atomic commit/rollback.
 // No dependency or production storage implementation is replaced by it.
 function indexedDatabase() {
-  const state = { stores: new Map(), queue: Promise.resolve(), created: false, failOpen: false, failWrite: false, failCommit: false };
+  const state = { stores: new Map(), queue: Promise.resolve(), version: 0, uniqueNames: false, failOpen: false, failWrite: false, failCommit: false, failUpgrade: false };
   const connections = [];
   const api = {
     open(name, version) {
-      assert.equal(name, 'nosia-album'); assert.equal(version, 1);
+      assert.equal(name, 'nosia-album'); assert.equal(version, 2);
       const request = {};
       setImmediate(() => {
         if (state.failOpen) { request.error = new Error('Storage unavailable'); request.onerror(); return; }
@@ -42,7 +42,7 @@ function indexedDatabase() {
           close() {},
           createObjectStore(name) { state.stores.set(name, new Map()); },
           transaction(names, mode) {
-            const jobs = []; const tx = {}; let aborted = false; let local;
+            const jobs = []; const tx = {}; let aborted = false; let local; let newIndex = false;
             tx.abort = () => { aborted = true; };
             tx.objectStore = name => {
               assert.ok(names.includes(name));
@@ -60,6 +60,8 @@ function indexedDatabase() {
                     if (operation === 'add' || operation === 'put') {
                       const id = name === 'images' ? value.id : value.key;
                       if (operation === 'add' && store.has(id)) throw new Error('ConstraintError');
+                      if (name === 'images' && (state.uniqueNames || newIndex) && value.nameKey !== undefined &&
+                          [...store.values()].some(record => record.id !== id && record.nameKey === value.nameKey)) throw new Error('ConstraintError');
                       store.set(id, structuredClone(value));
                     }
                     req.onsuccess?.();
@@ -70,7 +72,11 @@ function indexedDatabase() {
               return {
                 get: key => requestFor('get', key), getAll: () => requestFor('getAll'),
                 add: value => requestFor('add', null, value), put: value => requestFor('put', null, value),
-                delete: key => requestFor('delete', key)
+                delete: key => requestFor('delete', key),
+                createIndex(index, key, options) {
+                  assert.equal(index, 'nameKey'); assert.equal(key, 'nameKey'); assert.equal(options.unique, true);
+                  newIndex = true;
+                }
               };
             };
             state.queue = state.queue.then(() => new Promise(resolve => {
@@ -79,9 +85,12 @@ function indexedDatabase() {
                 if (aborted) { tx.onabort?.(); resolve(); return; }
                 const job = jobs.shift();
                 if (job) { job(); setImmediate(pump); return; }
-                if (state.failCommit && mode === 'readwrite') {
-                  state.failCommit = false; tx.error = new Error('Commit failed'); tx.onabort?.();
-                } else { if (mode === 'readwrite') state.stores = local; tx.oncomplete?.(); }
+                if ((state.failCommit && mode === 'readwrite') || (state.failUpgrade && mode === 'versionchange')) {
+                  state.failCommit = false; state.failUpgrade = false; tx.error = new Error('Commit failed'); tx.onabort?.();
+                } else {
+                  if (mode !== 'readonly') { state.stores = local; state.uniqueNames ||= newIndex; }
+                  tx.oncomplete?.();
+                }
                 resolve();
               };
               setImmediate(pump);
@@ -90,8 +99,13 @@ function indexedDatabase() {
           }
         };
         connections.push(db); request.result = db;
-        if (!state.created) { request.onupgradeneeded(); state.created = true; }
-        request.onsuccess();
+        if (state.version < version) {
+          const upgrade = db.transaction(['images', 'meta'], 'versionchange');
+          request.transaction = upgrade;
+          upgrade.oncomplete = () => { state.version = version; request.onsuccess(); };
+          upgrade.onabort = () => { request.error = upgrade.error; request.onerror(); };
+          request.onupgradeneeded({ oldVersion: state.version });
+        } else request.onsuccess();
       });
       return request;
     }
@@ -218,4 +232,94 @@ test('a late album load after component teardown cannot create leaked object URL
   const pending = f.c.refresh(); f.c.ngOnDestroy();
   resolve([{ ...draft(), name: 'Late', mimeType: 'image/webp' }]); await pending;
   assert.equal(f.c.items().length, 0); assert.equal(f.revoked.length, 0);
+});
+
+test('automatic naming skips a manually occupied next number and never reuses a deleted number', async () => {
+  const f = indexedDatabase(), album = f.create();
+  await album.add(draft()); const second = await album.add(draft());
+  await album.rename(second.id, '  зНаМеНоСеЦ 003  ');
+  const third = await album.add(draft()); assert.equal(third.name, 'Знаменосец 004');
+  await album.delete(third.id);
+  assert.equal((await f.create().add(draft())).name, 'Знаменосец 005');
+});
+
+test('manual rename rejects another image name ignoring case/edge whitespace, but accepts own name', async () => {
+  const f = indexedDatabase(), album = f.create();
+  const a = await album.add(draft()), b = await album.add(draft());
+  await assert.rejects(album.rename(b.id, '  зНАМЕНОСЕЦ 001  '), /ALBUM_NAME_EXISTS/);
+  assert.equal((await album.get(b.id)).name, b.name);
+  await album.rename(a.id, a.name);
+  await album.rename(a.id, '  зНАМЕНОСЕЦ 001  ');
+  assert.equal((await album.get(a.id)).nameKey, 'знаменосец 001');
+  assert.equal((await album.getAll()).length, 2);
+});
+
+test('concurrent tab renames to equivalent names permit exactly one writer', async () => {
+  const f = indexedDatabase(), first = f.create(), second = f.create();
+  const a = await first.add(draft()), b = await second.add(draft());
+  const outcomes = await Promise.allSettled([first.rename(a.id, 'Моят герой'), second.rename(b.id, ' МОЯТ ГЕРОЙ ')]);
+  assert.equal(outcomes.filter(r => r.status === 'fulfilled').length, 1);
+  assert.match(outcomes.find(r => r.status === 'rejected').reason.message, /ALBUM_NAME_EXISTS/);
+  const records = await first.getAll(); assert.equal(new Set(records.map(r => r.nameKey)).size, 2);
+});
+
+for (const renameFirst of [true, false]) test(`concurrent add/rename serialize safely (rename first: ${renameFirst})`, async () => {
+  const f = indexedDatabase(), a = f.create(), b = f.create();
+  await a.getAll(); await b.getAll(); // Both connections are ready, as in two open tabs.
+  const first = await a.add(draft());
+  const operations = renameFirst ? [a.rename(first.id, 'Знаменосец 002'), b.add(draft())] :
+    [b.add(draft()), a.rename(first.id, 'Знаменосец 002')];
+  const results = await Promise.allSettled(operations);
+  const records = await a.getAll(); assert.equal(new Set(records.map(r => r.nameKey)).size, 2);
+  if (renameFirst) assert.ok(records.some(r => r.name === 'Знаменосец 003'));
+  else assert.match(results[1].reason.message, /ALBUM_NAME_EXISTS/);
+});
+
+function legacyDatabase() {
+  const f = indexedDatabase(); f.state.version = 1;
+  const legacy = [
+    { ...draft('old-one'), number: 1, name: 'Моят герой', mimeType: 'image/webp' },
+    { ...draft('old-two'), number: 2, name: ' МОЯТ ГЕРОЙ ', mimeType: 'image/webp' },
+    { ...draft('old-three'), number: 3, name: 'Моят герой (2)', mimeType: 'image/webp' }
+  ];
+  f.state.stores.set('images', new Map(legacy.map(r => [r.id, structuredClone(r)])));
+  f.state.stores.set('meta', new Map([['sequence', { key: 'sequence', value: 20 }]]));
+  return { ...f, legacy };
+}
+
+test('schema 2 repairs old duplicates without deleting images, altering metadata or resetting sequence', async () => {
+  const f = legacyDatabase(), album = f.create(); const records = await album.getAll();
+  assert.equal(records.length, 3); assert.equal(f.state.uniqueNames, true);
+  assert.equal(new Set(records.map(r => r.nameKey)).size, 3);
+  assert.equal((await album.get('old-one')).name, 'Моят герой');
+  const repaired = await album.get('old-two');
+  assert.equal(repaired.name, 'МОЯТ ГЕРОЙ (3)'); assert.equal(repaired.originalName, ' МОЯТ ГЕРОЙ ');
+  assert.equal((await album.get('old-three')).name, 'Моят герой (2)');
+  for (const before of f.legacy) {
+    const after = await album.get(before.id);
+    assert.equal(await after.image.text(), await before.image.text());
+    for (const key of Object.keys(before).filter(key => key !== 'image' && key !== 'name')) {
+      assert.equal(JSON.stringify(after[key]), JSON.stringify(before[key]));
+    }
+  }
+  assert.equal((await album.add(draft())).name, 'Знаменосец 021');
+  assert.equal((await f.create().get('old-two')).name, repaired.name);
+});
+
+test('failed legacy upgrade rolls back names and metadata and can be safely retried', async () => {
+  const f = legacyDatabase(); f.state.failUpgrade = true;
+  await assert.rejects(f.create().getAll()); assert.equal(f.state.version, 1);
+  assert.equal(f.state.stores.get('images').get('old-two').name, ' МОЯТ ГЕРОЙ ');
+  assert.equal(f.state.stores.get('meta').get('sequence').value, 20);
+  assert.equal((await f.create().getAll()).length, 3); assert.equal(f.state.version, 2);
+});
+
+test('UI reports the dedicated duplicate-name message in BG/EN and keeps the rename draft', async () => {
+  const f = componentFixture(); f.c.editingId.set('one'); f.c.draft.set('Existing');
+  f.album.rename = async () => { throw new Error('ALBUM_NAME_EXISTS'); };
+  await f.c.rename('one'); assert.equal(f.c.nameConflict(), true); assert.equal(f.c.error(), false);
+  assert.equal(f.c.editingId(), 'one'); assert.equal(f.c.draft(), 'Existing');
+  assert.equal(f.c.t('nameConflict'), 'Вече съществува изображение с това име.');
+  f.c.language.set('en'); assert.equal(f.c.t('nameConflict'), 'An image with this name already exists.');
+  f.album.rename = async () => {}; await f.c.rename('one'); assert.equal(f.c.nameConflict(), false);
 });

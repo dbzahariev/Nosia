@@ -11,7 +11,7 @@ const labels = {
     save: 'Запази', cancel: 'Отказ', close: 'Затвори', name: 'Име на изображението',
     confirm: 'Да изтрия ли това изображение от локалния албум? Това не променя AI лимитите.',
     error: 'Локалният албум не е достъпен или операцията не беше записана. Проверете свободното място и разрешенията на браузъра и опитайте отново.',
-    retry: 'Опитай отново', loading: 'Зареждане…'
+    retry: 'Опитай отново', loading: 'Зареждане…', nameConflict: 'Вече съществува изображение с това име.'
   },
   en: {
     title: 'My Album', count: 'saved images',
@@ -21,7 +21,7 @@ const labels = {
     save: 'Save', cancel: 'Cancel', close: 'Close', name: 'Image name',
     confirm: 'Delete this image from your local album? This does not change AI limits.',
     error: 'The local album is unavailable or the operation could not be saved. Check browser storage and permissions, then try again.',
-    retry: 'Try again', loading: 'Loading…'
+    retry: 'Try again', loading: 'Loading…', nameConflict: 'An image with this name already exists.'
   }
 };
 
@@ -34,6 +34,7 @@ const labels = {
       <span class="text-sm text-green-200" aria-live="polite">{{items().length}} {{t('count')}}</span>
     </div>
     <p class="text-xs text-green-300 mb-4">{{t('local')}}</p>
+    @if(nameConflict()) { <p role="alert" class="text-amber-300 mb-3">{{t('nameConflict')}}</p> }
     @if(error()) { <p role="alert" class="text-amber-300 mb-3">{{t('error')}}</p>
       <button type="button" class="underline mb-4" (click)="refresh()">{{t('retry')}}</button> }
     @if(loading()) { <p role="status" class="text-green-200">{{t('loading')}}</p> }
@@ -48,9 +49,9 @@ const labels = {
           <time class="text-xs text-green-300" [attr.datetime]="item.generatedAt">{{date(item.generatedAt)}}</time>
           @if(editingId()===item.id) {
             <form class="flex flex-wrap gap-2 mt-3" (submit)="$event.preventDefault(); rename(item.id)">
-              <input type="text" maxlength="120" required [attr.aria-label]="t('name')" [value]="draft()" (input)="draft.set($any($event.target).value)" class="min-w-0 w-full rounded border border-green-700 bg-[#000a03] p-2 text-green-100">
+              <input type="text" maxlength="120" required [attr.aria-label]="t('name')" [value]="draft()" (input)="draft.set($any($event.target).value); nameConflict.set(false)" class="min-w-0 w-full rounded border border-green-700 bg-[#000a03] p-2 text-green-100">
               <button type="submit" [disabled]="busy() || !draft().trim()" class="rounded border border-green-700 px-3 py-1">{{t('save')}}</button>
-              <button type="button" (click)="editingId.set(null)" class="underline">{{t('cancel')}}</button>
+              <button type="button" (click)="editingId.set(null); nameConflict.set(false)" class="underline">{{t('cancel')}}</button>
             </form>
           }
           <div class="flex flex-wrap gap-2 mt-3 text-sm">
@@ -81,6 +82,7 @@ export class AlbumComponent implements OnDestroy {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal(false);
+  readonly nameConflict = signal(false);
   @ViewChild('viewer', { static: true }) private viewer!: ElementRef<HTMLDialogElement>;
   private loadSequence = 0;
   private readonly urls = new Map<string, string>();
@@ -113,12 +115,16 @@ export class AlbumComponent implements OnDestroy {
   }
   openPreview(item: AlbumCard): void { this.selected.set(item); this.viewer.nativeElement.showModal(); }
   closePreview(): void { this.viewer.nativeElement.close(); this.selected.set(null); }
-  beginRename(item: AlbumCard): void { this.editingId.set(item.id); this.draft.set(item.name); }
+  beginRename(item: AlbumCard): void { this.nameConflict.set(false); this.editingId.set(item.id); this.draft.set(item.name); }
   async rename(id: string): Promise<void> {
     if (this.busy() || !this.draft().trim()) return;
+    this.nameConflict.set(false);
     this.busy.set(true);
     try { await this.album.rename(id, this.draft()); this.editingId.set(null); }
-    catch { this.error.set(true); }
+    catch (error) {
+      if (error instanceof Error && error.message === 'ALBUM_NAME_EXISTS') this.nameConflict.set(true);
+      else this.error.set(true);
+    }
     finally { this.busy.set(false); }
   }
   async remove(item: AlbumCard): Promise<void> {
