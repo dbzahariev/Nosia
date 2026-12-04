@@ -321,11 +321,73 @@ class App implements OnDestroy {
  const identityEn=illustrated
   ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
   : 'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity.';
- const colorBg='Цвят на ризата: '+color.bg+' ('+color.hex+', '+color.rgb+'). Възпроизведи точно този нюанс. Цветът трябва ясно да остане '+color.hueBg+', а не да се измества към синьо или друг цвят.';
- const colorEn='Shirt color: '+color.en+' ('+color.hex+', '+color.rgb+'). Reproduce this exact hue. Keep the shirt visibly '+color.hueEn+'; do not shift it toward blue or any other hue.';
  return lang==='bg'?
- 'Преобразувай героя от първото изображение в български народен танцьор, следвайки позата от второто изображение. '+identityBg+' '+glasses+' Облечи го в традиционна българска носия с риза. '+colorBg+' Добави бродирана жилетка, традиционен панталон и ботуши. В собствената си дясна вдигната ръка (отляво за зрителя при изглед отпред) държи българско знаме с три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. В собствената си лява ръка държи бяла кърпичка. Следвай позата на Знаменосеца. Покажи цялото тяло, знамето и обувките на чист бял фон. Без надписи.':
- 'Transform the character in the first reference image into a Bulgarian folk dancer, following the pose in the second reference image. '+identityEn+' '+glasses+' Dress the character in traditional Bulgarian folk costume with a shirt. '+colorEn+' Add an embroidered vest, traditional trousers and boots. Hold a Bulgarian flag in the character’s own raised right hand (viewer’s left in a front view), with exactly three equal horizontal stripes: white, green and red from top to bottom. Hold a white handkerchief in the character’s own left hand. Follow the flag bearer pose. Show the entire body, flag and boots on a clean white background. No text.';
+ `Преобразувай човека от първото референтно изображение в български народен знаменосец.
+
+${identityBg} ${glasses}
+
+Използвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.
+
+Възпроизведи вярно носията от второто изображение, включително:
+- Оригиналната бродирана жилетка.
+- Кройката на ризата и традиционната ѝ бродерия.
+- Традиционния панталон.
+- Червения пояс.
+- Белите чорапи с червени декоративни шарки.
+- Традиционните кафяви кожени цървули.
+- Бродираната бяла кърпичка.
+
+Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази избрания ${color.hueBg} нюанс, без да го изместваш към друга цветова гама.
+
+Приложи избрания цвят според следните правила:
+- Риза: възпроизведи точно избрания основен цвят.
+- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.
+- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.
+- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.
+- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката.
+
+Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.
+
+Следвай позата на тялото и разположението на крайниците от второто изображение.
+
+Обърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.
+
+Героят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.
+
+Покажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.`:
+ `Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+${identityEn} ${glasses}
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use ${color.en} (${color.hex}, ${color.rgb}) as the primary costume color. Maintain the selected ${color.hueEn} hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: reproduce the exact selected base color.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.`;
  }
  englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
 
