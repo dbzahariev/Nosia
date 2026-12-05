@@ -69,6 +69,9 @@ try {
   })()`);
   await send('Page.navigate',{url:origin+'/Nosia/'});
   await until(()=>evaluate('document.querySelectorAll("nosia-album article").length===2'),'album render');
+  const expectedVersion = JSON.parse(await readFile('package.json','utf8')).version;
+  assert.equal(await evaluate('document.title'), 'Nosia – v' + expectedVersion);
+  assert.ok(await evaluate(`document.querySelector('app-root').textContent.includes(${JSON.stringify('v'+expectedVersion+' · ПРЕГЛЕД')})`));
   const click = text => evaluate(`(()=>{const root=document.querySelector('dialog[open]')||document.querySelector('nosia-album');const button=[...root.querySelectorAll('button,a')].find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!button)throw Error('Missing button');button.click();return true;})()`);
   const open = async()=>{await evaluate(`document.querySelector('nosia-album article button').click()`);await until(()=>evaluate('!!document.querySelector("dialog[open] img")'),'result preview');};
   const original = async()=>{await click('Преглед на оригинала');await until(()=>evaluate('!!document.querySelector("dialog[open] details")'),'original preview');};
