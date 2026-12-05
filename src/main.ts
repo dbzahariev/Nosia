@@ -128,18 +128,19 @@ document.title = 'Nosia – v' + version;
  </div>
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
+ <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
  <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.</p>}
+ @for(warning of albumPromptWarnings(); track warning){<p role="alert" class="text-amber-300 mt-3">{{warning}}</p>}
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Начална стойност: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
  @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.</p>}
- <nosia-album #albumView [language]="interfaceLanguage" [generating]="processing()" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" (useOriginal)="reuseAlbumOriginal($event)" />
+ <nosia-album #albumView [language]="interfaceLanguage" [generating]="processing()" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" (reusePrompt)="reuseAlbumPrompt($event) && albumView.closePreview()" (useOriginal)="reuseAlbumOriginal($event)" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
@@ -293,8 +294,56 @@ class App implements OnDestroy {
  promptStatus=signal('');
  reusingSettings=signal(false);
  reuseWarning=signal(false);
+ albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
- resetPrompt(){this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ private albumPromptTemplate(record:AlbumRecord):string {
+  // Read-only view for the existing generators; never apply saved settings to App.
+  const model:App=Object.create(this);
+  Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
+   glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
+  return model.defaultPrompt('en');
+ }
+ reuseAlbumPrompt(record:AlbumRecord):boolean {
+  if(this.processing())return false;
+  const edited=this.promptEdit();
+  if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
+   !confirm('Да заменя ли незапазените редакции със запазения промпт, адаптиран към текущите настройки?'))return false;
+  const warnings:string[]=[];
+  const text=typeof record.prompt==='string'?record.prompt:'';
+  let next=text;
+  const valid=/^#[0-9a-f]{6}$/i.test(record.colorHex) && ['preserve','illustrated'].includes(record.style) &&
+   record.glasses && ['auto','yes','no'].includes(record.glasses.mode) && ['analyzing','yes','no','uncertain'].includes(record.glasses.detected);
+  if(!text.trim())warnings.push('Запазеният английски промпт липсва. Въведете текст в основния EN редактор.');
+  if(!valid)warnings.push('Запазените данни за цвят, стил или очила не се разпознават. Проверете английския промпт ръчно.');
+  if(record.pose!==this.poses[0] || this.selectedPose()!==this.poses[0])warnings.push('Позата не се поддържа за безопасна адаптация. Проверете инструкциите за позата ръчно.');
+  if(text.trim() && valid){
+   const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
+   const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
+   const blocks=[
+    {index:1,name:'стил и очила',conflict:/\b(glasses|eyewear|spectacles|frames?|lenses|photos?|photograph\w*|illustrat\w*|realistic|redraw|render\w*)\b/i},
+    {index:4,name:'цвят на носията',conflict:/#[0-9a-f]{3,8}\b|\b(shirt|trousers|costume|colou?r|hue|shade|green|blue|red|violet|purple|navy|crimson|teal)\b/i},
+    {index:7,name:'поза',conflict:/\b(pose|limbs?|arms?|hands?|gaze|look|head|turn|raise\w*)\b/i}
+   ];
+   for(const block of blocks){
+    const conflicting=custom.some(line=>block.conflict.test(line) && !(block.index===4 &&
+     /\b(flag|background|sash|vest|socks|handkerchief|shoes|embroidery)\b/i.test(line) && !/\b(shirt|trousers|costume|hue|shade)\b/i.test(line)));
+    if(text.split(before[block.index]).length!==2 || conflicting)
+     warnings.push('Блокът „'+block.name+'“ липсва, е променен или има противоречиви инструкции. Проверете го в основния EN редактор.');
+   }
+   // All-or-nothing: a partial adaptation must never look like a completed one.
+   if(!warnings.length)for(const block of blocks)next=next.replace(before[block.index],after[block.index]);
+  }
+  this.promptEdit.set(next);this.reuseBaseline=next;this.reusingSettings.set(true);
+  this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
+  this.promptStatus.set(warnings.length?'Промптът е зареден без адаптация. Нужна е ръчна проверка в EN.':'Промптът е адаптиран към текущите настройки.');
+  this.promptOpen.set(true);
+  queueMicrotask(()=>{
+   const editor=document.getElementById('prompt-editor');
+   editor?.scrollIntoView({behavior:'smooth',block:'center'});editor?.focus({preventScroll:true});
+  });
+  return true;
+ }
  reuseAlbumSettings(record:AlbumRecord):boolean {
   if(this.processing())return false;
   if(!/^#[0-9a-f]{6}$/i.test(record.colorHex) || !this.poses.includes(record.pose) || record.pose!==this.poses[0]){
@@ -304,6 +353,7 @@ class App implements OnDestroy {
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
    !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
   this.color.set(record.colorHex);
+  this.albumPromptWarnings.set([]);
   this.renderMode.set(record.style);
   this.glassesMode.set(record.glasses.mode);
   this.glassesStatus.set(record.glasses.detected);

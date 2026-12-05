@@ -7,7 +7,7 @@ type AlbumCard = AlbumRecord & { url: string };
 const labels = {
   bg: {
     original: 'Преглед на оригинала', useOriginal: 'Използвай оригинала', back: 'Към резултата',
-    reuse: 'Използвай за нова генерация',
+    reuse: 'Възстанови промпта и настройките',
     title: 'Моят албум', count: 'запазени изображения',
     local: 'Албумът се съхранява локално в текущия браузър. Изчистването на данните на сайта може да го изтрие.',
     empty: 'Все още нямате запазени изображения. Вашите успешни генерации ще се появяват тук автоматично.',
@@ -22,7 +22,7 @@ const labels = {
     title: 'My Album', count: 'saved images',
     local: 'Your album is stored locally in this browser. Clearing site data may delete it.',
     empty: 'No saved images yet. Your successful generations will appear here automatically.',
-    reuse: 'Use for new generation', view: 'View', rename: 'Rename', download: 'Download', remove: 'Delete',
+    reuse: 'Restore prompt and settings', view: 'View', rename: 'Rename', download: 'Download', remove: 'Delete',
     save: 'Save', cancel: 'Cancel', close: 'Close', name: 'Image name',
     confirm: 'Delete this image from your local album? This does not change AI limits.',
     error: 'The local album is unavailable or the operation could not be saved. Check browser storage and permissions, then try again.',
@@ -82,9 +82,17 @@ const labels = {
           </div>
         } @else {
           <img [src]="item.url" [alt]="item.name" class="max-h-[78vh] max-w-full object-contain mx-auto">
-          <button type="button" (click)="reuse.emit(item)" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
           <button type="button" [disabled]="originalBusy()" (click)="viewOriginal()" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('original')}}</button>
         }
+        <section class="mt-4 border-t border-green-800 pt-3" aria-label="Запазен английски промпт">
+          <h4 class="font-bold">Запазен английски промпт</h4>
+          <pre class="whitespace-pre-wrap break-words max-h-64 overflow-auto text-sm mt-2" tabindex="0">{{item.prompt}}</pre>
+          <p class="text-xs mt-2">БГ показва автоматичния шаблон, а не превод на запазения или ръчно редактирания текст. За редакция изберете EN в основния редактор.</p>
+          <div class="flex flex-wrap gap-3 mt-3">
+            <button type="button" [disabled]="generating()" (click)="reuse.emit(item)" class="rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
+            <button type="button" [disabled]="generating()" (click)="reusePrompt.emit(item)" class="rounded border border-green-700 px-3 py-2">Използвай промпта с текущите настройки</button>
+          </div>
+        </section>
         @if(originalBusy()) { <p role="status">Зареждане на оригинала…</p> }
         @if(originalMessage()) { <p role="status" class="text-amber-300 mt-3">{{originalMessage()}}</p> }
       }
@@ -93,6 +101,7 @@ const labels = {
 })
 export class AlbumComponent implements OnDestroy {
   readonly reuse = output<AlbumRecord>();
+  readonly reusePrompt = output<AlbumRecord>();
   readonly useOriginal = output<OriginalReuseRequest>();
   readonly generating = input(false);
   readonly originalPreview = signal<(AlbumOriginal & { url: string }) | null>(null);

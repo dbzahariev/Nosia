@@ -209,8 +209,8 @@ test('album reuse button has BG/EN labels, emits the selected record, and does n
   const f = componentFixture(), events = [];
   const record = { ...draft('reuse-one'), name: 'Saved', mimeType: 'image/webp' };
   f.records.push(record); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
-  assert.equal(f.c.t('reuse'), 'Използвай за нова генерация');
-  f.c.language.set('en'); assert.equal(f.c.t('reuse'), 'Use for new generation');
+  assert.equal(f.c.t('reuse'), 'Възстанови промпта и настройките');
+  f.c.language.set('en'); assert.equal(f.c.t('reuse'), 'Restore prompt and settings');
   f.c.reuse.emit = item => events.push(item);
   f.c.reuse.emit(f.c.selected());
   assert.equal(events[0].id, record.id); assert.equal(events[0].prompt, record.prompt);
@@ -509,4 +509,19 @@ test('original title uses result name in Bulgarian and returns to result title',
   f.c.resetOriginal(); assert.equal(f.c.previewTitle(), 'Знаменосец 007');
   assert.ok(componentSource.includes('[attr.aria-label]="previewTitle()"'));
   assert.ok(componentSource.includes('<h3>{{previewTitle()}}</h3>'));
+});
+
+test('album exposes complete saved prompt as text-only and two independent reuse actions', async () => {
+  const f = componentFixture(), events = [];
+  const record = { ...draft('prompt-preview'), name: 'Запазено', prompt: '<script>not executable</script>\n\nFull manual EN instructions' };
+  f.records.push(record); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  assert.equal(f.c.selected().prompt, record.prompt);
+  assert.match(componentSource, /<pre[^>]*>\{\{item.prompt\}\}<\/pre>/);
+  assert.ok(!componentSource.includes('[innerHTML]')); assert.ok(!componentSource.includes('<textarea'));
+  assert.ok(componentSource.includes('(click)="reuse.emit(item)"'));
+  assert.ok(componentSource.includes('(click)="reusePrompt.emit(item)"'));
+  assert.ok(componentSource.includes('[disabled]="generating()"'));
+  assert.equal(f.c.t('reuse'), 'Възстанови промпта и настройките');
+  f.c.reusePrompt.emit = value => events.push(value); f.c.reusePrompt.emit(f.c.selected());
+  assert.equal(events[0].prompt, record.prompt); assert.equal(f.records[0], record); assert.equal(f.deleted.length, 0);
 });

@@ -10,7 +10,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses'].includes(node.name.getText(tree))) ||
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses'].includes(node.name.getText(tree))) ||
   (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
@@ -33,7 +33,7 @@ function fixture(globals = {}) {
     color: signal('#273731'), renderMode: signal('preserve'),
     glassesMode: signal('auto'), glassesStatus: signal('uncertain'),
     promptEdit: signal(null), promptStatus: signal(''), promptLang: signal('bg'), promptOpen: signal(false),
-    reusingSettings: signal(false), reuseWarning: signal(false), reuseBaseline: null,
+    reusingSettings: signal(false), reuseWarning: signal(false), albumPromptWarnings: signal([]), reuseBaseline: null,
     poses: ['templates/pose-01.png'], selectedPose: signal('templates/pose-01.png'), selectTemplate(pose) { this.templateUrl.set(pose); },
     preview: signal('original-fixture'), templateUrl: signal('templates/pose-01.png'),
     processing: signal(false), cloudError: signal(''), resultUrl: signal(''),
@@ -603,4 +603,91 @@ test('palette exception completes the actual album callback and clears originalB
   assert.ok(album.originalMessage().includes('Оригиналът е зареден, но локалният анализ'));
   assert.equal(album.originalPreview().url, 'blob:album-original');
   assert.equal(f.a.filename(), 'input.jpg');
+});
+
+const currentEyewear = [['yes','no'], ['no','yes'], ['auto','yes'], ['auto','no'], ['auto','uncertain'], ['auto','analyzing']];
+for (const language of ['bg','en']) for (const style of ['preserve','illustrated']) for (const [mode, detected] of currentEyewear) {
+  test(`album prompt uses current settings without restoring metadata (${language}/${style}/${mode}/${detected})`, () => {
+    const a = fixture(); a.renderMode.set(style === 'preserve' ? 'illustrated' : 'preserve');
+    a.glassesMode.set(mode === 'yes' ? 'no' : 'yes');
+    const record = savedSettings(a), original = structuredClone(record);
+    a.color.set('#2457A6'); a.renderMode.set(style); a.glassesMode.set(mode); a.glassesStatus.set(detected); a.promptLang.set(language);
+    a.originalFile = new File(['current input'], 'current.jpg'); const file = a.originalFile, photo = a.preview(), seed = a.cloudSeed();
+    const expected = a.defaultPrompt('en') + '\n\nKeep the expression dignified.';
+    a.album.add = () => assert.fail('Must not save'); a.selectTemplate = () => assert.fail('Must not reload pose');
+    assert.equal(a.reuseAlbumPrompt(record), true);
+    assert.equal(a.englishPrompt(), expected); assert.equal(a.albumPromptWarnings().length, 0);
+    assert.equal(a.promptLang(), language); assert.equal(a.interfaceLanguage, 'bg'); assert.equal(a.promptOpen(), true);
+    assert.equal(a.color(), '#2457A6'); assert.equal(a.renderMode(), style); assert.equal(a.glassesMode(), mode); assert.equal(a.glassesStatus(), detected);
+    assert.equal(a.preview(), photo); assert.equal(a.originalFile, file); assert.equal(a.cloudSeed(), seed);
+    assert.deepEqual(record, original); assert.equal(a.processing(), false);
+  });
+}
+
+for (const scenario of ['missing color', 'missing identity', 'missing pose', 'duplicate color', 'conflicting glasses', 'conflicting style', 'conflicting color', 'ambiguous color', 'conflicting pose', 'unsupported saved pose', 'unsupported current pose', 'invalid metadata', 'empty prompt']) {
+  test(`ambiguous saved prompt is loaded unchanged with concrete warning: ${scenario}`, () => {
+    const a = fixture(); let record = { ...savedSettings(a) };
+    const parts = record.prompt.split('\n\n');
+    if (scenario === 'missing color') record.prompt = record.prompt.replace(parts[4], 'Custom palette');
+    if (scenario === 'missing identity') record.prompt = record.prompt.replace(parts[1], 'Custom identity');
+    if (scenario === 'missing pose') record.prompt = record.prompt.replace(parts[7], 'Custom position');
+    if (scenario === 'duplicate color') record.prompt += '\n\n' + parts[4];
+    if (scenario === 'conflicting glasses') record.prompt += '\n\nRemove all eyewear.';
+    if (scenario === 'conflicting style') record.prompt += '\n\nCompletely redraw the face as an illustration.';
+    if (scenario === 'conflicting color') record.prompt += '\n\nMake the shirt crimson.';
+    if (scenario === 'ambiguous color') record.prompt += '\n\nMake it blue.';
+    if (scenario === 'conflicting pose') record.prompt += '\n\nRaise the other hand.';
+    if (scenario === 'unsupported saved pose') record.pose = 'templates/unknown.png';
+    if (scenario === 'unsupported current pose') a.selectedPose.set('templates/unknown.png');
+    if (scenario === 'invalid metadata') record.glasses = undefined;
+    if (scenario === 'empty prompt') record.prompt = '';
+    a.color.set('#B62D3B'); a.renderMode.set('illustrated');
+    assert.equal(a.reuseAlbumPrompt(record), true);
+    assert.equal(a.englishPrompt(), record.prompt, 'No partial/destructive replacements');
+    assert.ok(a.albumPromptWarnings().length > 0); assert.equal(a.color(), '#B62D3B'); assert.equal(a.renderMode(), 'illustrated');
+    assert.ok(a.promptStatus()); assert.equal(a.promptOpen(), true);
+  });
+}
+
+test('manual instructions and unrelated flag/background colors survive prompt adaptation byte-for-byte', () => {
+  const a = fixture(); const manual = '\n\nKeep the expression dignified.\nFlag colors: white, green and red.\nBackground color: #123456.';
+  const record = { ...savedSettings(a), prompt: a.defaultPrompt('en') + manual };
+  a.color.set('#7C3A99'); a.glassesMode.set('no'); a.renderMode.set('illustrated');
+  const expected = a.defaultPrompt('en') + manual;
+  a.reuseAlbumPrompt(record); assert.equal(a.englishPrompt(), expected); assert.equal(a.albumPromptWarnings().length, 0);
+});
+
+for (const language of ['bg','en']) test(`prompt-only replacement refusal and active generation preserve state (${language})`, () => {
+  let asks = 0;
+  const a = fixture({ confirm: () => { asks++; return false; } }), record = savedSettings(a);
+  a.promptLang.set(language); a.promptEdit.set('Unsaved EN');
+  const before = [a.englishPrompt(),a.color(),a.glassesMode(),a.renderMode(),a.promptLang(),a.promptOpen(),a.preview(),a.cloudSeed(),a.reuseBaseline];
+  assert.equal(a.reuseAlbumPrompt(record), false); assert.equal(asks, 1);
+  assert.deepEqual([a.englishPrompt(),a.color(),a.glassesMode(),a.renderMode(),a.promptLang(),a.promptOpen(),a.preview(),a.cloudSeed(),a.reuseBaseline], before);
+  a.processing.set(true); assert.equal(a.reuseAlbumPrompt(record), false); assert.equal(asks, 1);
+  assert.equal(a.englishPrompt(), 'Unsaved EN'); assert.equal(a.albumPromptWarnings().length, 0);
+});
+
+test('accepting prompt-only reuse opens editor and explicitly submitted request uses adapted EN with BG preview', async () => {
+  const requests = []; let confirmations = 0;
+  const a = fixture({ confirm: () => { confirmations++; return true; },
+    window: { setInterval: () => 1, clearInterval() {} },
+    fetch: async (url, options) => { requests.push(options.body.get('prompt')); return Response.json({error:'mock'}, {status:400}); }
+  });
+  const record = savedSettings(a); a.promptEdit.set('Unsaved'); a.color.set('#2457A6');
+  const expected = a.defaultPrompt('en') + '\n\nKeep the expression dignified.';
+  a.reuseAlbumPrompt(record); assert.equal(confirmations, 1); assert.equal(requests.length, 0);
+  assert.equal(a.promptLang(), 'bg'); assert.equal(a.promptOpen(), true);
+  a.cloudReference = async () => new Blob(['mock reference'], {type:'image/png'});
+  await a.generateCloud(); assert.deepEqual(requests, [expected]);
+});
+
+test('prompt-only reuse focuses the main editor after returning from preview', () => {
+  const jobs = [], calls = [];
+  const a = fixture({ queueMicrotask: job => jobs.push(job), document: { getElementById: id => {
+    assert.equal(id, 'prompt-editor'); return { scrollIntoView: () => calls.push('scroll'), focus: () => calls.push('focus') };
+  } } });
+  const record = savedSettings(a); assert.equal(a.reuseAlbumPrompt(record), true);
+  calls.push('preview closed'); jobs[0](); assert.deepEqual(calls, ['preview closed','scroll','focus']);
+  assert.equal(a.promptLang(), 'bg'); assert.equal(a.promptOpen(), true);
 });
