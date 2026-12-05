@@ -18,7 +18,7 @@ function load(source, angular, globals = {}) {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true
   } }).outputText;
   const exports = {};
-  vm.runInNewContext(js, { exports, Blob, crypto, signal, Error, Date, ...globals,
+  vm.runInNewContext(js, { exports, Blob, crypto, AbortController, signal, Error, Date, ...globals,
     require: name => name === '@angular/core' ? {
       Injectable: () => value => value, Component: () => value => value,
       ViewChild: () => () => {}, signal, input: signal, output: () => ({ emit() {} }), effect() {}, ...angular
@@ -188,7 +188,7 @@ test('separate browser/origin databases have independent numbering', async () =>
 });
 
 function componentFixture() {
-  const records = []; const deleted = []; const revoked = []; let confirmation = false; let nextUrl = 0;
+  const records = []; const deleted = []; const revoked = []; const urlBlobs = []; let confirmation = false; let nextUrl = 0;
   const album = {
     revision: signal(0), getAll: async () => records,
     delete: async id => { deleted.push(id); records.splice(records.findIndex(r => r.id === id), 1); },
@@ -196,13 +196,13 @@ function componentFixture() {
   };
   const { AlbumComponent } = load(componentSource, { inject: () => album }, {
     confirm: () => confirmation,
-    URL: { createObjectURL: () => 'blob:' + (++nextUrl), revokeObjectURL: url => revoked.push(url) },
+    URL: { createObjectURL: blob => { urlBlobs.push(blob); return 'blob:' + (++nextUrl); }, revokeObjectURL: url => revoked.push(url) },
     fetch() { throw new Error('Album operations must not contact Worker'); }
   });
   const c = new AlbumComponent();
   const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
   c.viewer = { nativeElement: dialog };
-  return { c, album, records, deleted, revoked, dialog, confirm: () => { confirmation = true; } };
+  return { c, album, records, deleted, revoked, urlBlobs, dialog, confirm: () => { confirmation = true; } };
 }
 
 test('album reuse button has BG/EN labels, emits the selected record, and does not write storage', async () => {
@@ -416,4 +416,73 @@ test('failed v2 to v3 migration preserves schema and records and retries safely'
   assert.deepEqual(f.state.stores.get('images').get(old.id), old);
   assert.equal((await album.getAll()).length, 1); assert.equal(f.state.version, 3);
   assert.equal((await album.add(draft())).number, 9);
+});
+
+function originalPreviewFixture() {
+  const f = componentFixture();
+  f.records.push({ ...draft('result'), originalId: 'original', name: 'Result', mimeType: 'image/webp' });
+  const original = { id: 'original', ...{ image: new Blob(['actual original'], { type: 'image/jpeg' }), name: 'input.jpg', mimeType: 'image/jpeg' } };
+  f.album.getOriginal = async id => { assert.equal(id, original.id); return original; };
+  return { ...f, original };
+}
+
+test('original preview/download uses original bytes and filename; returning/closing releases URLs', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  await f.c.viewOriginal();
+  assert.equal(await f.c.originalPreview().image.text(), 'actual original');
+  assert.equal(f.c.originalPreview().name, 'input.jpg');
+  assert.equal(f.urlBlobs[1], f.original.image, 'Download URL is backed by the unmodified original Blob');
+  assert.notEqual(f.c.originalPreview().url, f.c.selected().url);
+  assert.ok(componentSource.includes('[download]="original.name"'));
+  f.c.resetOriginal(); assert.deepEqual(f.revoked, ['blob:2']); assert.equal(f.c.selected().id, 'result');
+  await f.c.viewOriginal(); f.c.closePreview(); assert.deepEqual(f.revoked, ['blob:2', 'blob:3']);
+  assert.equal(f.c.selected(), null); f.c.ngOnDestroy(); assert.deepEqual(f.revoked, ['blob:2', 'blob:3', 'blob:1']);
+});
+
+for (const failure of ['legacy', 'missing', 'invalid', 'storage']) test(`original ${failure} preserves selected result without fallback`, async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  if (failure === 'legacy') f.c.selected().originalId = undefined;
+  f.album.getOriginal = async () => {
+    if (failure === 'legacy') assert.fail('Legacy record must not fetch');
+    if (failure === 'storage') throw new Error('Storage failed');
+    return failure === 'missing' ? undefined : { ...f.original, image: null };
+  };
+  await f.c.viewOriginal();
+  assert.equal(f.c.originalPreview(), null); assert.equal(f.c.selected().id, 'result');
+  assert.ok(f.c.originalMessage()); assert.equal(f.revoked.length, 0); assert.equal(f.dialog.open, true);
+});
+
+for (const action of ['switch', 'close', 'destroy', 'back']) test(`late original response after ${action} is ignored without creating URLs`, async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  let finish; f.album.getOriginal = () => new Promise(resolve => { finish = resolve; });
+  const work = f.c.viewOriginal();
+  if (action === 'switch') f.c.openPreview({ ...f.c.items()[0], id: 'other' });
+  if (action === 'close') f.c.closePreview();
+  if (action === 'destroy') f.c.ngOnDestroy();
+  if (action === 'back') f.c.resetOriginal();
+  finish(f.original); await work;
+  assert.equal(f.c.originalPreview(), null); assert.equal(f.c.originalBusy(), false);
+  assert.equal(f.revoked.filter(url => url !== 'blob:1').length, 0);
+});
+
+test('original reuse is blocked while generating; closing cancels in-flight reuse and ignores completion', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  let request; f.c.useOriginal.emit = value => { request = value; };
+  f.c.generating.set(true); f.c.reuseOriginal(); assert.equal(request, undefined);
+  f.c.generating.set(false); f.c.reuseOriginal(); assert.equal(request.original.name, 'input.jpg');
+  assert.equal(request.isCurrent(), true); f.c.closePreview();
+  assert.equal(request.signal.aborted, true); assert.equal(request.isCurrent(), false);
+  request.done('late'); assert.equal(f.c.originalMessage(), '');
+});
+
+test('unreadable original returns to result and releases original URL', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  f.c.originalImageFailed(); assert.equal(f.c.originalPreview(), null); assert.equal(f.c.selected().id, 'result');
+  assert.ok(f.c.originalMessage()); assert.deepEqual(f.revoked, ['blob:2']);
+});
+
+test('native close releases original; an old close event cannot clear a reopened preview', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  f.dialog.close(); f.c.onPreviewClosed(); assert.equal(f.c.selected(), null); assert.deepEqual(f.revoked, ['blob:2']);
+  f.c.openPreview(f.c.items()[0]); f.c.onPreviewClosed(); assert.equal(f.c.selected().id, 'result');
 });

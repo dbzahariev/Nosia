@@ -10,7 +10,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'choose', 'analyze'].includes(node.name.getText(tree))) ||
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumOriginal', 'choose', 'analyze'].includes(node.name.getText(tree))) ||
   (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
@@ -38,7 +38,7 @@ function fixture(globals = {}) {
     preview: signal('original-fixture'), templateUrl: signal('templates/pose-01.png'),
     processing: signal(false), cloudError: signal(''), resultUrl: signal(''),
     cloudSeed: signal(''), elapsed: signal(0), stage: signal(''),
-    pending: 1, templateToken: 1, localCloud: true
+    originalReuseSequence: 0, pending: 1, templateToken: 1, localCloud: true
   });
 }
 
@@ -447,4 +447,84 @@ for (const language of ['bg', 'en']) test(`input original is fixed at request st
   assert.equal(saved[0].original.name, 'original.jpg'); assert.equal(saved[0].original.image.type, 'image/jpeg');
   assert.equal(saved[0].prompt, submitted); assert.equal(a.promptLang(), language);
   assert.equal(a.interfaceLanguage, 'bg');
+});
+
+function reuseOriginalFixture({ confirmed = true } = {}) {
+  const images = [], revoked = [], confirmations = [], analyses = [], messages = [];
+  const a = fixture({
+    File,
+    Image: class { constructor() { images.push(this); } },
+    URL: { createObjectURL: () => 'blob:upload-' + images.length, revokeObjectURL: url => revoked.push(url) },
+    confirm: text => { confirmations.push(text); return confirmed; }
+  });
+  Object.assign(a, { error: signal(''), notice: signal(false), picking: signal(false),
+    glassesConfidence: signal(0), glassesMessage: signal(''), filename: signal('current.jpg'),
+    release: () => revoked.push(a.preview()),
+    analyze: (image, preserve) => analyses.push({ image, preserve }),
+    analyzeGlasses: async () => { a.glassesStatus.set('no'); }
+  });
+  const original = { id: 'original', image: new Blob(['original bytes'], { type: 'image/jpeg' }), name: 'input.jpg', mimeType: 'image/jpeg' };
+  const abort = new AbortController();
+  const request = { original, signal: abort.signal, isCurrent: () => !abort.signal.aborted, done: message => messages.push(message) };
+  return { a, images, revoked, confirmations, analyses, messages, request, abort };
+}
+
+for (const language of ['bg', 'en']) for (const mode of ['auto', 'yes', 'no']) test(`reuse original preserves settings and runs local analysis (${language}/${mode})`, async () => {
+  const f = reuseOriginalFixture(), { a } = f;
+  a.promptLang.set(language); a.glassesMode.set(mode); a.renderMode.set('illustrated'); a.promptEdit.set('Manual EN');
+  const pose = a.templateUrl(), color = a.color(), work = a.reuseAlbumOriginal(f.request);
+  assert.equal(f.images.length, 1); f.images[0].onload(); await work;
+  assert.equal(a.filename(), 'input.jpg'); assert.equal(await a.originalFile.text(), 'original bytes');
+  assert.equal(a.originalFile.type, 'image/jpeg'); assert.equal(a.originalFile.name, 'input.jpg');
+  assert.equal(a.promptLang(), language); assert.equal(a.interfaceLanguage, 'bg');
+  assert.equal(a.color(), color); assert.equal(a.glassesMode(), mode); assert.equal(a.renderMode(), 'illustrated');
+  assert.equal(a.promptEdit(), 'Manual EN'); assert.equal(a.templateUrl(), pose);
+  assert.equal(a.glassesStatus(), 'no'); assert.equal(f.analyses.length, 1); assert.equal(f.analyses[0].preserve, true);
+  assert.equal(f.confirmations.length, 1); assert.equal(a.processing(), false);
+});
+
+test('original replacement refusal leaves all current state and URLs unchanged', async () => {
+  const f = reuseOriginalFixture({ confirmed: false }), { a } = f;
+  const before = [a.preview(), a.filename(), a.glassesStatus(), a.pending, a.promptEdit(), a.color()];
+  await a.reuseAlbumOriginal(f.request);
+  assert.deepEqual([a.preview(), a.filename(), a.glassesStatus(), a.pending, a.promptEdit(), a.color()], before);
+  assert.equal(f.images.length, 0); assert.equal(f.revoked.length, 0); assert.equal(f.analyses.length, 0);
+});
+
+test('active generation blocks reuse and generation starting during decode prevents replacement', async () => {
+  const f = reuseOriginalFixture(), { a } = f; a.processing.set(true);
+  await a.reuseAlbumOriginal(f.request); assert.equal(f.images.length, 0); assert.equal(f.confirmations.length, 0);
+  a.processing.set(false); const before = a.preview(), work = a.reuseAlbumOriginal(f.request);
+  a.processing.set(true); f.images[0].onload(); await work;
+  assert.equal(a.preview(), before); assert.equal(f.analyses.length, 0); assert.equal(f.revoked.length, 1);
+});
+
+test('same file bytes with a different filename need no replacement confirmation', async () => {
+  const f = reuseOriginalFixture(), { a } = f;
+  a.originalFile = new File(['original bytes'], 'other-name.jpg', { type: 'image/jpeg' });
+  const work = a.reuseAlbumOriginal(f.request); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.confirmations.length, 0); f.images[0].onload(); await work;
+  assert.equal(a.filename(), 'input.jpg');
+});
+
+for (const scenario of ['abort', 'error', 'new upload']) test(`pending original upload ${scenario} releases URL and keeps current photo`, async () => {
+  const f = reuseOriginalFixture(), { a } = f, before = a.preview();
+  const work = a.reuseAlbumOriginal(f.request);
+  if (scenario === 'abort') f.abort.abort();
+  if (scenario === 'error') f.images[0].onerror();
+  if (scenario === 'new upload') {
+    const next = a.choose(new File(['new upload'], 'new.png', { type: 'image/png' }));
+    f.images[1].onerror(); await next;
+  }
+  await work; assert.equal(a.preview(), before); assert.equal(f.analyses.length, 0);
+  assert.equal(new Set(f.revoked).size, f.revoked.length); assert.ok(f.revoked.length >= 1);
+});
+
+test('preserve-settings analysis updates palette without rewriting color or manual prompt', () => {
+  const a = fixture({ document: { createElement: () => ({ getContext: () => ({
+    drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([40, 100, 200, 255]) })
+  }) }) } });
+  a.palette = signal([]); a.promptEdit.set('Manual EN'); const before = a.color();
+  a.analyze({ naturalWidth: 1, naturalHeight: 1 }, true);
+  assert.ok(a.palette().length); assert.equal(a.color(), before); assert.equal(a.promptEdit(), 'Manual EN');
 });

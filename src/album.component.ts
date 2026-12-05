@@ -1,9 +1,12 @@
 import { Component, ElementRef, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core';
-import { AlbumRecord, AlbumService } from './album.service';
+import { AlbumOriginal, AlbumRecord, AlbumService } from './album.service';
+
+export type OriginalReuseRequest = { original: AlbumOriginal; signal: AbortSignal; isCurrent: () => boolean; done: (message: string) => void };
 
 type AlbumCard = AlbumRecord & { url: string };
 const labels = {
   bg: {
+    original: 'Преглед на оригинала', useOriginal: 'Използвай оригинала', back: 'Към резултата',
     reuse: 'Използвай за нова генерация',
     title: 'Моят албум', count: 'запазени изображения',
     local: 'Албумът се съхранява локално в текущия браузър. Изчистването на данните на сайта може да го изтрие.',
@@ -15,6 +18,7 @@ const labels = {
     retry: 'Опитай отново', loading: 'Зареждане…', nameConflict: 'Вече съществува изображение с това име.'
   },
   en: {
+    original: 'Преглед на оригинала', useOriginal: 'Използвай оригинала', back: 'Към резултата',
     title: 'My Album', count: 'saved images',
     local: 'Your album is stored locally in this browser. Clearing site data may delete it.',
     empty: 'No saved images yet. Your successful generations will appear here automatically.',
@@ -64,18 +68,38 @@ const labels = {
         </article>
       }
     </div>
-    <dialog #viewer [attr.aria-label]="t('view')" (close)="selected.set(null)" (click)="$event.target===viewer && closePreview()" class="max-w-[95vw] max-h-[95vh] rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
+    <dialog #viewer [attr.aria-label]="t('view')" (close)="onPreviewClosed()" (click)="$event.target===viewer && closePreview()" class="max-w-[95vw] max-h-[95vh] rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
       @if(selected(); as item) {
         <div class="flex items-center justify-between gap-4 mb-3"><h3>{{item.name}}</h3>
           <button type="button" (click)="closePreview()" class="rounded border border-green-700 px-3 py-1">{{t('close')}}</button></div>
-        <img [src]="item.url" [alt]="item.name" class="max-h-[78vh] max-w-full object-contain mx-auto">
-        <button type="button" (click)="reuse.emit(item)" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
+        @if(originalPreview(); as original) {
+          <p class="mb-2 break-words">{{original.name}}</p>
+          <img [src]="original.url" [alt]="original.name" (error)="originalImageFailed()" class="max-h-[70vh] max-w-full object-contain mx-auto">
+          <div class="flex flex-wrap gap-3 mt-3">
+            <a [href]="original.url" [download]="original.name" class="rounded border border-green-700 px-3 py-2">Изтегли оригинала</a>
+            <button type="button" [disabled]="generating() || originalBusy()" (click)="reuseOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('useOriginal')}}</button>
+            <button type="button" (click)="resetOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('back')}}</button>
+          </div>
+        } @else {
+          <img [src]="item.url" [alt]="item.name" class="max-h-[78vh] max-w-full object-contain mx-auto">
+          <button type="button" (click)="reuse.emit(item)" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
+          <button type="button" [disabled]="originalBusy()" (click)="viewOriginal()" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('original')}}</button>
+        }
+        @if(originalBusy()) { <p role="status">Зареждане на оригинала…</p> }
+        @if(originalMessage()) { <p role="status" class="text-amber-300 mt-3">{{originalMessage()}}</p> }
       }
     </dialog>
   </section>`
 })
 export class AlbumComponent implements OnDestroy {
   readonly reuse = output<AlbumRecord>();
+  readonly useOriginal = output<OriginalReuseRequest>();
+  readonly generating = input(false);
+  readonly originalPreview = signal<(AlbumOriginal & { url: string }) | null>(null);
+  readonly originalMessage = signal('');
+  readonly originalBusy = signal(false);
+  private originalSequence = 0;
+  private reuseAbort?: AbortController;
   readonly language = input<'bg' | 'en'>('bg');
   private readonly album = inject(AlbumService);
   readonly items = signal<AlbumCard[]>([]);
@@ -116,8 +140,50 @@ export class AlbumComponent implements OnDestroy {
     } catch { if (sequence === this.loadSequence) this.error.set(true); }
     finally { if (sequence === this.loadSequence) this.loading.set(false); }
   }
-  openPreview(item: AlbumCard): void { this.selected.set(item); this.viewer.nativeElement.showModal(); }
-  closePreview(): void { this.viewer.nativeElement.close(); this.selected.set(null); }
+  openPreview(item: AlbumCard): void { this.resetOriginal(); this.selected.set(item); if (!this.viewer.nativeElement.open) this.viewer.nativeElement.showModal(); }
+  closePreview(): void { this.resetOriginal(); this.selected.set(null); this.viewer.nativeElement.close(); }
+  onPreviewClosed(): void {
+    // A queued close event from an earlier opening must not close a new preview.
+    if (this.viewer.nativeElement.open) return;
+    this.resetOriginal(); this.selected.set(null);
+  }
+  resetOriginal(): void {
+    this.reuseAbort?.abort(); this.reuseAbort = undefined;
+    ++this.originalSequence;
+    const original = this.originalPreview();
+    if (original) URL.revokeObjectURL(original.url);
+    this.originalPreview.set(null); this.originalBusy.set(false); this.originalMessage.set('');
+  }
+  originalImageFailed(): void {
+    this.resetOriginal(); this.originalMessage.set('Оригиналната снимка не може да бъде прочетена.');
+  }
+  async viewOriginal(): Promise<void> {
+    this.resetOriginal();
+    const item = this.selected(), sequence = this.originalSequence;
+    if (!item) return;
+    if (!item.originalId) { this.originalMessage.set('Този запис няма запазен оригинал.'); return; }
+    this.originalBusy.set(true);
+    try {
+      const original = await this.album.getOriginal(item.originalId);
+      if (sequence !== this.originalSequence || this.selected()?.id !== item.id) return;
+      if (!original || !(original.image instanceof Blob) || !original.image.size || !original.mimeType.startsWith('image/')) {
+        this.originalMessage.set('Оригиналната снимка липсва или не може да бъде прочетена.'); return;
+      }
+      this.originalPreview.set({ ...original, url: URL.createObjectURL(original.image) });
+    } catch {
+      if (sequence === this.originalSequence) this.originalMessage.set('Оригиналът не може да бъде зареден от локалния албум. Опитайте отново.');
+    } finally { if (sequence === this.originalSequence) this.originalBusy.set(false); }
+  }
+  reuseOriginal(): void {
+    const original = this.originalPreview(), sequence = this.originalSequence;
+    if (!original || this.generating() || this.originalBusy()) return;
+    this.originalBusy.set(true); this.originalMessage.set('');
+    this.reuseAbort = new AbortController();
+    const isCurrent = () => sequence === this.originalSequence && this.originalPreview() === original;
+    this.useOriginal.emit({ original, signal: this.reuseAbort.signal, isCurrent, done: message => {
+      if (isCurrent()) { this.originalBusy.set(false); this.originalMessage.set(message); }
+    } });
+  }
   beginRename(item: AlbumCard): void { this.nameConflict.set(false); this.editingId.set(item.id); this.draft.set(item.name); }
   async rename(id: string): Promise<void> {
     if (this.busy() || !this.draft().trim()) return;
@@ -138,6 +204,7 @@ export class AlbumComponent implements OnDestroy {
     finally { this.busy.set(false); }
   }
   ngOnDestroy(): void {
+    this.resetOriginal();
     ++this.loadSequence;
     for (const url of this.urls.values()) URL.revokeObjectURL(url);
     this.urls.clear();

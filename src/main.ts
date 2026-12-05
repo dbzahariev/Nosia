@@ -2,7 +2,7 @@ import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-
 import { Component, signal, OnDestroy, isDevMode, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
-import { AlbumComponent } from './album.component';
+import { AlbumComponent, OriginalReuseRequest } from './album.component';
 import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
 type TestUser = 'test_user_dev'|'test_user_prod';
@@ -139,7 +139,7 @@ document.title = 'Nosia – v' + version;
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Начална стойност: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
  @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.</p>}
- <nosia-album #albumView [language]="interfaceLanguage" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" />
+ <nosia-album #albumView [language]="interfaceLanguage" [generating]="processing()" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" (useOriginal)="reuseAlbumOriginal($event)" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
@@ -148,6 +148,33 @@ class App implements OnDestroy {
  readonly version = version;
  private readonly album = inject(AlbumService);
  private originalFile?: File;
+ private pendingUpload?: { cancel: () => void };
+ private originalReuseSequence = 0;
+ async reuseAlbumOriginal(request: OriginalReuseRequest): Promise<void> {
+  const sequence = ++this.originalReuseSequence, pending = this.pending;
+  const current = () => sequence === this.originalReuseSequence && pending === this.pending && request.isCurrent();
+  try {
+   if (this.processing()) { request.done('Изчакайте текущата генерация, преди да смените снимката.'); return; }
+   const original = request.original;
+   if (this.preview()) {
+    let same = false;
+    if (this.originalFile && this.originalFile.size === original.image.size) {
+     const [a, b] = await Promise.all([this.originalFile.arrayBuffer(), original.image.arrayBuffer()]);
+     const bytes = new Uint8Array(b);
+     same = new Uint8Array(a).every((byte, index) => byte === bytes[index]);
+    }
+    if (!current()) { request.done(''); return; }
+    if (this.processing()) { request.done('Изчакайте текущата генерация, преди да смените снимката.'); return; }
+    if (!same && !confirm('Да заменя ли текущата снимка с оригинала от албума? Избраните настройки ще бъдат запазени.')) {
+     request.done('Подмяната на снимката е отказана.'); return;
+    }
+   }
+   if (!current() || this.processing()) { request.done(''); return; }
+   const file = new File([original.image], original.name, { type: original.mimeType });
+   const loaded = await this.choose(file, true, request.isCurrent, request.signal);
+   request.done(loaded ? 'Оригиналът е зареден. Настройките са запазени.' : 'Оригиналът не беше зареден. Текущата снимка е запазена.');
+  } catch { request.done('Оригиналът не може да бъде зареден. Текущата снимка е запазена.'); }
+ }
  readonly albumSaveFailed = signal(false);
  readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  readonly devAdmin = isDevMode() && this.localCloud;
@@ -679,7 +706,7 @@ Show the entire character, including the complete flag and traditional footwear,
  this.picking.set(false); this.lens.set(null);
  }
  private pending = 0;
- private analyze(img: HTMLImageElement) {
+ private analyze(img: HTMLImageElement, preserveSettings = false) {
  const canvas = document.createElement('canvas');
  const scale = Math.min(1, 180 / Math.max(img.naturalWidth,img.naturalHeight));
  canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
@@ -709,24 +736,44 @@ Show the entire character, including the complete flag and traditional footwear,
  const ranked=[...bins.values()].sort((a,b)=>b.score-a.score);
  const neutral=ranked.filter(v=>{const hi=Math.max(v.r,v.g,v.b)/v.n,lo=Math.min(v.r,v.g,v.b)/v.n;return hi<150 && (hi<55 || (hi-lo)/Math.max(1,hi)<.25);}).sort((a,b)=>b.n-a.n).slice(0,2);
  const colors=[...new Set([...ranked.slice(0,6),...neutral])].map(v=>'#'+[v.r,v.g,v.b].map(c=>Math.round(c/v.n).toString(16).padStart(2,'0')).join(''));
- this.palette.set(colors);if(!this.reusingSettings())this.setColor(colors[0]||'#059669');
+ this.palette.set(colors);if(!preserveSettings && !this.reusingSettings())this.setColor(colors[0]||'#059669');
  }
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
- choose(file: File | null | undefined) {
- if (!file || this.processing()) return;
+ choose(file: File | null | undefined, preserveSettings = false, isCurrent: () => boolean = () => true, signal?: AbortSignal): Promise<boolean> {
+ if (!file || this.processing() || signal?.aborted || !isCurrent()) return Promise.resolve(false);
+ if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return Promise.resolve(false); }
+ if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return Promise.resolve(false); }
+ this.pendingUpload?.cancel();
  const token = ++this.pending;
- this.error.set(''); this.notice.set(false); this.picking.set(false); this.glassesStatus.set('analyzing'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
- if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
- if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
+ if (!preserveSettings) { this.glassesStatus.set('analyzing'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…'); }
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.originalFile=file; this.filename.set(file.name); this.analyze(img); void this.analyzeGlasses(img,token); };
- img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
- img.src = url;
+ return new Promise(resolve => {
+  let settled = false;
+  const finish = (loaded: boolean) => {
+   if (settled) return; settled = true;
+   img.onload = null; img.onerror = null;
+   signal?.removeEventListener('abort', upload.cancel);
+   if (!loaded) URL.revokeObjectURL(url);
+   if (this.pendingUpload === upload) this.pendingUpload = undefined;
+   resolve(loaded);
+  };
+  const upload = { cancel: () => finish(false) }; this.pendingUpload = upload;
+  signal?.addEventListener('abort', upload.cancel, { once: true });
+  img.onload = () => {
+   if (token !== this.pending || !isCurrent() || this.processing()) { finish(false); return; }
+   this.error.set(''); this.notice.set(false); this.picking.set(false);
+   this.release(); this.resultUrl.set(''); this.preview.set(url); this.originalFile=file; this.filename.set(file.name);
+   this.glassesStatus.set('analyzing'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
+   this.analyze(img, preserveSettings); void this.analyzeGlasses(img,token); finish(true);
+  };
+  img.onerror = () => { if (token === this.pending && isCurrent()) this.error.set('Изображението не може да бъде прочетено.'); finish(false); };
+  img.src = url;
+ });
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.originalFile=undefined; this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
- ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
+ clear() { if(this.processing())return; this.pendingUpload?.cancel(); this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.originalFile=undefined; this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
+ ngOnDestroy() { this.pendingUpload?.cancel(); ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);
