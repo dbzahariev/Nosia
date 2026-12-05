@@ -68,9 +68,9 @@ const labels = {
         </article>
       }
     </div>
-    <dialog #viewer [attr.aria-label]="t('view')" (close)="onPreviewClosed()" (click)="$event.target===viewer && closePreview()" class="max-w-[95vw] max-h-[95vh] rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
+    <dialog #viewer [attr.aria-label]="previewTitle()" (close)="onPreviewClosed()" (click)="onViewerClick($event)" class="max-w-[95vw] max-h-[95vh] rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
       @if(selected(); as item) {
-        <div class="flex items-center justify-between gap-4 mb-3"><h3>{{item.name}}</h3>
+        <div class="flex items-center justify-between gap-4 mb-3"><h3>{{previewTitle()}}</h3>
           <button type="button" (click)="closePreview()" class="rounded border border-green-700 px-3 py-1">{{t('close')}}</button></div>
         @if(originalPreview(); as original) {
           <p class="mb-2 break-words">{{original.name}}</p>
@@ -141,6 +141,14 @@ export class AlbumComponent implements OnDestroy {
     finally { if (sequence === this.loadSequence) this.loading.set(false); }
   }
   openPreview(item: AlbumCard): void { this.resetOriginal(); this.selected.set(item); if (!this.viewer.nativeElement.open) this.viewer.nativeElement.showModal(); }
+  previewTitle(): string {
+    const name = this.selected()?.name;
+    return name ? (this.originalPreview() ? 'Преглед на оригинала. ' : '') + name : this.t('view');
+  }
+  onViewerClick(event: MouseEvent): void {
+    // Angular cancels the link default action when a listener returns false.
+    if (event.target === this.viewer.nativeElement) this.closePreview();
+  }
   closePreview(): void { this.resetOriginal(); this.selected.set(null); this.viewer.nativeElement.close(); }
   onPreviewClosed(): void {
     // A queued close event from an earlier opening must not close a new preview.

@@ -486,3 +486,27 @@ test('native close releases original; an old close event cannot clear a reopened
   f.dialog.close(); f.c.onPreviewClosed(); assert.equal(f.c.selected(), null); assert.deepEqual(f.revoked, ['blob:2']);
   f.c.openPreview(f.c.items()[0]); f.c.onPreviewClosed(); assert.equal(f.c.selected().id, 'result');
 });
+
+test('dialog click handler preserves download default action and closes only on backdrop', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  const original = f.c.originalPreview();
+  // Angular interprets a false listener result as preventDefault, including bubbled clicks.
+  const listener = componentSource.match(/\(click\)="(onViewerClick\(\$event\))"/);
+  assert.ok(listener, 'Dialog must use the void handler rather than a false-producing && expression');
+  const event = { target: { href: original.url, download: original.name }, preventDefault() { assert.fail('Download must not be cancelled'); } };
+  assert.equal(f.c.onViewerClick(event), undefined);
+  assert.equal(f.c.originalPreview(), original); assert.equal(f.dialog.open, true); assert.equal(f.revoked.length, 0);
+  assert.equal(f.c.onViewerClick({ target: f.dialog }), undefined);
+  assert.equal(f.dialog.open, false); assert.deepEqual(f.revoked, ['blob:2']);
+});
+
+test('original title uses result name in Bulgarian and returns to result title', async () => {
+  const f = originalPreviewFixture(); f.records[0].name = 'Знаменосец 007';
+  await f.c.refresh(); f.c.openPreview(f.c.items()[0]); assert.equal(f.c.previewTitle(), 'Знаменосец 007');
+  await f.c.viewOriginal(); assert.equal(f.c.previewTitle(), 'Преглед на оригинала. Знаменосец 007');
+  assert.notEqual(f.c.previewTitle(), f.original.name);
+  f.c.language.set('en'); assert.equal(f.c.previewTitle(), 'Преглед на оригинала. Знаменосец 007');
+  f.c.resetOriginal(); assert.equal(f.c.previewTitle(), 'Знаменосец 007');
+  assert.ok(componentSource.includes('[attr.aria-label]="previewTitle()"'));
+  assert.ok(componentSource.includes('<h3>{{previewTitle()}}</h3>'));
+});
