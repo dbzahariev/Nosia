@@ -32,6 +32,16 @@ const labels = {
 
 @Component({
   selector: 'nosia-album',
+  styles: [`
+    .album-viewer { position: fixed; inset: 0; margin: auto; box-sizing: border-box;
+      width: min(56rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
+      max-height: calc(100dvh - 2rem); overflow: auto; }
+    .preview-image { display: block; width: auto; height: auto; max-width: 100%;
+      max-height: min(42dvh, 26rem); object-fit: contain; margin-inline: auto; }
+    .preview-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+    .preview-actions > * { max-width: 100%; overflow-wrap: anywhere; }
+    .preview-prompt { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; }
+  `],
   template: `
   <section class="rounded-xl border border-green-700 bg-green-950/70 p-5 mt-7" aria-labelledby="album-title">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -68,10 +78,10 @@ const labels = {
         </article>
       }
     </div>
-    <dialog #viewer [attr.aria-label]="previewTitle()" (close)="onPreviewClosed()" (click)="onViewerClick($event)" class="max-w-[95vw] max-h-[95vh] rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
+    <dialog #viewer [attr.aria-label]="previewTitle()" (cancel)="onViewerCancel($event)" (close)="onPreviewClosed()" (click)="onViewerClick($event)" class="album-viewer rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
       @if(selected(); as item) {
-        <div class="flex items-center justify-between gap-4 mb-3"><h3>{{previewTitle()}}</h3>
-          <button type="button" (click)="closePreview()" class="rounded border border-green-700 px-3 py-1">{{t('close')}}</button></div>
+        <div class="flex items-center justify-between gap-4 mb-3"><h3 class="min-w-0 break-words">{{previewTitle()}}</h3>
+          <button type="button" (click)="dismissPreview()" class="shrink-0 rounded border border-green-700 px-3 py-1"><span aria-hidden="true">× </span>{{t('close')}}</button></div>
         @if(originalPreview(); as original) {
           <p class="mb-2 break-words">{{original.name}}</p>
           <details class="mb-3">
@@ -82,25 +92,28 @@ const labels = {
               }
             </ul>
           </details>
-          <img [src]="original.url" [alt]="original.name" (error)="originalImageFailed()" class="max-h-[70vh] max-w-full object-contain mx-auto">
-          <div class="flex flex-wrap gap-3 mt-3">
+          <img [src]="original.url" [alt]="original.name" (error)="originalImageFailed()" class="preview-image">
+          <div class="preview-actions">
             <a [href]="original.url" [download]="original.name" class="rounded border border-green-700 px-3 py-2">Изтегли оригинала</a>
             <button type="button" [disabled]="generating() || originalBusy() || busy()" (click)="reuseOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('useOriginal')}}</button>
             <button type="button" (click)="resetOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('back')}}</button>
           </div>
-          <div class="flex flex-wrap gap-3 mt-3">
+          <div class="preview-actions">
             <button type="button" [disabled]="busy() || originalBusy()" (click)="removeOriginal(false)" class="rounded border border-amber-700 text-amber-300 px-3 py-2">Премахни връзката с текущото изображение</button>
             <button type="button" [disabled]="busy() || originalBusy()" (click)="removeOriginal(true)" class="rounded border border-red-800 text-red-300 px-3 py-2">Изтрий оригинала навсякъде</button>
           </div>
         } @else {
-          <img [src]="item.url" [alt]="item.name" class="max-h-[78vh] max-w-full object-contain mx-auto">
-          <button type="button" [disabled]="originalBusy() || busy()" (click)="viewOriginal()" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('original')}}</button>
+          <img [src]="item.url" [alt]="item.name" class="preview-image">
+          <div class="preview-actions">
+            <button type="button" [disabled]="originalBusy() || busy()" (click)="viewOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('original')}}</button>
+            <a [href]="item.url" [download]="filename(item)" class="rounded border border-green-700 px-3 py-2">{{t('download')}}</a>
+          </div>
         }
         <section class="mt-4 border-t border-green-800 pt-3" aria-label="Запазен английски промпт">
           <h4 class="font-bold">Запазен английски промпт</h4>
-          <pre class="whitespace-pre-wrap break-words max-h-64 overflow-auto text-sm mt-2" tabindex="0">{{item.prompt}}</pre>
+          <pre class="preview-prompt text-sm mt-2" tabindex="0">{{item.prompt}}</pre>
           <p class="text-xs mt-2">БГ показва автоматичния шаблон, а не превод на запазения или ръчно редактирания текст. За редакция изберете EN в основния редактор.</p>
-          <div class="flex flex-wrap gap-3 mt-3">
+          <div class="preview-actions">
             <button type="button" [disabled]="generating()" (click)="reuse.emit(item)" class="rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
             <button type="button" [disabled]="generating()" (click)="reusePrompt.emit(item)" class="rounded border border-green-700 px-3 py-2">Използвай промпта с текущите настройки</button>
           </div>
@@ -174,7 +187,14 @@ export class AlbumComponent implements OnDestroy {
   }
   onViewerClick(event: MouseEvent): void {
     // Angular cancels the link default action when a listener returns false.
-    if (event.target === this.viewer.nativeElement) this.closePreview();
+    if (event.target !== this.viewer.nativeElement) return;
+    const rect = this.viewer.nativeElement.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) this.dismissPreview();
+  }
+  onViewerCancel(event: Event): void { event.preventDefault(); this.dismissPreview(); }
+  dismissPreview(): void {
+    if (this.originalPreview()) this.resetOriginal();
+    else this.closePreview();
   }
   closePreview(): void { this.resetOriginal(); this.selected.set(null); this.viewer.nativeElement.close(); }
   onPreviewClosed(): void {

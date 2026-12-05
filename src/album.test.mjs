@@ -201,7 +201,7 @@ function componentFixture() {
     fetch() { throw new Error('Album operations must not contact Worker'); }
   });
   const c = new AlbumComponent();
-  const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+  const dialog = { open: false, getBoundingClientRect: () => ({left:10,top:10,right:500,bottom:500}), showModal() { this.open = true; }, close() { this.open = false; } };
   c.viewer = { nativeElement: dialog };
   return { c, album, records, deleted, revoked, urlBlobs, questions, dialog, confirm: () => { confirmation = true; } };
 }
@@ -689,8 +689,36 @@ test('dialog click handler preserves download default action and closes only on 
   const event = { target: { href: original.url, download: original.name }, preventDefault() { assert.fail('Download must not be cancelled'); } };
   assert.equal(f.c.onViewerClick(event), undefined);
   assert.equal(f.c.originalPreview(), original); assert.equal(f.dialog.open, true); assert.equal(f.revoked.length, 0);
-  assert.equal(f.c.onViewerClick({ target: f.dialog }), undefined);
-  assert.equal(f.dialog.open, false); assert.deepEqual(f.revoked, ['blob:2']);
+  assert.equal(f.c.onViewerClick({ target: f.dialog, clientX:0, clientY:0 }), undefined);
+  assert.equal(f.dialog.open, true); assert.equal(f.c.originalPreview(), null); assert.equal(f.c.selected().id, 'result'); assert.deepEqual(f.revoked, ['blob:2']);
+});
+
+for (const action of ['x','escape','backdrop']) test(`NOS-20 ${action} returns from original to the same result, then to album`, async () => {
+  const f=originalPreviewFixture();await f.c.refresh();f.c.openPreview(f.c.items()[0]);await f.c.viewOriginal();
+  const result=f.c.selected();let prevented=0;
+  const dismiss=()=>{
+    if(action==='x')f.c.dismissPreview();
+    if(action==='escape')f.c.onViewerCancel({preventDefault(){prevented++;}});
+    if(action==='backdrop')f.c.onViewerClick({target:f.dialog,clientX:0,clientY:0});
+  };
+  dismiss();assert.equal(f.c.originalPreview(),null);assert.equal(f.c.selected(),result);assert.equal(f.dialog.open,true);
+  assert.deepEqual(f.revoked,['blob:2']);
+  dismiss();assert.equal(f.c.selected(),null);assert.equal(f.dialog.open,false);
+  if(action==='escape')assert.equal(prevented,2);
+});
+
+test('NOS-20 dialog padding and internal controls preserve preview; prompt reuse still closes the entire viewer',async()=>{
+  const f=originalPreviewFixture();await f.c.refresh();f.c.openPreview(f.c.items()[0]);await f.c.viewOriginal();
+  f.c.onViewerClick({target:f.dialog,clientX:20,clientY:20});assert.ok(f.c.originalPreview());
+  f.c.onViewerClick({target:{tagName:'BUTTON'},clientX:0,clientY:0});assert.ok(f.c.originalPreview());
+  f.c.closePreview();assert.equal(f.dialog.open,false);assert.equal(f.c.selected(),null);
+  assert.deepEqual(f.revoked,['blob:2']);
+});
+
+test('NOS-20 original dismissal retains Bulgarian navigation and current result in either interface input',async()=>{
+  const f=originalPreviewFixture();await f.c.refresh();f.c.openPreview(f.c.items()[0]);await f.c.viewOriginal();
+  f.c.language.set('en');f.c.onViewerCancel({preventDefault(){}});
+  assert.equal(f.c.previewTitle(),'Result');assert.equal(f.c.selected().id,'result');assert.equal(f.c.t('original'),'Преглед на оригинала');
 });
 
 test('original title uses result name in Bulgarian and returns to result title', async () => {
@@ -701,7 +729,7 @@ test('original title uses result name in Bulgarian and returns to result title',
   f.c.language.set('en'); assert.equal(f.c.previewTitle(), 'Преглед на оригинала. Знаменосец 007');
   f.c.resetOriginal(); assert.equal(f.c.previewTitle(), 'Знаменосец 007');
   assert.ok(componentSource.includes('[attr.aria-label]="previewTitle()"'));
-  assert.ok(componentSource.includes('<h3>{{previewTitle()}}</h3>'));
+  assert.match(componentSource, /<h3[^>]*>\{\{previewTitle\(\)\}\}<\/h3>/);
 });
 
 test('album exposes complete saved prompt as text-only and two independent reuse actions', async () => {
