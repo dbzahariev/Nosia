@@ -18,7 +18,7 @@ function load(source, angular, globals = {}) {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true
   } }).outputText;
   const exports = {};
-  vm.runInNewContext(js, { exports, Blob, signal, Error, Date, ...globals,
+  vm.runInNewContext(js, { exports, Blob, crypto, AbortController, signal, Error, Date, ...globals,
     require: name => name === '@angular/core' ? {
       Injectable: () => value => value, Component: () => value => value,
       ViewChild: () => () => {}, signal, input: signal, output: () => ({ emit() {} }), effect() {}, ...angular
@@ -34,7 +34,7 @@ function indexedDatabase() {
   const connections = [];
   const api = {
     open(name, version) {
-      assert.equal(name, 'nosia-album'); assert.equal(version, 2);
+      assert.equal(name, 'nosia-album'); assert.equal(version, 3);
       const request = {};
       setImmediate(() => {
         if (state.failOpen) { request.error = new Error('Storage unavailable'); request.onerror(); return; }
@@ -50,7 +50,8 @@ function indexedDatabase() {
                 const req = {};
                 jobs.push(() => {
                   try {
-                    if (mode === 'readwrite' && ['put', 'add', 'delete'].includes(operation) && state.failWrite) {
+                    if (mode === 'readwrite' && ['put', 'add', 'delete'].includes(operation) &&
+                        (state.failWrite || state.failStore === name)) {
                       state.failWrite = false; throw new Error('QuotaExceededError');
                     }
                     const store = local.get(name);
@@ -58,7 +59,7 @@ function indexedDatabase() {
                     if (operation === 'getAll') req.result = structuredClone([...store.values()]);
                     if (operation === 'delete') store.delete(key);
                     if (operation === 'add' || operation === 'put') {
-                      const id = name === 'images' ? value.id : value.key;
+                      const id = name === 'meta' ? value.key : value.id;
                       if (operation === 'add' && store.has(id)) throw new Error('ConstraintError');
                       if (name === 'images' && (state.uniqueNames || newIndex) && value.nameKey !== undefined &&
                           [...store.values()].some(record => record.id !== id && record.nameKey === value.nameKey)) throw new Error('ConstraintError');
@@ -100,10 +101,11 @@ function indexedDatabase() {
         };
         connections.push(db); request.result = db;
         if (state.version < version) {
-          const upgrade = db.transaction(['images', 'meta'], 'versionchange');
+          const previousStores = structuredClone(state.stores);
+          const upgrade = db.transaction(['images', 'meta', 'originals'], 'versionchange');
           request.transaction = upgrade;
           upgrade.oncomplete = () => { state.version = version; request.onsuccess(); };
-          upgrade.onabort = () => { request.error = upgrade.error; request.onerror(); };
+          upgrade.onabort = () => { state.stores = previousStores; request.error = upgrade.error; request.onerror(); };
           request.onupgradeneeded({ oldVersion: state.version });
         } else request.onsuccess();
       });
@@ -162,7 +164,7 @@ test('rename/delete are local, preserve image bytes/sequence, and newest records
   await assert.rejects(album.rename(first.id, 'x'.repeat(121)));
   await album.delete(second.id); assert.equal(await album.get(second.id), undefined);
   assert.equal((await album.getAll()).length, 1);
-  assert.equal([...f.state.stores.keys()].sort().join(','), 'images,meta', 'No AI counters or quota stores');
+  assert.equal([...f.state.stores.keys()].sort().join(','), 'images,meta,originals', 'No AI counters or quota stores');
 });
 
 for (const failure of ['failWrite', 'failCommit']) test(`${failure} rolls back image and sequence, and errors can be retried`, async () => {
@@ -186,7 +188,7 @@ test('separate browser/origin databases have independent numbering', async () =>
 });
 
 function componentFixture() {
-  const records = []; const deleted = []; const revoked = []; let confirmation = false; let nextUrl = 0;
+  const records = []; const deleted = []; const revoked = []; const urlBlobs = []; let confirmation = false; let nextUrl = 0;
   const album = {
     revision: signal(0), getAll: async () => records,
     delete: async id => { deleted.push(id); records.splice(records.findIndex(r => r.id === id), 1); },
@@ -194,21 +196,21 @@ function componentFixture() {
   };
   const { AlbumComponent } = load(componentSource, { inject: () => album }, {
     confirm: () => confirmation,
-    URL: { createObjectURL: () => 'blob:' + (++nextUrl), revokeObjectURL: url => revoked.push(url) },
+    URL: { createObjectURL: blob => { urlBlobs.push(blob); return 'blob:' + (++nextUrl); }, revokeObjectURL: url => revoked.push(url) },
     fetch() { throw new Error('Album operations must not contact Worker'); }
   });
   const c = new AlbumComponent();
   const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
   c.viewer = { nativeElement: dialog };
-  return { c, album, records, deleted, revoked, dialog, confirm: () => { confirmation = true; } };
+  return { c, album, records, deleted, revoked, urlBlobs, dialog, confirm: () => { confirmation = true; } };
 }
 
 test('album reuse button has BG/EN labels, emits the selected record, and does not write storage', async () => {
   const f = componentFixture(), events = [];
   const record = { ...draft('reuse-one'), name: 'Saved', mimeType: 'image/webp' };
   f.records.push(record); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
-  assert.equal(f.c.t('reuse'), 'Използвай за нова генерация');
-  f.c.language.set('en'); assert.equal(f.c.t('reuse'), 'Use for new generation');
+  assert.equal(f.c.t('reuse'), 'Възстанови промпта и настройките');
+  f.c.language.set('en'); assert.equal(f.c.t('reuse'), 'Restore prompt and settings');
   f.c.reuse.emit = item => events.push(item);
   f.c.reuse.emit(f.c.selected());
   assert.equal(events[0].id, record.id); assert.equal(events[0].prompt, record.prompt);
@@ -325,7 +327,7 @@ test('failed legacy upgrade rolls back names and metadata and can be safely retr
   await assert.rejects(f.create().getAll()); assert.equal(f.state.version, 1);
   assert.equal(f.state.stores.get('images').get('old-two').name, ' МОЯТ ГЕРОЙ ');
   assert.equal(f.state.stores.get('meta').get('sequence').value, 20);
-  assert.equal((await f.create().getAll()).length, 3); assert.equal(f.state.version, 2);
+  assert.equal((await f.create().getAll()).length, 3); assert.equal(f.state.version, 3);
 });
 
 test('UI reports the dedicated duplicate-name message in BG/EN and keeps the rename draft', async () => {
@@ -336,4 +338,190 @@ test('UI reports the dedicated duplicate-name message in BG/EN and keeps the ren
   assert.equal(f.c.t('nameConflict'), 'Вече съществува изображение с това име.');
   f.c.language.set('en'); assert.equal(f.c.t('nameConflict'), 'An image with this name already exists.');
   f.album.rename = async () => {}; await f.c.rename('one'); assert.equal(f.c.nameConflict(), false);
+});
+
+const original = (bytes = 'full resolution original', name = 'photo.jpg') => ({
+  image: new Blob([bytes], { type: 'image/jpeg' }), name
+});
+
+test('schema 3 preserves v2 records, blobs, names, metadata and sequence without inventing originals', async () => {
+  const f = indexedDatabase(); f.state.version = 2; f.state.uniqueNames = true;
+  const old = { ...draft('v2'), name: 'Запазено име', nameKey: 'запазено име', number: 12, mimeType: 'image/webp' };
+  f.state.stores.set('images', new Map([[old.id, structuredClone(old)]]));
+  f.state.stores.set('meta', new Map([['sequence', { key: 'sequence', value: 30 }]]));
+  const album = f.create(), actual = await album.get(old.id);
+  assert.deepEqual(actual, old); assert.equal(await actual.image.text(), await old.image.text());
+  assert.equal(actual.originalId, undefined); assert.equal(f.state.stores.get('originals').size, 0);
+  assert.equal((await album.add(draft())).number, 31);
+});
+
+test('original bytes, MIME and name survive reopen; content hashes deduplicate across tabs, not filenames', async () => {
+  const f = indexedDatabase(), album = f.create();
+  const input = original();
+  const [a, b] = await Promise.all([
+    album.add({ ...draft(), original: input }),
+    f.create().add({ ...draft(), original: original(undefined, 'renamed.jpg') })
+  ]);
+  assert.equal(a.originalId, b.originalId); assert.match(a.originalId, /^[0-9a-f]{64}$/);
+  const c = await album.add({ ...draft(), original: original('different bytes') });
+  assert.notEqual(c.originalId, a.originalId); assert.equal(f.state.stores.get('originals').size, 2);
+  const restored = await f.create().getOriginal(a.originalId);
+  assert.equal(await restored.image.text(), await input.image.text());
+  assert.equal(restored.mimeType, 'image/jpeg'); assert.equal(restored.name, 'photo.jpg');
+  assert.equal((await f.create().get(a.id)).originalId, a.originalId);
+  assert.equal(a.original, undefined);
+});
+
+test('shared original is retained until final deletion, including concurrent deletes', async () => {
+  const f = indexedDatabase(), album = f.create();
+  const a = await album.add({ ...draft(), original: original() });
+  const b = await album.add({ ...draft(), original: original() });
+  const c = await album.add({ ...draft(), original: original() });
+  await album.delete(a.id); assert.ok(await album.getOriginal(a.originalId));
+  await Promise.all([album.delete(b.id), f.create().delete(c.id)]);
+  assert.equal(await album.getOriginal(a.originalId), undefined);
+  await album.delete('missing');
+});
+
+for (const failure of ['failWrite', 'failCommit']) test(`original/result/sequence rollback on ${failure}; deletion also rolls back`, async () => {
+  const f = indexedDatabase(), album = f.create(); await album.getAll(); f.state[failure] = true;
+  await assert.rejects(album.add({ ...draft(), original: original() }));
+  assert.equal(f.state.stores.get('originals').size, 0); assert.equal((await album.getAll()).length, 0);
+  assert.equal(f.state.stores.get('meta').size, 0);
+  const saved = await album.add({ ...draft(), original: original() }); assert.equal(saved.number, 1);
+  f.state[failure] = true; await assert.rejects(album.delete(saved.id));
+  assert.ok(await album.get(saved.id)); assert.ok(await album.getOriginal(saved.originalId));
+});
+
+test('duplicate request delivery cannot create an orphan original with different input', async () => {
+  const f = indexedDatabase(), album = f.create(), input = draft();
+  const a = await album.add({ ...input, original: original() });
+  const b = await album.add({ ...input, original: original('changed') });
+  assert.equal(a.originalId, b.originalId); assert.equal(f.state.stores.get('originals').size, 1);
+});
+
+for (const store of ['images', 'meta', 'originals']) test(`failure writing ${store} rolls back every store`, async () => {
+  const f = indexedDatabase(), album = f.create(); await album.getAll(); f.state.failStore = store;
+  await assert.rejects(album.add({ ...draft(), original: original() }));
+  for (const name of ['images', 'meta', 'originals']) assert.equal(f.state.stores.get(name).size, 0);
+});
+
+test('failed v2 to v3 migration preserves schema and records and retries safely', async () => {
+  const f = indexedDatabase(); f.state.version = 2; f.state.uniqueNames = true;
+  const old = { ...draft('old-v2'), number: 8, name: 'Saved', nameKey: 'saved' };
+  f.state.stores.set('images', new Map([[old.id, structuredClone(old)]]));
+  f.state.stores.set('meta', new Map([['sequence', { key: 'sequence', value: 8 }]]));
+  f.state.failUpgrade = true; const album = f.create(); await assert.rejects(album.getAll());
+  assert.equal(f.state.version, 2); assert.equal(f.state.stores.has('originals'), false);
+  assert.deepEqual(f.state.stores.get('images').get(old.id), old);
+  assert.equal((await album.getAll()).length, 1); assert.equal(f.state.version, 3);
+  assert.equal((await album.add(draft())).number, 9);
+});
+
+function originalPreviewFixture() {
+  const f = componentFixture();
+  f.records.push({ ...draft('result'), originalId: 'original', name: 'Result', mimeType: 'image/webp' });
+  const original = { id: 'original', ...{ image: new Blob(['actual original'], { type: 'image/jpeg' }), name: 'input.jpg', mimeType: 'image/jpeg' } };
+  f.album.getOriginal = async id => { assert.equal(id, original.id); return original; };
+  return { ...f, original };
+}
+
+test('original preview/download uses original bytes and filename; returning/closing releases URLs', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  await f.c.viewOriginal();
+  assert.equal(await f.c.originalPreview().image.text(), 'actual original');
+  assert.equal(f.c.originalPreview().name, 'input.jpg');
+  assert.equal(f.urlBlobs[1], f.original.image, 'Download URL is backed by the unmodified original Blob');
+  assert.notEqual(f.c.originalPreview().url, f.c.selected().url);
+  assert.ok(componentSource.includes('[download]="original.name"'));
+  f.c.resetOriginal(); assert.deepEqual(f.revoked, ['blob:2']); assert.equal(f.c.selected().id, 'result');
+  await f.c.viewOriginal(); f.c.closePreview(); assert.deepEqual(f.revoked, ['blob:2', 'blob:3']);
+  assert.equal(f.c.selected(), null); f.c.ngOnDestroy(); assert.deepEqual(f.revoked, ['blob:2', 'blob:3', 'blob:1']);
+});
+
+for (const failure of ['legacy', 'missing', 'invalid', 'storage']) test(`original ${failure} preserves selected result without fallback`, async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  if (failure === 'legacy') f.c.selected().originalId = undefined;
+  f.album.getOriginal = async () => {
+    if (failure === 'legacy') assert.fail('Legacy record must not fetch');
+    if (failure === 'storage') throw new Error('Storage failed');
+    return failure === 'missing' ? undefined : { ...f.original, image: null };
+  };
+  await f.c.viewOriginal();
+  assert.equal(f.c.originalPreview(), null); assert.equal(f.c.selected().id, 'result');
+  assert.ok(f.c.originalMessage()); assert.equal(f.revoked.length, 0); assert.equal(f.dialog.open, true);
+});
+
+for (const action of ['switch', 'close', 'destroy', 'back']) test(`late original response after ${action} is ignored without creating URLs`, async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  let finish; f.album.getOriginal = () => new Promise(resolve => { finish = resolve; });
+  const work = f.c.viewOriginal();
+  if (action === 'switch') f.c.openPreview({ ...f.c.items()[0], id: 'other' });
+  if (action === 'close') f.c.closePreview();
+  if (action === 'destroy') f.c.ngOnDestroy();
+  if (action === 'back') f.c.resetOriginal();
+  finish(f.original); await work;
+  assert.equal(f.c.originalPreview(), null); assert.equal(f.c.originalBusy(), false);
+  assert.equal(f.revoked.filter(url => url !== 'blob:1').length, 0);
+});
+
+test('original reuse is blocked while generating; closing cancels in-flight reuse and ignores completion', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  let request; f.c.useOriginal.emit = value => { request = value; };
+  f.c.generating.set(true); f.c.reuseOriginal(); assert.equal(request, undefined);
+  f.c.generating.set(false); f.c.reuseOriginal(); assert.equal(request.original.name, 'input.jpg');
+  assert.equal(request.isCurrent(), true); f.c.closePreview();
+  assert.equal(request.signal.aborted, true); assert.equal(request.isCurrent(), false);
+  request.done('late'); assert.equal(f.c.originalMessage(), '');
+});
+
+test('unreadable original returns to result and releases original URL', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  f.c.originalImageFailed(); assert.equal(f.c.originalPreview(), null); assert.equal(f.c.selected().id, 'result');
+  assert.ok(f.c.originalMessage()); assert.deepEqual(f.revoked, ['blob:2']);
+});
+
+test('native close releases original; an old close event cannot clear a reopened preview', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  f.dialog.close(); f.c.onPreviewClosed(); assert.equal(f.c.selected(), null); assert.deepEqual(f.revoked, ['blob:2']);
+  f.c.openPreview(f.c.items()[0]); f.c.onPreviewClosed(); assert.equal(f.c.selected().id, 'result');
+});
+
+test('dialog click handler preserves download default action and closes only on backdrop', async () => {
+  const f = originalPreviewFixture(); await f.c.refresh(); f.c.openPreview(f.c.items()[0]); await f.c.viewOriginal();
+  const original = f.c.originalPreview();
+  // Angular interprets a false listener result as preventDefault, including bubbled clicks.
+  const listener = componentSource.match(/\(click\)="(onViewerClick\(\$event\))"/);
+  assert.ok(listener, 'Dialog must use the void handler rather than a false-producing && expression');
+  const event = { target: { href: original.url, download: original.name }, preventDefault() { assert.fail('Download must not be cancelled'); } };
+  assert.equal(f.c.onViewerClick(event), undefined);
+  assert.equal(f.c.originalPreview(), original); assert.equal(f.dialog.open, true); assert.equal(f.revoked.length, 0);
+  assert.equal(f.c.onViewerClick({ target: f.dialog }), undefined);
+  assert.equal(f.dialog.open, false); assert.deepEqual(f.revoked, ['blob:2']);
+});
+
+test('original title uses result name in Bulgarian and returns to result title', async () => {
+  const f = originalPreviewFixture(); f.records[0].name = 'Знаменосец 007';
+  await f.c.refresh(); f.c.openPreview(f.c.items()[0]); assert.equal(f.c.previewTitle(), 'Знаменосец 007');
+  await f.c.viewOriginal(); assert.equal(f.c.previewTitle(), 'Преглед на оригинала. Знаменосец 007');
+  assert.notEqual(f.c.previewTitle(), f.original.name);
+  f.c.language.set('en'); assert.equal(f.c.previewTitle(), 'Преглед на оригинала. Знаменосец 007');
+  f.c.resetOriginal(); assert.equal(f.c.previewTitle(), 'Знаменосец 007');
+  assert.ok(componentSource.includes('[attr.aria-label]="previewTitle()"'));
+  assert.ok(componentSource.includes('<h3>{{previewTitle()}}</h3>'));
+});
+
+test('album exposes complete saved prompt as text-only and two independent reuse actions', async () => {
+  const f = componentFixture(), events = [];
+  const record = { ...draft('prompt-preview'), name: 'Запазено', prompt: '<script>not executable</script>\n\nFull manual EN instructions' };
+  f.records.push(record); await f.c.refresh(); f.c.openPreview(f.c.items()[0]);
+  assert.equal(f.c.selected().prompt, record.prompt);
+  assert.match(componentSource, /<pre[^>]*>\{\{item.prompt\}\}<\/pre>/);
+  assert.ok(!componentSource.includes('[innerHTML]')); assert.ok(!componentSource.includes('<textarea'));
+  assert.ok(componentSource.includes('(click)="reuse.emit(item)"'));
+  assert.ok(componentSource.includes('(click)="reusePrompt.emit(item)"'));
+  assert.ok(componentSource.includes('[disabled]="generating()"'));
+  assert.equal(f.c.t('reuse'), 'Възстанови промпта и настройките');
+  f.c.reusePrompt.emit = value => events.push(value); f.c.reusePrompt.emit(f.c.selected());
+  assert.equal(events[0].prompt, record.prompt); assert.equal(f.records[0], record); assert.equal(f.deleted.length, 0);
 });
