@@ -2,7 +2,7 @@ import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-
 import { Component, signal, OnDestroy, isDevMode, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
-import { AlbumComponent } from './album.component';
+import { AlbumComponent, OriginalReuseRequest } from './album.component';
 import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
 type TestUser = 'test_user_dev'|'test_user_prod';
@@ -128,18 +128,19 @@ document.title = 'Nosia – v' + version;
  </div>
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
+ <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
  <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.</p>}
+ @for(warning of albumPromptWarnings(); track warning){<p role="alert" class="text-amber-300 mt-3">{{warning}}</p>}
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Начална стойност: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
  @if(albumSaveFailed() && resultUrl()){<p role="alert" class="text-amber-300 mt-3">Изображението е готово, но не беше запазено в локалния албум. Можете да го прегледате и изтеглите отгоре. Проверете свободното място и разрешенията на браузъра.</p>}
- <nosia-album #albumView [language]="interfaceLanguage" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" />
+ <nosia-album #albumView [language]="interfaceLanguage" [generating]="processing()" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" (reusePrompt)="reuseAlbumPrompt($event) && albumView.closePreview()" (useOriginal)="reuseAlbumOriginal($event)" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`
@@ -147,6 +148,34 @@ document.title = 'Nosia – v' + version;
 class App implements OnDestroy {
  readonly version = version;
  private readonly album = inject(AlbumService);
+ private originalFile?: File;
+ private pendingUpload?: { cancel: () => void };
+ private originalReuseSequence = 0;
+ async reuseAlbumOriginal(request: OriginalReuseRequest): Promise<void> {
+  const sequence = ++this.originalReuseSequence, pending = this.pending;
+  const current = () => sequence === this.originalReuseSequence && pending === this.pending && request.isCurrent();
+  try {
+   if (this.processing()) { request.done('Изчакайте текущата генерация, преди да смените снимката.'); return; }
+   const original = request.original;
+   if (this.preview()) {
+    let same = false;
+    if (this.originalFile && this.originalFile.size === original.image.size) {
+     const [a, b] = await Promise.all([this.originalFile.arrayBuffer(), original.image.arrayBuffer()]);
+     const bytes = new Uint8Array(b);
+     same = new Uint8Array(a).every((byte, index) => byte === bytes[index]);
+    }
+    if (!current()) { request.done(''); return; }
+    if (this.processing()) { request.done('Изчакайте текущата генерация, преди да смените снимката.'); return; }
+    if (!same && !confirm('Да заменя ли текущата снимка с оригинала от албума? Избраните настройки ще бъдат запазени.')) {
+     request.done('Подмяната на снимката е отказана.'); return;
+    }
+   }
+   if (!current() || this.processing()) { request.done(''); return; }
+   const file = new File([original.image], original.name, { type: original.mimeType });
+   const loaded = await this.choose(file, true, request.isCurrent, request.signal);
+   request.done(loaded === 'analysis-error' ? 'Оригиналът е зареден, но локалният анализ не завърши успешно. Настройките са запазени. Можете да опитате отново.' : loaded ? 'Оригиналът е зареден. Настройките са запазени.' : 'Оригиналът не беше зареден. Текущата снимка е запазена.');
+  } catch { request.done('Оригиналът не може да бъде зареден. Текущата снимка е запазена.'); }
+ }
  readonly albumSaveFailed = signal(false);
  readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  readonly devAdmin = isDevMode() && this.localCloud;
@@ -208,6 +237,7 @@ class App implements OnDestroy {
    const source=this.preview(),pose=this.templateUrl(),prompt=this.englishPrompt().trim();
    if(!this.localCloud||!source||!pose||this.processing())return;
    if(!prompt||prompt.length>5000){this.cloudError.set('Prompt трябва да съдържа между 1 и 5000 символа.');return;}
+   const originalFile=this.originalFile;
    const albumId=crypto.randomUUID();
    const albumMetadata:AlbumMetadata={pose,colorHex:this.colorInfo().hex,style:this.renderMode(),glasses:{mode:this.glassesMode(),detected:this.glassesStatus()},prompt,appVersion:this.version};
    const token=this.pending,templateToken=this.templateToken;
@@ -240,7 +270,7 @@ class App implements OnDestroy {
        ctx.drawImage(image,0,0);
        if(token===this.pending&&templateToken===this.templateToken){
          this.resultUrl.set(canvas.toDataURL('image/png'));this.cloudSeed.set(response.headers.get('X-Nosia-Seed')||'—');
-         try{await this.album.add({...albumMetadata,id:response.headers.get('X-Nosia-Request-Id')||albumId,image:resultBlob,generatedAt:new Date().toISOString(),seed:response.headers.get('X-Nosia-Seed')||undefined});}
+         try{await this.album.add({...albumMetadata,...(originalFile?{original:{image:originalFile,name:originalFile.name}}:{}),id:response.headers.get('X-Nosia-Request-Id')||albumId,image:resultBlob,generatedAt:new Date().toISOString(),seed:response.headers.get('X-Nosia-Seed')||undefined});}
          catch{this.albumSaveFailed.set(true);}
        }
      }finally{URL.revokeObjectURL(url);}
@@ -264,8 +294,64 @@ class App implements OnDestroy {
  promptStatus=signal('');
  reusingSettings=signal(false);
  reuseWarning=signal(false);
+ albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
- resetPrompt(){this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false):string {
+  // Read-only view for the existing generators; never apply saved settings to App.
+  const model:App=Object.create(this);
+  Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
+   glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
+  return model.defaultPrompt('en',legacyColor,legacyClothing);
+ }
+ reuseAlbumPrompt(record:AlbumRecord):boolean {
+  if(this.processing())return false;
+  const edited=this.promptEdit();
+  if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
+   !confirm('Да заменя ли незапазените редакции със запазения промпт, адаптиран към текущите настройки?'))return false;
+  const warnings:string[]=[];
+  const text=typeof record.prompt==='string'?record.prompt:'';
+  let next=text;
+  const valid=/^#[0-9a-f]{6}$/i.test(record.colorHex) && ['preserve','illustrated'].includes(record.style) &&
+   record.glasses && ['auto','yes','no'].includes(record.glasses.mode) && ['analyzing','yes','no','uncertain'].includes(record.glasses.detected);
+  if(!text.trim())warnings.push('Запазеният английски промпт липсва. Въведете текст в основния EN редактор.');
+  if(!valid)warnings.push('Запазените данни за цвят, стил или очила не се разпознават. Проверете английския промпт ръчно.');
+  if(record.pose!==this.poses[0] || this.selectedPose()!==this.poses[0])warnings.push('Позата не се поддържа за безопасна адаптация. Проверете инструкциите за позата ръчно.');
+  if(text.trim() && valid){
+   const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
+   // Recognize the exact previous color wording in existing album prompts too.
+   for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
+    const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing).split('\n\n');
+    if(text.split(candidate[4]+'\n\n'+candidate[5]).length===2){before[4]=candidate[4];before[5]=candidate[5];}
+   }
+   const uniqueColor=text.split(before[4]).length===2 && text.split(before[5]).length===2;
+   before[4]+='\n\n'+before[5];after[4]+='\n\n'+after[5];
+   const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
+   const clothing=/\b(shirts?|trousers|costumes?|garments?|clothing|clothes|outfits?|apparel|attire|uniforms?|dresses|dress|pants|jackets?|coats?|tunics?|robes?|sleeves?|fabric)\b/i;
+   const blocks=[
+    {index:1,name:'стил и очила',conflict:/\b(glasses|eyewear|spectacles|frames?|lenses|photos?|photograph\w*|illustrat\w*|realistic|redraw|render\w*)\b/i},
+    {index:4,name:'цвят на носията',conflict:/#[0-9a-f]{3,8}\b|\b(colou?rs?|hues?|shades?|black|white|gr[ae]y|yellow|orange|brown|pink|beige|cyan|magenta|gold|silver|maroon|burgundy|olive|turquoise|green|blue|red|violet|purple|navy|crimson|teal)\b/i},
+    {index:7,name:'поза',conflict:/\b(pose|limbs?|arms?|hands?|gaze|look|head|turn|raise\w*)\b/i}
+   ];
+   for(const block of blocks){
+    const conflicting=custom.some(line=>(block.conflict.test(line) || (block.index===4 && clothing.test(line))) && !(block.index===4 &&
+     /\b(flag|background|sash|vest|socks|handkerchief|shoes|embroidery)\b/i.test(line) && !clothing.test(line) && !/\b(hues?|shades?)\b/i.test(line)));
+    if(text.split(before[block.index]).length!==2 || (block.index===4 && !uniqueColor) || conflicting)
+     warnings.push('Блокът „'+block.name+'“ липсва, е променен или има противоречиви инструкции. Проверете го в основния EN редактор.');
+   }
+   // All-or-nothing: a partial adaptation must never look like a completed one.
+   if(!warnings.length)for(const block of blocks)next=next.replace(before[block.index],after[block.index]);
+  }
+  this.promptEdit.set(next);this.reuseBaseline=next;this.reusingSettings.set(true);
+  this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
+  this.promptStatus.set(warnings.length?'Промптът е зареден без адаптация. Нужна е ръчна проверка в EN.':'Промптът е адаптиран към текущите настройки.');
+  this.promptOpen.set(true);
+  queueMicrotask(()=>{
+   const editor=document.getElementById('prompt-editor');
+   editor?.scrollIntoView({behavior:'smooth',block:'center'});editor?.focus({preventScroll:true});
+  });
+  return true;
+ }
  reuseAlbumSettings(record:AlbumRecord):boolean {
   if(this.processing())return false;
   if(!/^#[0-9a-f]{6}$/i.test(record.colorHex) || !this.poses.includes(record.pose) || record.pose!==this.poses[0]){
@@ -275,6 +361,7 @@ class App implements OnDestroy {
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
    !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
   this.color.set(record.colorHex);
+  this.albumPromptWarnings.set([]);
   this.renderMode.set(record.style);
   this.glassesMode.set(record.glasses.mode);
   this.glassesStatus.set(record.glasses.detected);
@@ -293,17 +380,22 @@ class App implements OnDestroy {
  }
  setColor(hex:string){
   if(this.color().toLowerCase()===hex.toLowerCase())return;
-  const previous=this.defaultPrompt('en');
-  const paragraph=previous.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
   const edited=this.promptEdit();
+  let previous=this.defaultPrompt('en');
+  let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
+  for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
+   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing);
+   const section=candidate.split('\n\n').slice(4,6).join('\n\n');
+   if(edited!==null && edited.split(section).length===2){previous=candidate;paragraph=section;}
+  }
   this.color.set(hex);
   if(!this.reusingSettings() || edited===null)return;
-  // Only the unchanged, known color paragraph is safe to replace. Treat custom
+  // Only the unchanged, known color section is safe to replace. Treat custom
   // color instructions conservatively rather than guessing at their meaning.
   const customLines=edited.split('\n').filter(line=>line.trim() && !previous.split('\n').includes(line));
-  const ambiguous=customLines.some(line=>/#[0-9a-f]{3,8}\b|\b(rgb|colou?r|hue|shade|shirt|trousers|costume|green|blue|red|violet|purple|navy|crimson|teal)\b/i.test(line));
-  if(edited.split(paragraph).length!==2 || ambiguous){this.reuseWarning.set(true);return;}
-  const replacement=this.defaultPrompt('en').split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
+  const ambiguous=customLines.some(line=>/#[0-9a-f]{3,8}\b|\b(rgb|colou?rs?|hues?|shades?|shirts?|trousers|costumes?|garments?|clothing|clothes|outfits?|apparel|attire|uniforms?|dresses|dress|pants|jackets?|coats?|tunics?|robes?|sleeves?|fabric|black|white|gr[ae]y|yellow|orange|brown|pink|beige|cyan|magenta|gold|silver|maroon|burgundy|olive|turquoise|green|blue|red|violet|purple|navy|crimson|teal)\b/i.test(line));
+  if(edited.split(paragraph).length!==2 || paragraph.split('\n\n').some(part=>edited.split(part).length!==2) || ambiguous){this.reuseWarning.set(true);return;}
+  const replacement=this.defaultPrompt('en').split('\n\n').slice(4,6).join('\n\n');
   const next=edited.replace(paragraph,replacement);
   if(edited===this.reuseBaseline)this.reuseBaseline=next;
   this.promptEdit.set(next);this.reuseWarning.set(false);
@@ -377,8 +469,8 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string):string {
- const color=this.colorInfo(),glasses=this.glassesInstruction(lang as 'bg'|'en');
+ defaultPrompt(lang:string,legacyColor=false,legacyClothing=false):string {
+ const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
   ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
@@ -405,11 +497,11 @@ ${identityBg} ${glasses}
 Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.
 
 Приложи избрания цвят според следните правила:
-- Риза: възпроизведи точно избрания основен цвят.
+- Риза: ${legacyClothing?'възпроизведи точно избрания основен цвят.':'избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.'}
 - Панталон: използвай същия нюанс като ризата, но малко по-тъмен.
 - Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.
 - Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.
-- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката.
+- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката.${legacyClothing?'':' Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.'}
 
 Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.
 
@@ -438,11 +530,11 @@ Faithfully reproduce the costume from the second reference image, including:
 Use ${color.en} (${color.hex}, ${color.rgb}) as the primary costume color. Maintain the selected ${color.hueEn} hue; do not shift it to another color family.
 
 Apply the selected color according to these rules:
-- Shirt: reproduce the exact selected base color.
+- Shirt: ${legacyClothing?'reproduce the exact selected base color.':'the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.'}
 - Trousers: use the same hue as the shirt, but in a slightly darker shade.
 - Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
 - Preserve the original red embroidery and decorative patterns on both garments.
-- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged.${legacyClothing?'':' These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.'}
 
 Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
 
@@ -623,7 +715,7 @@ Show the entire character, including the complete flag and traditional footwear,
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
- colorInfo(){
+ colorInfo(legacy=false){
   const hex=this.color().replace('#','');
   const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
   const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
@@ -631,22 +723,37 @@ Show the entire character, including the complete flag and traditional footwear,
   let h=0;
   if(delta){if(max===rn)h=60*(((gn-bn)/delta)%6);else if(max===gn)h=60*((bn-rn)/delta+2);else h=60*((rn-gn)/delta+4);}
   if(h<0)h+=360;
-  const l=(max+min)/2,sat=delta===0?0:delta/(1-Math.abs(2*l-1));
+  const l=(max+min)/2;
+  // Integer RGB arithmetic avoids moving exact saturation thresholds (e.g. .22)
+  // below their boundary through normalized floating-point subtraction.
+  const high=Math.max(r,g,b),low=Math.min(r,g,b);
+  const sat=legacy?(delta===0?0:delta/(1-Math.abs(2*l-1))):high===low?0:(high-low)/(255-Math.abs(high+low-255));
   let hueBg='зелено',hueEn='green';
-  if(h<15||h>=345){hueBg='червено';hueEn='red';}
+  if(h<15||h>=330){hueBg='червено';hueEn='red';}
   else if(h< 40){hueBg='оранжево';hueEn='orange';}
   else if(h<65){hueBg='жълто';hueEn='yellow';}
+  else if(h<90){hueBg='жълто-зелено';hueEn='yellow-green';}
   else if(h<165){hueBg='зелено';hueEn='green';}
   else if(h<195){hueBg='тюркоазено';hueEn='teal';}
   else if(h<255){hueBg='синьо';hueEn='blue';}
   else if(h<285){hueBg='виолетово';hueEn='violet';}
   else if(h<330){hueBg='пурпурно';hueEn='magenta';}
   else{hueBg='червено';hueEn='red';}
-  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':'средно';
-  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':'medium';
-  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:sat>.78?'наситено и ярко '+hueBg:'меко наситено '+hueBg;
-  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:sat>.78?'vivid and highly saturated '+hueEn:'softly saturated '+hueEn;
+  // Compatibility is read-only: old wording is used solely to recognize saved text.
+  if(legacy && h>=65 && h<90){hueBg='зелено';hueEn='green';}
+  // HSL lightness .5 includes vivid spectral colors; high RGB value distinguishes
+  // them from dark saturated colors. Hue intervals are lower-inclusive.
+  const bright=!legacy && sat>=.78 && max>=.8 && l>=.38 && l<=.65;
+  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':bright?'ярко':'средно';
+  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':bright?'bright':'medium';
+  const highly=legacy?sat>.78:sat>=.78;
+  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:highly?(legacy?'наситено и ярко ':'силно наситено ')+hueBg:'меко наситено '+hueBg;
+  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:highly?(legacy?'vivid and highly saturated ':'highly saturated ')+hueEn:'softly saturated '+hueEn;
   const rgb='RGB ('+r+', '+g+', '+b+')';
+  if(!legacy && delta===0){
+   hueBg=r===0?'черно':r===255?'бяло':'сиво';hueEn=r===0?'black':r===255?'white':'gray';
+   return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:r===0||r===255?hueBg:toneBg+' '+hueBg,en:r===0||r===255?hueEn:toneEn+' '+hueEn};
+  }
   return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:toneBg+' '+mutedBg,en:toneEn+' '+mutedEn};
  }
  readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
@@ -677,7 +784,7 @@ Show the entire character, including the complete flag and traditional footwear,
  this.picking.set(false); this.lens.set(null);
  }
  private pending = 0;
- private analyze(img: HTMLImageElement) {
+ private analyze(img: HTMLImageElement, preserveSettings = false) {
  const canvas = document.createElement('canvas');
  const scale = Math.min(1, 180 / Math.max(img.naturalWidth,img.naturalHeight));
  canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
@@ -707,24 +814,60 @@ Show the entire character, including the complete flag and traditional footwear,
  const ranked=[...bins.values()].sort((a,b)=>b.score-a.score);
  const neutral=ranked.filter(v=>{const hi=Math.max(v.r,v.g,v.b)/v.n,lo=Math.min(v.r,v.g,v.b)/v.n;return hi<150 && (hi<55 || (hi-lo)/Math.max(1,hi)<.25);}).sort((a,b)=>b.n-a.n).slice(0,2);
  const colors=[...new Set([...ranked.slice(0,6),...neutral])].map(v=>'#'+[v.r,v.g,v.b].map(c=>Math.round(c/v.n).toString(16).padStart(2,'0')).join(''));
- this.palette.set(colors);if(!this.reusingSettings())this.setColor(colors[0]||'#059669');
+ this.palette.set(colors);if(!preserveSettings && !this.reusingSettings())this.setColor(colors[0]||'#059669');
  }
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
- choose(file: File | null | undefined) {
- if (!file || this.processing()) return;
- const token = ++this.pending;
- this.error.set(''); this.notice.set(false); this.picking.set(false); this.glassesStatus.set('analyzing'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
- if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return; }
- if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
+ choose(file: File | null | undefined, preserveSettings = false, isCurrent: () => boolean = () => true, signal?: AbortSignal): Promise<'loaded' | 'analysis-error' | false> {
+ if (!file || this.processing() || signal?.aborted || !isCurrent()) return Promise.resolve(false);
+ if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return Promise.resolve(false); }
+ if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return Promise.resolve(false); }
+ this.pendingUpload?.cancel();
+ // The upload owns its handle; pending belongs only to the committed input.
+ // A failed decode must leave that input's in-flight face analysis valid.
+ const token = this.pending;
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); void this.analyzeGlasses(img,token); };
- img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
- img.src = url;
+ return new Promise(resolve => {
+  let settled = false;
+  const finish = (loaded: 'loaded' | 'analysis-error' | false) => {
+   if (settled) return; settled = true;
+   img.onload = null; img.onerror = null;
+   signal?.removeEventListener('abort', upload.cancel);
+   if (!loaded) URL.revokeObjectURL(url);
+   if (this.pendingUpload === upload) this.pendingUpload = undefined;
+   resolve(loaded);
+  };
+  const upload = { cancel: () => finish(false) }; this.pendingUpload = upload;
+  signal?.addEventListener('abort', upload.cancel, { once: true });
+  img.onload = () => {
+   if (settled || this.pendingUpload !== upload || token !== this.pending || !isCurrent() || this.processing()) { finish(false); return; }
+   let replaced = false, analysisFailed = false;
+   try {
+    this.error.set(''); this.notice.set(false); this.picking.set(false);
+    this.release(); this.resultUrl.set(''); this.preview.set(url); replaced = true;
+    this.originalFile=file; this.filename.set(file.name);
+    const inputToken = ++this.pending;
+    if (!preserveSettings && !this.reusingSettings()) this.glassesMode.set('auto');
+    this.glassesStatus.set('analyzing'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
+    // Palette failure must not prevent the independent face analysis from starting.
+    try { this.analyze(img, preserveSettings); } catch { analysisFailed = true; }
+    void this.analyzeGlasses(img,inputToken);
+   } catch {
+    analysisFailed = true;
+    if (replaced) { this.glassesStatus.set('uncertain'); this.glassesMessage.set('Локалният анализ не завърши. Можете да изберете очилата ръчно.'); }
+   } finally {
+    if (analysisFailed) this.error.set(replaced ? 'Снимката е заредена, но локалният анализ не завърши успешно.' : 'Изображението не може да бъде заредено.');
+    // After replacement the active input owns the URL, even if analysis failed.
+    finish(replaced ? analysisFailed ? 'analysis-error' : 'loaded' : false);
+   }
+  };
+  img.onerror = () => { if (!settled && this.pendingUpload === upload && token === this.pending && isCurrent()) this.error.set('Изображението не може да бъде прочетено.'); finish(false); };
+  img.src = url;
+ });
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
- ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
+ clear() { if(this.processing())return; this.pendingUpload?.cancel(); this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.originalFile=undefined; this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
+ ngOnDestroy() { this.pendingUpload?.cancel(); ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);

@@ -10,7 +10,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'choose', 'analyze'].includes(node.name.getText(tree))) ||
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses'].includes(node.name.getText(tree))) ||
   (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
@@ -23,22 +23,22 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto, queueMicrotask,
+    FormData, Blob, Date, Error, crypto, queueMicrotask, performance,
     document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals
   });
   return Object.assign(new App(), {
-    version: '0.14.1', album: { add: async () => {} }, albumSaveFailed: signal(false),
+    version: '0.14.2', album: { add: async () => {} }, albumSaveFailed: signal(false),
     color: signal('#273731'), renderMode: signal('preserve'),
     glassesMode: signal('auto'), glassesStatus: signal('uncertain'),
     promptEdit: signal(null), promptStatus: signal(''), promptLang: signal('bg'), promptOpen: signal(false),
-    reusingSettings: signal(false), reuseWarning: signal(false), reuseBaseline: null,
+    reusingSettings: signal(false), reuseWarning: signal(false), albumPromptWarnings: signal([]), reuseBaseline: null,
     poses: ['templates/pose-01.png'], selectedPose: signal('templates/pose-01.png'), selectTemplate(pose) { this.templateUrl.set(pose); },
     preview: signal('original-fixture'), templateUrl: signal('templates/pose-01.png'),
     processing: signal(false), cloudError: signal(''), resultUrl: signal(''),
     cloudSeed: signal(''), elapsed: signal(0), stage: signal(''),
-    pending: 1, templateToken: 1, localCloud: true
+    originalReuseSequence: 0, pending: 1, templateToken: 1, localCloud: true
   });
 }
 
@@ -142,6 +142,7 @@ for (const mode of ['auto', 'yes', 'no']) test(`upload preserves restored eyewea
   a.resetPrompt(); a.choose({ type: 'image/png', size: 12, name: 'after-reset.png' });
   assert.equal(a.glassesMode(), 'yes', 'Resetting prompt must not lose restored eyewear during upload');
   a.reusingSettings.set(false); a.choose({ type: 'image/png', size: 12, name: 'ordinary.png' });
+  image.onload();
   assert.equal(a.glassesMode(), 'auto', 'Outside reuse the previous behavior is preserved');
 });
 
@@ -362,7 +363,7 @@ test('BG preview remains read-only, template reset and original pose selection s
 test('package and lock versions drive browser title and application header', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url)));
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url)));
-  assert.equal(pkg.version, '0.14.1'); assert.equal(lock.version, pkg.version);
+  assert.equal(pkg.version, '0.14.2'); assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(source, /const version = packageInfo\.version/);
   assert.match(source, /document\.title = 'Nosia – v' \+ version/);
@@ -398,7 +399,7 @@ test('successful generation saves the original Blob and request-time metadata ex
   assert.equal(record.colorHex,'#273731');assert.equal(record.style,'preserve');
   assert.equal(record.glasses.mode,'yes');assert.equal(record.glasses.detected,'uncertain');
   assert.equal(record.pose,'templates/pose-01.png');assert.equal(record.prompt,'Actual manually edited EN');
-  assert.equal(record.appVersion,'0.14.1');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
+  assert.equal(record.appVersion,'0.14.2');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
   assert.equal(record.image.type,'image/webp');assert.equal(await record.image.text(),'original result bytes');
   assert.equal(Object.keys(record).some(key=>/original|secret|token|key/i.test(key)),false);
   assert.ok(a.resultUrl());assert.equal(a.albumSaveFailed(),false);assert.deepEqual(revoked,['blob:fixture']);
@@ -432,5 +433,431 @@ for(const scenario of ['denied','invalid image','stale operation','interrupted u
     if(scenario==='stale operation')a.pending++;
     finish(scenario==='denied'?429:200);await work;
     assert.equal(saved.length,0);assert.equal(a.albumSaveFailed(),false);
+  });
+}
+
+for (const language of ['bg', 'en']) test(`input original is fixed at request start with ${language} prompt preview`, async () => {
+  const { a, saved, finish } = successfulGeneration();
+  const file = new File(['unmodified uploaded JPEG bytes'], 'original.jpg', { type: 'image/jpeg' });
+  a.originalFile = file; a.promptLang.set(language);
+  const submitted = a.englishPrompt(), work = a.generateCloud();
+  a.originalFile = new File(['later upload'], 'other.png', { type: 'image/png' });
+  finish(); await work;
+  assert.equal(saved.length, 1); assert.equal(saved[0].original.image, file);
+  assert.equal(await saved[0].original.image.text(), 'unmodified uploaded JPEG bytes');
+  assert.equal(saved[0].original.name, 'original.jpg'); assert.equal(saved[0].original.image.type, 'image/jpeg');
+  assert.equal(saved[0].prompt, submitted); assert.equal(a.promptLang(), language);
+  assert.equal(a.interfaceLanguage, 'bg');
+});
+
+function reuseOriginalFixture({ confirmed = true } = {}) {
+  const images = [], revoked = [], confirmations = [], analyses = [], messages = [];
+  const a = fixture({
+    File,
+    document: { getElementById: () => null, createElement: () => ({ getContext: () => ({ drawImage() {} }) }) },
+    Image: class { constructor() { images.push(this); } },
+    URL: { createObjectURL: () => 'blob:upload-' + images.length, revokeObjectURL: url => revoked.push(url) },
+    confirm: text => { confirmations.push(text); return confirmed; }
+  });
+  Object.assign(a, { error: signal(''), notice: signal(false), picking: signal(false),
+    glassesConfidence: signal(0), glassesMessage: signal(''), filename: signal('current.jpg'),
+    release: () => revoked.push(a.preview()),
+    analyze: (image, preserve) => analyses.push({ image, preserve }),
+    analyzeGlasses: async () => { a.glassesStatus.set('no'); }
+  });
+  const original = { id: 'original', image: new Blob(['original bytes'], { type: 'image/jpeg' }), name: 'input.jpg', mimeType: 'image/jpeg' };
+  const abort = new AbortController();
+  const request = { original, signal: abort.signal, isCurrent: () => !abort.signal.aborted, done: message => messages.push(message) };
+  return { a, images, revoked, confirmations, analyses, messages, request, abort };
+}
+
+for (const language of ['bg', 'en']) for (const mode of ['auto', 'yes', 'no']) test(`reuse original preserves settings and runs local analysis (${language}/${mode})`, async () => {
+  const f = reuseOriginalFixture(), { a } = f;
+  a.promptLang.set(language); a.glassesMode.set(mode); a.renderMode.set('illustrated'); a.promptEdit.set('Manual EN');
+  const pose = a.templateUrl(), color = a.color(), work = a.reuseAlbumOriginal(f.request);
+  assert.equal(f.images.length, 1); f.images[0].onload(); await work;
+  assert.equal(a.filename(), 'input.jpg'); assert.equal(await a.originalFile.text(), 'original bytes');
+  assert.equal(a.originalFile.type, 'image/jpeg'); assert.equal(a.originalFile.name, 'input.jpg');
+  assert.equal(a.promptLang(), language); assert.equal(a.interfaceLanguage, 'bg');
+  assert.equal(a.color(), color); assert.equal(a.glassesMode(), mode); assert.equal(a.renderMode(), 'illustrated');
+  assert.equal(a.promptEdit(), 'Manual EN'); assert.equal(a.templateUrl(), pose);
+  assert.equal(a.glassesStatus(), 'no'); assert.equal(f.analyses.length, 1); assert.equal(f.analyses[0].preserve, true);
+  assert.equal(f.confirmations.length, 1); assert.equal(a.processing(), false);
+});
+
+test('original replacement refusal leaves all current state and URLs unchanged', async () => {
+  const f = reuseOriginalFixture({ confirmed: false }), { a } = f;
+  const before = [a.preview(), a.filename(), a.glassesStatus(), a.pending, a.promptEdit(), a.color()];
+  await a.reuseAlbumOriginal(f.request);
+  assert.deepEqual([a.preview(), a.filename(), a.glassesStatus(), a.pending, a.promptEdit(), a.color()], before);
+  assert.equal(f.images.length, 0); assert.equal(f.revoked.length, 0); assert.equal(f.analyses.length, 0);
+});
+
+test('active generation blocks reuse and generation starting during decode prevents replacement', async () => {
+  const f = reuseOriginalFixture(), { a } = f; a.processing.set(true);
+  await a.reuseAlbumOriginal(f.request); assert.equal(f.images.length, 0); assert.equal(f.confirmations.length, 0);
+  a.processing.set(false); const before = a.preview(), work = a.reuseAlbumOriginal(f.request);
+  a.processing.set(true); f.images[0].onload(); await work;
+  assert.equal(a.preview(), before); assert.equal(f.analyses.length, 0); assert.equal(f.revoked.length, 1);
+});
+
+test('same file bytes with a different filename need no replacement confirmation', async () => {
+  const f = reuseOriginalFixture(), { a } = f;
+  a.originalFile = new File(['original bytes'], 'other-name.jpg', { type: 'image/jpeg' });
+  const work = a.reuseAlbumOriginal(f.request); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.confirmations.length, 0); f.images[0].onload(); await work;
+  assert.equal(a.filename(), 'input.jpg');
+});
+
+for (const scenario of ['abort', 'error', 'new upload']) test(`pending original upload ${scenario} releases URL and keeps current photo`, async () => {
+  const f = reuseOriginalFixture(), { a } = f, before = a.preview();
+  const work = a.reuseAlbumOriginal(f.request);
+  if (scenario === 'abort') f.abort.abort();
+  if (scenario === 'error') f.images[0].onerror();
+  if (scenario === 'new upload') {
+    const next = a.choose(new File(['new upload'], 'new.png', { type: 'image/png' }));
+    f.images[1].onerror(); await next;
+  }
+  await work; assert.equal(a.preview(), before); assert.equal(f.analyses.length, 0);
+  assert.equal(new Set(f.revoked).size, f.revoked.length); assert.ok(f.revoked.length >= 1);
+});
+
+test('preserve-settings analysis updates palette without rewriting color or manual prompt', () => {
+  const a = fixture({ document: { createElement: () => ({ getContext: () => ({
+    drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray([40, 100, 200, 255]) })
+  }) }) } });
+  a.palette = signal([]); a.promptEdit.set('Manual EN'); const before = a.color();
+  a.analyze({ naturalWidth: 1, naturalHeight: 1 }, true);
+  assert.ok(a.palette().length); assert.equal(a.color(), before); assert.equal(a.promptEdit(), 'Manual EN');
+});
+
+for (const outcome of ['abort', 'decode error', 'superseded upload error']) test(`failed reuse preserves in-flight active face analysis: ${outcome}`, async () => {
+  const f = reuseOriginalFixture(), { a } = f, activeToken = a.pending, activePreview = a.preview();
+  let finishDetector;
+  a.detector = () => new Promise(resolve => { finishDetector = resolve; });
+  // Run the actual analyzer and suspend it at the model await.
+  const analysis = Object.getPrototypeOf(a).analyzeGlasses.call(a, { naturalWidth: 10, naturalHeight: 10 }, activeToken);
+  assert.equal(a.glassesStatus(), 'analyzing');
+  const work = a.reuseAlbumOriginal(f.request);
+  assert.equal(a.pending, activeToken, 'An undecoded candidate must not invalidate the current input');
+  if (outcome === 'abort') f.abort.abort();
+  if (outcome === 'decode error') f.images[0].onerror();
+  if (outcome === 'superseded upload error') {
+    const next = a.choose(new File(['new candidate'], 'candidate.png', { type: 'image/png' }));
+    f.images[1].onerror(); await next;
+  }
+  await work;
+  finishDetector({ detect: () => ({ detections: [] }) }); await analysis;
+  assert.equal(a.pending, activeToken); assert.equal(a.preview(), activePreview);
+  assert.equal(a.glassesStatus(), 'uncertain', 'The retained input analysis must leave analyzing');
+  assert.ok(a.glassesMessage().includes('Не открих достатъчно ясни лицеви ориентири'));
+});
+
+for (const language of ['bg', 'en']) test(`synchronous palette failure settles reuse with truthful partial success (${language})`, { timeout: 1000 }, async () => {
+  const f = reuseOriginalFixture(), { a } = f;
+  a.promptLang.set(language); a.promptEdit.set('Manual EN'); const activeToken = a.pending;
+  a.analyze = () => { throw new Error('Canvas read failed'); };
+  let busy = true;
+  f.request.done = message => { busy = false; f.messages.push(message); };
+  const work = a.reuseAlbumOriginal(f.request);
+  assert.doesNotThrow(() => f.images[0].onload()); await work;
+  assert.equal(busy, false); assert.equal(a.filename(), 'input.jpg');
+  assert.equal(a.preview(), 'blob:upload-0'); assert.equal(a.pending, activeToken + 1);
+  assert.equal(await a.originalFile.text(), 'original bytes');
+  assert.equal(a.glassesStatus(), 'no', 'Independent face analysis still runs after palette failure');
+  assert.ok(a.error()); assert.equal(a.promptLang(), language); assert.equal(a.promptEdit(), 'Manual EN');
+  assert.equal(f.messages.length, 1);
+  assert.ok(f.messages[0].includes('локалният анализ'));
+  assert.ok(!f.messages[0].includes('Текущата снимка е запазена'));
+  assert.ok(!f.revoked.includes(a.preview()), 'The committed input owns its URL after partial success');
+  f.abort.abort(); assert.ok(!f.revoked.includes(a.preview()), 'Abort handler has been removed');
+  a.release(); assert.equal(f.revoked.filter(url => url === a.preview()).length, 1);
+});
+
+test('successful replacement invalidates only the old face analysis after decode', async () => {
+  const f = reuseOriginalFixture(), { a } = f, oldToken = a.pending;
+  let finishDetector; a.detector = () => new Promise(resolve => { finishDetector = resolve; });
+  const oldAnalysis = Object.getPrototypeOf(a).analyzeGlasses.call(a, { naturalWidth: 10, naturalHeight: 10 }, oldToken);
+  const work = a.reuseAlbumOriginal(f.request); assert.equal(a.pending, oldToken);
+  f.images[0].onload(); await work; assert.equal(a.pending, oldToken + 1); assert.equal(a.glassesStatus(), 'no');
+  finishDetector({ detect() { assert.fail('Old input must not run detection after replacement'); } }); await oldAnalysis;
+  assert.equal(a.glassesStatus(), 'no');
+});
+
+test('palette exception completes the actual album callback and clears originalBusy', { timeout: 1000 }, async () => {
+  const albumSource = await readFile(new URL('./album.component.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(albumSource, { compilerOptions: {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true
+  } }).outputText;
+  const exports = {};
+  vm.runInNewContext(compiled, { exports, Blob, AbortController,
+    require: () => ({ Component: () => value => value, ViewChild: () => () => {},
+      inject: () => ({}), signal, input: signal, output: () => ({ emit() {} }), effect() {} }) });
+  const album = new exports.AlbumComponent(), f = reuseOriginalFixture();
+  album.originalPreview.set({ ...f.request.original, url: 'blob:album-original' });
+  f.a.analyze = () => { throw new Error('Canvas failed'); };
+  let work; album.useOriginal.emit = request => { work = f.a.reuseAlbumOriginal(request); };
+  album.reuseOriginal(); assert.equal(album.originalBusy(), true);
+  f.images[0].onload(); await work;
+  assert.equal(album.originalBusy(), false);
+  assert.ok(album.originalMessage().includes('Оригиналът е зареден, но локалният анализ'));
+  assert.equal(album.originalPreview().url, 'blob:album-original');
+  assert.equal(f.a.filename(), 'input.jpg');
+});
+
+const currentEyewear = [['yes','no'], ['no','yes'], ['auto','yes'], ['auto','no'], ['auto','uncertain'], ['auto','analyzing']];
+for (const language of ['bg','en']) for (const style of ['preserve','illustrated']) for (const [mode, detected] of currentEyewear) {
+  test(`album prompt uses current settings without restoring metadata (${language}/${style}/${mode}/${detected})`, () => {
+    const a = fixture(); a.renderMode.set(style === 'preserve' ? 'illustrated' : 'preserve');
+    a.glassesMode.set(mode === 'yes' ? 'no' : 'yes');
+    const record = savedSettings(a), original = structuredClone(record);
+    a.color.set('#2457A6'); a.renderMode.set(style); a.glassesMode.set(mode); a.glassesStatus.set(detected); a.promptLang.set(language);
+    a.originalFile = new File(['current input'], 'current.jpg'); const file = a.originalFile, photo = a.preview(), seed = a.cloudSeed();
+    const expected = a.defaultPrompt('en') + '\n\nKeep the expression dignified.';
+    a.album.add = () => assert.fail('Must not save'); a.selectTemplate = () => assert.fail('Must not reload pose');
+    assert.equal(a.reuseAlbumPrompt(record), true);
+    assert.equal(a.englishPrompt(), expected); assert.equal(a.albumPromptWarnings().length, 0);
+    assert.equal(a.promptLang(), language); assert.equal(a.interfaceLanguage, 'bg'); assert.equal(a.promptOpen(), true);
+    assert.equal(a.color(), '#2457A6'); assert.equal(a.renderMode(), style); assert.equal(a.glassesMode(), mode); assert.equal(a.glassesStatus(), detected);
+    assert.equal(a.preview(), photo); assert.equal(a.originalFile, file); assert.equal(a.cloudSeed(), seed);
+    assert.deepEqual(record, original); assert.equal(a.processing(), false);
+  });
+}
+
+for (const scenario of ['missing color', 'missing identity', 'missing pose', 'duplicate color', 'conflicting glasses', 'conflicting style', 'conflicting color', 'ambiguous color', 'conflicting pose', 'unsupported saved pose', 'unsupported current pose', 'invalid metadata', 'empty prompt']) {
+  test(`ambiguous saved prompt is loaded unchanged with concrete warning: ${scenario}`, () => {
+    const a = fixture(); let record = { ...savedSettings(a) };
+    const parts = record.prompt.split('\n\n');
+    if (scenario === 'missing color') record.prompt = record.prompt.replace(parts[4], 'Custom palette');
+    if (scenario === 'missing identity') record.prompt = record.prompt.replace(parts[1], 'Custom identity');
+    if (scenario === 'missing pose') record.prompt = record.prompt.replace(parts[7], 'Custom position');
+    if (scenario === 'duplicate color') record.prompt += '\n\n' + parts[4];
+    if (scenario === 'conflicting glasses') record.prompt += '\n\nRemove all eyewear.';
+    if (scenario === 'conflicting style') record.prompt += '\n\nCompletely redraw the face as an illustration.';
+    if (scenario === 'conflicting color') record.prompt += '\n\nMake the shirt crimson.';
+    if (scenario === 'ambiguous color') record.prompt += '\n\nMake it blue.';
+    if (scenario === 'conflicting pose') record.prompt += '\n\nRaise the other hand.';
+    if (scenario === 'unsupported saved pose') record.pose = 'templates/unknown.png';
+    if (scenario === 'unsupported current pose') a.selectedPose.set('templates/unknown.png');
+    if (scenario === 'invalid metadata') record.glasses = undefined;
+    if (scenario === 'empty prompt') record.prompt = '';
+    a.color.set('#B62D3B'); a.renderMode.set('illustrated');
+    assert.equal(a.reuseAlbumPrompt(record), true);
+    assert.equal(a.englishPrompt(), record.prompt, 'No partial/destructive replacements');
+    assert.ok(a.albumPromptWarnings().length > 0); assert.equal(a.color(), '#B62D3B'); assert.equal(a.renderMode(), 'illustrated');
+    assert.ok(a.promptStatus()); assert.equal(a.promptOpen(), true);
+  });
+}
+
+test('manual instructions and unrelated flag/background colors survive prompt adaptation byte-for-byte', () => {
+  const a = fixture(); const manual = '\n\nKeep the expression dignified.\nFlag colors: white, green and red.\nBackground color: #123456.';
+  const record = { ...savedSettings(a), prompt: a.defaultPrompt('en') + manual };
+  a.color.set('#7C3A99'); a.glassesMode.set('no'); a.renderMode.set('illustrated');
+  const expected = a.defaultPrompt('en') + manual;
+  a.reuseAlbumPrompt(record); assert.equal(a.englishPrompt(), expected); assert.equal(a.albumPromptWarnings().length, 0);
+});
+
+for (const language of ['bg','en']) test(`prompt-only replacement refusal and active generation preserve state (${language})`, () => {
+  let asks = 0;
+  const a = fixture({ confirm: () => { asks++; return false; } }), record = savedSettings(a);
+  a.promptLang.set(language); a.promptEdit.set('Unsaved EN');
+  const before = [a.englishPrompt(),a.color(),a.glassesMode(),a.renderMode(),a.promptLang(),a.promptOpen(),a.preview(),a.cloudSeed(),a.reuseBaseline];
+  assert.equal(a.reuseAlbumPrompt(record), false); assert.equal(asks, 1);
+  assert.deepEqual([a.englishPrompt(),a.color(),a.glassesMode(),a.renderMode(),a.promptLang(),a.promptOpen(),a.preview(),a.cloudSeed(),a.reuseBaseline], before);
+  a.processing.set(true); assert.equal(a.reuseAlbumPrompt(record), false); assert.equal(asks, 1);
+  assert.equal(a.englishPrompt(), 'Unsaved EN'); assert.equal(a.albumPromptWarnings().length, 0);
+});
+
+test('accepting prompt-only reuse opens editor and explicitly submitted request uses adapted EN with BG preview', async () => {
+  const requests = []; let confirmations = 0;
+  const a = fixture({ confirm: () => { confirmations++; return true; },
+    window: { setInterval: () => 1, clearInterval() {} },
+    fetch: async (url, options) => { requests.push(options.body.get('prompt')); return Response.json({error:'mock'}, {status:400}); }
+  });
+  const record = savedSettings(a); a.promptEdit.set('Unsaved'); a.color.set('#2457A6');
+  const expected = a.defaultPrompt('en') + '\n\nKeep the expression dignified.';
+  a.reuseAlbumPrompt(record); assert.equal(confirmations, 1); assert.equal(requests.length, 0);
+  assert.equal(a.promptLang(), 'bg'); assert.equal(a.promptOpen(), true);
+  a.cloudReference = async () => new Blob(['mock reference'], {type:'image/png'});
+  await a.generateCloud(); assert.deepEqual(requests, [expected]);
+});
+
+test('prompt-only reuse focuses the main editor after returning from preview', () => {
+  const jobs = [], calls = [];
+  const a = fixture({ queueMicrotask: job => jobs.push(job), document: { getElementById: id => {
+    assert.equal(id, 'prompt-editor'); return { scrollIntoView: () => calls.push('scroll'), focus: () => calls.push('focus') };
+  } } });
+  const record = savedSettings(a); assert.equal(a.reuseAlbumPrompt(record), true);
+  calls.push('preview closed'); jobs[0](); assert.deepEqual(calls, ['preview closed','scroll','focus']);
+  assert.equal(a.promptLang(), 'bg'); assert.equal(a.promptOpen(), true);
+});
+
+for (const instruction of ['Make the garment black.', 'Make the clothing white.', 'Use grey apparel.',
+  'Make the outfit yellow.', 'Make it brown.', 'Make the jacket orange.', 'Use pink fabric.',
+  'Keep the background white and make the garment black.']) {
+  test(`clothing/basic color conflict preserves entire saved prompt: ${instruction}`, () => {
+    const a = fixture(), record = { ...savedSettings(a) };
+    record.prompt += '\n\n' + instruction; const original = record.prompt;
+    a.color.set('#2457A6'); a.renderMode.set('illustrated'); a.glassesMode.set('no');
+    a.reuseAlbumPrompt(record);
+    assert.equal(a.englishPrompt(), original); assert.equal(record.prompt, original);
+    assert.ok(a.albumPromptWarnings().some(warning => warning.includes('цвят на носията')));
+    assert.equal(a.color(), '#2457A6'); assert.equal(a.renderMode(), 'illustrated'); assert.equal(a.glassesMode(), 'no');
+  });
+}
+
+test('expanded color detection keeps unrelated flag/background instructions eligible for adaptation', () => {
+  const a = fixture(), manual = '\n\nKeep the flag white, green and red.\nMake the background black.';
+  const record = { ...savedSettings(a), prompt: a.defaultPrompt('en') + manual };
+  a.color.set('#7C3A99'); a.renderMode.set('illustrated');
+  a.reuseAlbumPrompt(record);
+  assert.equal(a.englishPrompt(), a.defaultPrompt('en') + manual);
+  assert.equal(a.albumPromptWarnings().length, 0);
+});
+
+test('NOS-17 yellow-green regression preserves exact HEX/RGB and coherent BG/EN descriptions', () => {
+  const a = fixture(); a.color.set('#d4ff00'); const c = a.colorInfo();
+  assert.equal(c.hex, '#D4FF00'); assert.equal(c.rgb, 'RGB (212, 255, 0)');
+  assert.equal(c.hueBg, 'жълто-зелено'); assert.equal(c.hueEn, 'yellow-green');
+  assert.equal(c.bg, 'ярко силно наситено жълто-зелено');
+  assert.equal(c.en, 'bright highly saturated yellow-green');
+  for (const language of ['bg','en']) assert.ok(a.defaultPrompt(language).includes(c[language]));
+});
+
+const hexRGB = (r,g,b) => '#' + [r,g,b].map(n => n.toString(16).padStart(2,'0')).join('');
+const hueEdges = [
+  [[255,74,15],[255,75,15],[255,76,15], 'red','orange'],
+  [[255,174,15],[255,175,15],[255,176,15], 'orange','yellow'],
+  [[236,255,15],[235,255,15],[234,255,15], 'yellow','yellow-green'],
+  [[136,255,15],[135,255,15],[134,255,15], 'yellow-green','green'],
+  [[15,255,194],[15,255,195],[15,255,196], 'green','teal'],
+  [[15,196,255],[15,195,255],[15,194,255], 'teal','blue'],
+  [[74,15,255],[75,15,255],[76,15,255], 'blue','violet'],
+  [[194,15,255],[195,15,255],[196,15,255], 'violet','magenta'],
+  [[255,15,136],[255,15,135],[255,15,134], 'magenta','red']
+];
+for (const [before, edge, after, lower, upper] of hueEdges) test(`hue boundary ${lower}/${upper} is continuous and lower-inclusive`, () => {
+  const a = fixture();
+  for (const [rgb, expected] of [[before,lower],[edge,upper],[after,upper]]) {
+    a.color.set(hexRGB(...rgb)); assert.equal(a.colorInfo().hueEn, expected, rgb.join(','));
+    assert.equal(a.colorInfo().rgb, 'RGB (' + rgb.join(', ') + ')');
+  }
+});
+
+for (const [max,min,expected] of [[60,40,'muted'],[61,39,'moderately saturated'],[70,30,'moderately saturated'],
+  [71,29,'softly saturated'],[88,12,'softly saturated'],[89,11,'highly saturated'],[90,10,'highly saturated']]) {
+  test(`HSL saturation interval at max/min ${max}/${min}`, () => {
+    const a=fixture(); a.color.set(hexRGB(max-3,max,min));
+    assert.ok(a.colorInfo().en.includes(expected), a.colorInfo().en);
+    const bg={muted:'приглушено','moderately saturated':'умерено наситено','softly saturated':'меко наситено','highly saturated':'силно наситено'};
+    assert.ok(a.colorInfo().bg.includes(bg[expected]),a.colorInfo().bg);
+    assert.ok(!a.colorInfo().en.includes('bright'), 'Dark saturated colors must not be called bright');
+  });
+}
+
+test('achromatic colors have no invented hue or saturation; shorthand stays exact', () => {
+  const a=fixture();
+  for (const [hex,bg,en] of [['#000','черно','black'],['#fff','бяло','white'],['#808080','сиво','gray']]) {
+    a.color.set(hex); const c=a.colorInfo(); assert.equal(c.hueBg,bg); assert.equal(c.hueEn,en);
+    assert.ok(!/saturated|red/.test(c.en)); assert.ok(!/наситено|червено/.test(c.bg));
+  }
+  a.color.set('#df0'); assert.equal(a.colorInfo().hex,'#DDFF00'); assert.equal(a.colorInfo().rgb,'RGB (221, 255, 0)');
+  a.color.set('#ff0001'); assert.equal(a.colorInfo().hueEn,'red');
+  a.color.set('#ff0100'); assert.equal(a.colorInfo().hueEn,'red');
+});
+
+test('brightness differentiates high-value vivid colors from dark saturated and very light colors', () => {
+  const a=fixture();
+  for(const [hex,tone] of [['#AACB00','medium'],['#ABCC00','bright'],['#4A5900','very dark'],['#F5FFCC','very light']]){
+    a.color.set(hex); assert.ok(a.colorInfo().en.startsWith(tone+' '),a.colorInfo().en);
+    assert.ok(a.colorInfo().en.includes('highly saturated'));
+  }
+  for(const [hex,en,bg] of [['#FFFF00','yellow','жълто'],['#D4FF00','yellow-green','жълто-зелено'],['#00FF00','green','зелено']]){
+    a.color.set(hex); assert.equal(a.colorInfo().hueEn,en); assert.equal(a.colorInfo().hueBg,bg);
+  }
+});
+
+for (const language of ['bg','en']) test(`saved prompt color adaptation uses yellow-green description (${language})`, () => {
+  const a=fixture(), record=savedSettings(a); a.promptLang.set(language);
+  a.reuseAlbumSettings(record); a.setColor('#D4FF00');
+  assert.ok(a.englishPrompt().includes('bright highly saturated yellow-green (#D4FF00, RGB (212, 255, 0))'));
+  assert.ok(a.englishPrompt().includes('Maintain the selected yellow-green hue'));
+  assert.ok(a.englishPrompt().endsWith('Keep the expression dignified.'));
+  assert.equal(a.reuseWarning(),false); assert.equal(a.promptLang(),language); assert.equal(a.interfaceLanguage,'bg');
+  const b=fixture(); b.color.set('#D4FF00'); b.reuseAlbumPrompt(record);
+  assert.ok(b.englishPrompt().includes('bright highly saturated yellow-green')); assert.equal(b.albumPromptWarnings().length,0);
+});
+
+for (const style of ['preserve','illustrated']) for (const [hex,rgb] of [
+  ['#FF0000','RGB (255, 0, 0)'],['#212A18','RGB (33, 42, 24)'],['#FFFFFF','RGB (255, 255, 255)']]) {
+  test(`NOS-18 whole-shirt instructions: ${style} ${hex}`, () => {
+    const a=fixture(); a.color.set(hex); a.renderMode.set(style);
+    for(const lang of ['bg','en']){
+      const prompt=a.defaultPrompt(lang), old=a.defaultPrompt(lang,false,true);
+      assert.ok(prompt.includes(hex)); assert.ok(prompt.includes(rgb));
+      const blocks=prompt.split('\n\n'), oldBlocks=old.split('\n\n');
+      assert.deepEqual(blocks.filter((_,i)=>i!==5),oldBlocks.filter((_,i)=>i!==5));
+      if(lang==='en'){
+        assert.match(blocks[5],/selected HEX\/RGB color takes priority over the original base-fabric color in the second reference image/);
+        assert.match(blocks[5],/entire base fabric.*front and both sleeves/);
+        assert.match(blocks[5],/Leave no white fabric unless the selected color is white/);
+        assert.match(blocks[5],/same hue.*slightly darker shade/);
+        assert.match(blocks[5],/Preserve the original red embroidery and decorative patterns/);
+        assert.match(blocks[5],/not to embroidery, decorative elements, the flag or other accessories/);
+      }else{
+        assert.match(blocks[5],/HEX\/RGB цвят има приоритет над оригиналния цвят.*второто референтно изображение/);
+        assert.match(blocks[5],/цялата основна материя.*предницата и двата ръкава/);
+        assert.match(blocks[5],/Не оставяй бял плат, освен когато избраният цвят е бяло/);
+        assert.match(blocks[5],/същия нюанс.*малко по-тъмен/);
+        assert.match(blocks[5],/Запази оригиналната червена бродерия и декоративните шарки/);
+        assert.match(blocks[5],/а не до шевиците, декоративните елементи, знамето или останалите аксесоари/);
+      }
+    }
+  });
+}
+
+for(const legacyColor of [false,true])for(const style of ['preserve','illustrated'])for(const lang of ['bg','en']){
+  test(`NOS-18 migrates exact old clothing rules: legacyColor=${legacyColor}, ${style}, ${lang}`,()=>{
+    const a=fixture(); a.color.set('#D4FF00');a.renderMode.set(style);a.promptLang.set(lang);
+    const manual='\n\nKeep the expression dignified.';
+    const record=Object.freeze({...savedSettings(a),prompt:a.defaultPrompt('en',legacyColor,true)+manual});
+    const original=record.prompt;
+    a.reuseAlbumSettings(record);a.setColor('#FF0000');
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);assert.equal(a.reuseWarning(),false);
+    assert.equal(a.promptLang(),lang);assert.equal(a.interfaceLanguage,'bg');
+    a.reuseAlbumPrompt(record);
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);assert.equal(a.albumPromptWarnings().length,0);
+    assert.equal(a.promptLang(),lang);assert.equal(record.prompt,original);
+  });
+}
+
+for(const mutation of [p=>p.replace('both sleeves','one sleeve'),p=>p+'\n\n'+p.split('\n\n')[5],
+  p=>p+'\n\nKeep the fabric white.',p=>p+'\n\nUse pink apparel.']){
+  test('NOS-18 ambiguous clothing instructions are preserved with Bulgarian warnings',()=>{
+    const a=fixture();a.promptLang.set('bg');
+    const record={...savedSettings(a),prompt:mutation(a.defaultPrompt('en'))};
+    a.reuseAlbumSettings(record);a.setColor('#FF0000');
+    assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.reuseWarning(),true);
+    a.reuseAlbumPrompt(record);assert.equal(a.englishPrompt(),record.prompt);
+    assert.ok(a.albumPromptWarnings().some(w=>w.includes('цвят на носията')));
+    assert.equal(a.promptLang(),'bg');assert.equal(a.interfaceLanguage,'bg');
+  });
+}
+
+for (const [hex,legacy] of [['#D4FF00','Use medium vivid and highly saturated green (#D4FF00, RGB (212, 255, 0)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.'],
+ ['#FF0000','Use medium vivid and highly saturated red (#FF0000, RGB (255, 0, 0)) as the primary costume color. Maintain the selected red hue; do not shift it to another color family.']]) {
+  test(`pre-NOS-17 saved color wording remains safely adaptable: ${hex}`, () => {
+    const a=fixture(); a.color.set(hex);
+    const current=a.defaultPrompt('en').split('\n\n')[4];
+    const record={...savedSettings(a),prompt:a.defaultPrompt('en').replace(current,legacy)+'\n\nKeep the expression dignified.'};
+    const original=record.prompt;
+    a.reuseAlbumSettings(record); a.setColor('#D4FF00');
+    // Choosing the same color is intentionally a no-op; change to another color first.
+    a.setColor('#2457A6');
+    assert.equal(a.reuseWarning(),false); assert.ok(a.englishPrompt().includes(a.colorInfo().en));
+    const b=fixture(); b.color.set('#D4FF00'); b.reuseAlbumPrompt(record);
+    assert.equal(b.albumPromptWarnings().length,0);
+    assert.equal(b.englishPrompt(),b.defaultPrompt('en')+'\n\nKeep the expression dignified.');
+    assert.equal(record.prompt,original);
   });
 }
