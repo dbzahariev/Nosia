@@ -147,6 +147,7 @@ document.title = 'Nosia – v' + version;
 class App implements OnDestroy {
  readonly version = version;
  private readonly album = inject(AlbumService);
+ private originalFile?: File;
  readonly albumSaveFailed = signal(false);
  readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  readonly devAdmin = isDevMode() && this.localCloud;
@@ -208,6 +209,7 @@ class App implements OnDestroy {
    const source=this.preview(),pose=this.templateUrl(),prompt=this.englishPrompt().trim();
    if(!this.localCloud||!source||!pose||this.processing())return;
    if(!prompt||prompt.length>5000){this.cloudError.set('Prompt трябва да съдържа между 1 и 5000 символа.');return;}
+   const originalFile=this.originalFile;
    const albumId=crypto.randomUUID();
    const albumMetadata:AlbumMetadata={pose,colorHex:this.colorInfo().hex,style:this.renderMode(),glasses:{mode:this.glassesMode(),detected:this.glassesStatus()},prompt,appVersion:this.version};
    const token=this.pending,templateToken=this.templateToken;
@@ -240,7 +242,7 @@ class App implements OnDestroy {
        ctx.drawImage(image,0,0);
        if(token===this.pending&&templateToken===this.templateToken){
          this.resultUrl.set(canvas.toDataURL('image/png'));this.cloudSeed.set(response.headers.get('X-Nosia-Seed')||'—');
-         try{await this.album.add({...albumMetadata,id:response.headers.get('X-Nosia-Request-Id')||albumId,image:resultBlob,generatedAt:new Date().toISOString(),seed:response.headers.get('X-Nosia-Seed')||undefined});}
+         try{await this.album.add({...albumMetadata,...(originalFile?{original:{image:originalFile,name:originalFile.name}}:{}),id:response.headers.get('X-Nosia-Request-Id')||albumId,image:resultBlob,generatedAt:new Date().toISOString(),seed:response.headers.get('X-Nosia-Seed')||undefined});}
          catch{this.albumSaveFailed.set(true);}
        }
      }finally{URL.revokeObjectURL(url);}
@@ -719,12 +721,12 @@ Show the entire character, including the complete flag and traditional footwear,
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return; }
  const url = URL.createObjectURL(file);
  const img = new Image();
- img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.filename.set(file.name); this.analyze(img); void this.analyzeGlasses(img,token); };
+ img.onload = () => { if (token !== this.pending) { URL.revokeObjectURL(url); return; } this.release(); this.resultUrl.set(''); this.preview.set(url); this.originalFile=file; this.filename.set(file.name); this.analyze(img); void this.analyzeGlasses(img,token); };
  img.onerror = () => { URL.revokeObjectURL(url); if (token === this.pending) this.error.set('Изображението не може да бъде прочетено.'); };
  img.src = url;
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
- clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
+ clear() { if(this.processing())return; this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.originalFile=undefined; this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
  ngOnDestroy() { ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);

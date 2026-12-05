@@ -8,8 +8,10 @@ export type AlbumMetadata = {
   prompt: string;
   appVersion: string;
 };
-export type AlbumInput = AlbumMetadata & { id: string; image: Blob; generatedAt: string; seed?: string };
-export type AlbumRecord = AlbumInput & { name: string; number: number; mimeType: string; nameKey: string; originalName?: string };
+export type AlbumOriginalInput = { image: Blob; name: string };
+export type AlbumOriginal = AlbumOriginalInput & { id: string; mimeType: string };
+export type AlbumInput = AlbumMetadata & { id: string; image: Blob; generatedAt: string; seed?: string; original?: AlbumOriginalInput };
+export type AlbumRecord = Omit<AlbumInput, 'original'> & { originalId?: string; name: string; number: number; mimeType: string; nameKey: string; originalName?: string };
 
 const nameKey = (name: string): string => name.trim().toLowerCase();
 const numberedName = (number: number): string => 'Знаменосец ' + String(number).padStart(3, '0');
@@ -40,13 +42,15 @@ export class AlbumService {
 
   private open(): Promise<IDBDatabase> {
     return this.database ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('nosia-album', 2);
+      const request = indexedDB.open('nosia-album', 3);
       let blocked = false;
       request.onupgradeneeded = event => {
         if (event.oldVersion < 1) {
           request.result.createObjectStore('images', { keyPath: 'id' });
           request.result.createObjectStore('meta', { keyPath: 'key' });
         }
+        if (event.oldVersion < 3) request.result.createObjectStore('originals', { keyPath: 'id' });
+        if (event.oldVersion >= 2) return;
         const images = request.transaction!.objectStore('images');
         const existing = images.getAll();
         existing.onsuccess = () => {
@@ -85,7 +89,14 @@ export class AlbumService {
     if (!input.id || !(input.image instanceof Blob) || !input.image.type.startsWith('image/')) {
       throw new Error('Invalid album image');
     }
-    const record = await this.transaction<AlbumRecord>(['images', 'meta'], 'readwrite', (tx, done) => {
+    // Hash before opening a transaction: Web Crypto awaits must not let IDB auto-commit.
+    const original = input.original;
+    if (original && (!(original.image instanceof Blob) || !original.image.type.startsWith('image/'))) {
+      throw new Error('Invalid album original');
+    }
+    const originalId = original ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+      await original.image.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('') : undefined;
+    const record = await this.transaction<AlbumRecord>(['images', 'meta', 'originals'], 'readwrite', (tx, done) => {
       const images = tx.objectStore('images');
       const existing = images.getAll();
       existing.onsuccess = () => {
@@ -97,14 +108,22 @@ export class AlbumService {
         sequence.onsuccess = () => {
           let number = (sequence.result?.value ?? 0) + 1;
           while (names.has(nameKey(numberedName(number)))) number++;
-          // Explicit whitelist: never persist an uploaded original, credentials or UI state.
+          // Explicit whitelist: original bytes live only in the separate local store.
           const next: AlbumRecord = {
-            id: input.id, number, name: numberedName(number), nameKey: nameKey(numberedName(number)),
+            id: input.id, ...(originalId ? { originalId } : {}), number, name: numberedName(number), nameKey: nameKey(numberedName(number)),
             image: input.image, mimeType: input.image.type, generatedAt: input.generatedAt,
             pose: input.pose, colorHex: input.colorHex, style: input.style,
             glasses: { mode: input.glasses.mode, detected: input.glasses.detected },
             seed: input.seed, prompt: input.prompt, appVersion: input.appVersion
           };
+          if (original && originalId) {
+            const originals = tx.objectStore('originals');
+            const request = originals.get(originalId);
+            request.onsuccess = () => {
+              if (!request.result) originals.add({ id: originalId, image: original.image,
+                name: original.name, mimeType: original.image.type } satisfies AlbumOriginal);
+            };
+          }
           images.add(next);
           meta.put({ key: 'sequence', value: number });
           done(next);
@@ -130,6 +149,13 @@ export class AlbumService {
     });
   }
 
+  getOriginal(id: string): Promise<AlbumOriginal | undefined> {
+    return this.transaction(['originals'], 'readonly', (tx, done) => {
+      const request = tx.objectStore('originals').get(id);
+      request.onsuccess = () => done(request.result);
+    });
+  }
+
   async rename(id: string, name: string): Promise<void> {
     name = name.trim();
     if (!name || name.length > 120) throw new Error('Invalid album name');
@@ -150,9 +176,18 @@ export class AlbumService {
   }
 
   async delete(id: string): Promise<void> {
-    await this.transaction<void>(['images'], 'readwrite', (tx, done) => {
-      tx.objectStore('images').delete(id);
-      done(undefined);
+    await this.transaction<void>(['images', 'originals'], 'readwrite', (tx, done) => {
+      const images = tx.objectStore('images');
+      const request = images.getAll();
+      request.onsuccess = () => {
+        const records: AlbumRecord[] = request.result;
+        const own = records.find(record => record.id === id);
+        images.delete(id);
+        if (own?.originalId && !records.some(record => record.id !== id && record.originalId === own.originalId)) {
+          tx.objectStore('originals').delete(own.originalId);
+        }
+        done(undefined);
+      };
     });
     this.revision.update(value => value + 1);
   }

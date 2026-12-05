@@ -1,6 +1,6 @@
 {
   "name": "nosia",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "private": true,
   "scripts": {
     "test": "node --test cloudflare/worker.test.mjs cloudflare/security.test.mjs local-proxy.test.mjs proxy-security.test.mjs src/prompt.test.mjs src/album.test.mjs",

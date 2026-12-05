@@ -18,7 +18,7 @@ function load(source, angular, globals = {}) {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true
   } }).outputText;
   const exports = {};
-  vm.runInNewContext(js, { exports, Blob, signal, Error, Date, ...globals,
+  vm.runInNewContext(js, { exports, Blob, crypto, signal, Error, Date, ...globals,
     require: name => name === '@angular/core' ? {
       Injectable: () => value => value, Component: () => value => value,
       ViewChild: () => () => {}, signal, input: signal, output: () => ({ emit() {} }), effect() {}, ...angular
@@ -34,7 +34,7 @@ function indexedDatabase() {
   const connections = [];
   const api = {
     open(name, version) {
-      assert.equal(name, 'nosia-album'); assert.equal(version, 2);
+      assert.equal(name, 'nosia-album'); assert.equal(version, 3);
       const request = {};
       setImmediate(() => {
         if (state.failOpen) { request.error = new Error('Storage unavailable'); request.onerror(); return; }
@@ -50,7 +50,8 @@ function indexedDatabase() {
                 const req = {};
                 jobs.push(() => {
                   try {
-                    if (mode === 'readwrite' && ['put', 'add', 'delete'].includes(operation) && state.failWrite) {
+                    if (mode === 'readwrite' && ['put', 'add', 'delete'].includes(operation) &&
+                        (state.failWrite || state.failStore === name)) {
                       state.failWrite = false; throw new Error('QuotaExceededError');
                     }
                     const store = local.get(name);
@@ -58,7 +59,7 @@ function indexedDatabase() {
                     if (operation === 'getAll') req.result = structuredClone([...store.values()]);
                     if (operation === 'delete') store.delete(key);
                     if (operation === 'add' || operation === 'put') {
-                      const id = name === 'images' ? value.id : value.key;
+                      const id = name === 'meta' ? value.key : value.id;
                       if (operation === 'add' && store.has(id)) throw new Error('ConstraintError');
                       if (name === 'images' && (state.uniqueNames || newIndex) && value.nameKey !== undefined &&
                           [...store.values()].some(record => record.id !== id && record.nameKey === value.nameKey)) throw new Error('ConstraintError');
@@ -100,10 +101,11 @@ function indexedDatabase() {
         };
         connections.push(db); request.result = db;
         if (state.version < version) {
-          const upgrade = db.transaction(['images', 'meta'], 'versionchange');
+          const previousStores = structuredClone(state.stores);
+          const upgrade = db.transaction(['images', 'meta', 'originals'], 'versionchange');
           request.transaction = upgrade;
           upgrade.oncomplete = () => { state.version = version; request.onsuccess(); };
-          upgrade.onabort = () => { request.error = upgrade.error; request.onerror(); };
+          upgrade.onabort = () => { state.stores = previousStores; request.error = upgrade.error; request.onerror(); };
           request.onupgradeneeded({ oldVersion: state.version });
         } else request.onsuccess();
       });
@@ -162,7 +164,7 @@ test('rename/delete are local, preserve image bytes/sequence, and newest records
   await assert.rejects(album.rename(first.id, 'x'.repeat(121)));
   await album.delete(second.id); assert.equal(await album.get(second.id), undefined);
   assert.equal((await album.getAll()).length, 1);
-  assert.equal([...f.state.stores.keys()].sort().join(','), 'images,meta', 'No AI counters or quota stores');
+  assert.equal([...f.state.stores.keys()].sort().join(','), 'images,meta,originals', 'No AI counters or quota stores');
 });
 
 for (const failure of ['failWrite', 'failCommit']) test(`${failure} rolls back image and sequence, and errors can be retried`, async () => {
@@ -325,7 +327,7 @@ test('failed legacy upgrade rolls back names and metadata and can be safely retr
   await assert.rejects(f.create().getAll()); assert.equal(f.state.version, 1);
   assert.equal(f.state.stores.get('images').get('old-two').name, ' МОЯТ ГЕРОЙ ');
   assert.equal(f.state.stores.get('meta').get('sequence').value, 20);
-  assert.equal((await f.create().getAll()).length, 3); assert.equal(f.state.version, 2);
+  assert.equal((await f.create().getAll()).length, 3); assert.equal(f.state.version, 3);
 });
 
 test('UI reports the dedicated duplicate-name message in BG/EN and keeps the rename draft', async () => {
@@ -336,4 +338,82 @@ test('UI reports the dedicated duplicate-name message in BG/EN and keeps the ren
   assert.equal(f.c.t('nameConflict'), 'Вече съществува изображение с това име.');
   f.c.language.set('en'); assert.equal(f.c.t('nameConflict'), 'An image with this name already exists.');
   f.album.rename = async () => {}; await f.c.rename('one'); assert.equal(f.c.nameConflict(), false);
+});
+
+const original = (bytes = 'full resolution original', name = 'photo.jpg') => ({
+  image: new Blob([bytes], { type: 'image/jpeg' }), name
+});
+
+test('schema 3 preserves v2 records, blobs, names, metadata and sequence without inventing originals', async () => {
+  const f = indexedDatabase(); f.state.version = 2; f.state.uniqueNames = true;
+  const old = { ...draft('v2'), name: 'Запазено име', nameKey: 'запазено име', number: 12, mimeType: 'image/webp' };
+  f.state.stores.set('images', new Map([[old.id, structuredClone(old)]]));
+  f.state.stores.set('meta', new Map([['sequence', { key: 'sequence', value: 30 }]]));
+  const album = f.create(), actual = await album.get(old.id);
+  assert.deepEqual(actual, old); assert.equal(await actual.image.text(), await old.image.text());
+  assert.equal(actual.originalId, undefined); assert.equal(f.state.stores.get('originals').size, 0);
+  assert.equal((await album.add(draft())).number, 31);
+});
+
+test('original bytes, MIME and name survive reopen; content hashes deduplicate across tabs, not filenames', async () => {
+  const f = indexedDatabase(), album = f.create();
+  const input = original();
+  const [a, b] = await Promise.all([
+    album.add({ ...draft(), original: input }),
+    f.create().add({ ...draft(), original: original(undefined, 'renamed.jpg') })
+  ]);
+  assert.equal(a.originalId, b.originalId); assert.match(a.originalId, /^[0-9a-f]{64}$/);
+  const c = await album.add({ ...draft(), original: original('different bytes') });
+  assert.notEqual(c.originalId, a.originalId); assert.equal(f.state.stores.get('originals').size, 2);
+  const restored = await f.create().getOriginal(a.originalId);
+  assert.equal(await restored.image.text(), await input.image.text());
+  assert.equal(restored.mimeType, 'image/jpeg'); assert.equal(restored.name, 'photo.jpg');
+  assert.equal((await f.create().get(a.id)).originalId, a.originalId);
+  assert.equal(a.original, undefined);
+});
+
+test('shared original is retained until final deletion, including concurrent deletes', async () => {
+  const f = indexedDatabase(), album = f.create();
+  const a = await album.add({ ...draft(), original: original() });
+  const b = await album.add({ ...draft(), original: original() });
+  const c = await album.add({ ...draft(), original: original() });
+  await album.delete(a.id); assert.ok(await album.getOriginal(a.originalId));
+  await Promise.all([album.delete(b.id), f.create().delete(c.id)]);
+  assert.equal(await album.getOriginal(a.originalId), undefined);
+  await album.delete('missing');
+});
+
+for (const failure of ['failWrite', 'failCommit']) test(`original/result/sequence rollback on ${failure}; deletion also rolls back`, async () => {
+  const f = indexedDatabase(), album = f.create(); await album.getAll(); f.state[failure] = true;
+  await assert.rejects(album.add({ ...draft(), original: original() }));
+  assert.equal(f.state.stores.get('originals').size, 0); assert.equal((await album.getAll()).length, 0);
+  assert.equal(f.state.stores.get('meta').size, 0);
+  const saved = await album.add({ ...draft(), original: original() }); assert.equal(saved.number, 1);
+  f.state[failure] = true; await assert.rejects(album.delete(saved.id));
+  assert.ok(await album.get(saved.id)); assert.ok(await album.getOriginal(saved.originalId));
+});
+
+test('duplicate request delivery cannot create an orphan original with different input', async () => {
+  const f = indexedDatabase(), album = f.create(), input = draft();
+  const a = await album.add({ ...input, original: original() });
+  const b = await album.add({ ...input, original: original('changed') });
+  assert.equal(a.originalId, b.originalId); assert.equal(f.state.stores.get('originals').size, 1);
+});
+
+for (const store of ['images', 'meta', 'originals']) test(`failure writing ${store} rolls back every store`, async () => {
+  const f = indexedDatabase(), album = f.create(); await album.getAll(); f.state.failStore = store;
+  await assert.rejects(album.add({ ...draft(), original: original() }));
+  for (const name of ['images', 'meta', 'originals']) assert.equal(f.state.stores.get(name).size, 0);
+});
+
+test('failed v2 to v3 migration preserves schema and records and retries safely', async () => {
+  const f = indexedDatabase(); f.state.version = 2; f.state.uniqueNames = true;
+  const old = { ...draft('old-v2'), number: 8, name: 'Saved', nameKey: 'saved' };
+  f.state.stores.set('images', new Map([[old.id, structuredClone(old)]]));
+  f.state.stores.set('meta', new Map([['sequence', { key: 'sequence', value: 8 }]]));
+  f.state.failUpgrade = true; const album = f.create(); await assert.rejects(album.getAll());
+  assert.equal(f.state.version, 2); assert.equal(f.state.stores.has('originals'), false);
+  assert.deepEqual(f.state.stores.get('images').get(old.id), old);
+  assert.equal((await album.getAll()).length, 1); assert.equal(f.state.version, 3);
+  assert.equal((await album.add(draft())).number, 9);
 });

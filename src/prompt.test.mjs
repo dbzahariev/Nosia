@@ -29,7 +29,7 @@ function fixture(globals = {}) {
     ...globals
   });
   return Object.assign(new App(), {
-    version: '0.14.1', album: { add: async () => {} }, albumSaveFailed: signal(false),
+    version: '0.14.2', album: { add: async () => {} }, albumSaveFailed: signal(false),
     color: signal('#273731'), renderMode: signal('preserve'),
     glassesMode: signal('auto'), glassesStatus: signal('uncertain'),
     promptEdit: signal(null), promptStatus: signal(''), promptLang: signal('bg'), promptOpen: signal(false),
@@ -362,7 +362,7 @@ test('BG preview remains read-only, template reset and original pose selection s
 test('package and lock versions drive browser title and application header', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url)));
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url)));
-  assert.equal(pkg.version, '0.14.1'); assert.equal(lock.version, pkg.version);
+  assert.equal(pkg.version, '0.14.2'); assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(source, /const version = packageInfo\.version/);
   assert.match(source, /document\.title = 'Nosia – v' \+ version/);
@@ -398,7 +398,7 @@ test('successful generation saves the original Blob and request-time metadata ex
   assert.equal(record.colorHex,'#273731');assert.equal(record.style,'preserve');
   assert.equal(record.glasses.mode,'yes');assert.equal(record.glasses.detected,'uncertain');
   assert.equal(record.pose,'templates/pose-01.png');assert.equal(record.prompt,'Actual manually edited EN');
-  assert.equal(record.appVersion,'0.14.1');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
+  assert.equal(record.appVersion,'0.14.2');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
   assert.equal(record.image.type,'image/webp');assert.equal(await record.image.text(),'original result bytes');
   assert.equal(Object.keys(record).some(key=>/original|secret|token|key/i.test(key)),false);
   assert.ok(a.resultUrl());assert.equal(a.albumSaveFailed(),false);assert.deepEqual(revoked,['blob:fixture']);
@@ -434,3 +434,17 @@ for(const scenario of ['denied','invalid image','stale operation','interrupted u
     assert.equal(saved.length,0);assert.equal(a.albumSaveFailed(),false);
   });
 }
+
+for (const language of ['bg', 'en']) test(`input original is fixed at request start with ${language} prompt preview`, async () => {
+  const { a, saved, finish } = successfulGeneration();
+  const file = new File(['unmodified uploaded JPEG bytes'], 'original.jpg', { type: 'image/jpeg' });
+  a.originalFile = file; a.promptLang.set(language);
+  const submitted = a.englishPrompt(), work = a.generateCloud();
+  a.originalFile = new File(['later upload'], 'other.png', { type: 'image/png' });
+  finish(); await work;
+  assert.equal(saved.length, 1); assert.equal(saved[0].original.image, file);
+  assert.equal(await saved[0].original.image.text(), 'unmodified uploaded JPEG bytes');
+  assert.equal(saved[0].original.name, 'original.jpg'); assert.equal(saved[0].original.image.type, 'image/jpeg');
+  assert.equal(saved[0].prompt, submitted); assert.equal(a.promptLang(), language);
+  assert.equal(a.interfaceLanguage, 'bg');
+});
