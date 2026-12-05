@@ -32,6 +32,16 @@ const labels = {
 
 @Component({
   selector: 'nosia-album',
+  styles: [`
+    .album-viewer { position: fixed; inset: 0; margin: auto; box-sizing: border-box;
+      width: min(56rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
+      max-height: calc(100dvh - 2rem); overflow: auto; }
+    .preview-image { display: block; width: auto; height: auto; max-width: 100%;
+      max-height: min(42dvh, 26rem); object-fit: contain; margin-inline: auto; }
+    .preview-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+    .preview-actions > * { max-width: 100%; overflow-wrap: anywhere; }
+    .preview-prompt { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow: auto; }
+  `],
   template: `
   <section class="rounded-xl border border-green-700 bg-green-950/70 p-5 mt-7" aria-labelledby="album-title">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -68,27 +78,42 @@ const labels = {
         </article>
       }
     </div>
-    <dialog #viewer [attr.aria-label]="previewTitle()" (close)="onPreviewClosed()" (click)="onViewerClick($event)" class="max-w-[95vw] max-h-[95vh] rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
+    <dialog #viewer [attr.aria-label]="previewTitle()" (cancel)="onViewerCancel($event)" (close)="onPreviewClosed()" (click)="onViewerClick($event)" class="album-viewer rounded-xl border border-green-700 bg-[#000a03] p-4 text-green-100 backdrop:bg-black/80">
       @if(selected(); as item) {
-        <div class="flex items-center justify-between gap-4 mb-3"><h3>{{previewTitle()}}</h3>
-          <button type="button" (click)="closePreview()" class="rounded border border-green-700 px-3 py-1">{{t('close')}}</button></div>
+        <div class="flex items-center justify-between gap-4 mb-3"><h3 class="min-w-0 break-words">{{previewTitle()}}</h3>
+          <button type="button" (click)="dismissPreview()" class="shrink-0 rounded border border-green-700 px-3 py-1"><span aria-hidden="true">× </span>{{t('close')}}</button></div>
         @if(originalPreview(); as original) {
           <p class="mb-2 break-words">{{original.name}}</p>
-          <img [src]="original.url" [alt]="original.name" (error)="originalImageFailed()" class="max-h-[70vh] max-w-full object-contain mx-auto">
-          <div class="flex flex-wrap gap-3 mt-3">
+          <details class="mb-3">
+            <summary>Свързани изображения: {{originalLinks().length}}</summary>
+            <ul class="list-disc pl-5">
+              @for(link of originalLinks(); track link.id) {
+                <li>{{link.name}} @if(link.id===item.id) { <strong>(текущ запис)</strong> }</li>
+              }
+            </ul>
+          </details>
+          <img [src]="original.url" [alt]="original.name" (error)="originalImageFailed()" class="preview-image">
+          <div class="preview-actions">
             <a [href]="original.url" [download]="original.name" class="rounded border border-green-700 px-3 py-2">Изтегли оригинала</a>
-            <button type="button" [disabled]="generating() || originalBusy()" (click)="reuseOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('useOriginal')}}</button>
+            <button type="button" [disabled]="generating() || originalBusy() || busy()" (click)="reuseOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('useOriginal')}}</button>
             <button type="button" (click)="resetOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('back')}}</button>
           </div>
+          <div class="preview-actions">
+            <button type="button" [disabled]="busy() || originalBusy()" (click)="removeOriginal(false)" class="rounded border border-amber-700 text-amber-300 px-3 py-2">Премахни връзката с текущото изображение</button>
+            <button type="button" [disabled]="busy() || originalBusy()" (click)="removeOriginal(true)" class="rounded border border-red-800 text-red-300 px-3 py-2">Изтрий оригинала навсякъде</button>
+          </div>
         } @else {
-          <img [src]="item.url" [alt]="item.name" class="max-h-[78vh] max-w-full object-contain mx-auto">
-          <button type="button" [disabled]="originalBusy()" (click)="viewOriginal()" class="mt-3 rounded border border-green-700 px-3 py-2">{{t('original')}}</button>
+          <img [src]="item.url" [alt]="item.name" class="preview-image">
+          <div class="preview-actions">
+            <button type="button" [disabled]="originalBusy() || busy()" (click)="viewOriginal()" class="rounded border border-green-700 px-3 py-2">{{t('original')}}</button>
+            <a [href]="item.url" [download]="filename(item)" class="rounded border border-green-700 px-3 py-2">{{t('download')}}</a>
+          </div>
         }
         <section class="mt-4 border-t border-green-800 pt-3" aria-label="Запазен английски промпт">
           <h4 class="font-bold">Запазен английски промпт</h4>
-          <pre class="whitespace-pre-wrap break-words max-h-64 overflow-auto text-sm mt-2" tabindex="0">{{item.prompt}}</pre>
+          <pre class="preview-prompt text-sm mt-2" tabindex="0">{{item.prompt}}</pre>
           <p class="text-xs mt-2">БГ показва автоматичния шаблон, а не превод на запазения или ръчно редактирания текст. За редакция изберете EN в основния редактор.</p>
-          <div class="flex flex-wrap gap-3 mt-3">
+          <div class="preview-actions">
             <button type="button" [disabled]="generating()" (click)="reuse.emit(item)" class="rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
             <button type="button" [disabled]="generating()" (click)="reusePrompt.emit(item)" class="rounded border border-green-700 px-3 py-2">Използвай промпта с текущите настройки</button>
           </div>
@@ -107,6 +132,7 @@ export class AlbumComponent implements OnDestroy {
   readonly originalPreview = signal<(AlbumOriginal & { url: string }) | null>(null);
   readonly originalMessage = signal('');
   readonly originalBusy = signal(false);
+  readonly originalLinks = signal<AlbumRecord[]>([]);
   private originalSequence = 0;
   private reuseAbort?: AbortController;
   readonly language = input<'bg' | 'en'>('bg');
@@ -145,6 +171,11 @@ export class AlbumComponent implements OnDestroy {
         return { ...item, url };
       }));
       if (this.selected()) this.selected.set(this.items().find(item => item.id === this.selected()!.id) || null);
+      const original = this.originalPreview();
+      if (original) {
+        if (this.selected()?.originalId !== original.id) this.resetOriginal();
+        else this.originalLinks.set(records.filter(record => record.originalId === original.id));
+      }
       this.error.set(false);
     } catch { if (sequence === this.loadSequence) this.error.set(true); }
     finally { if (sequence === this.loadSequence) this.loading.set(false); }
@@ -156,7 +187,14 @@ export class AlbumComponent implements OnDestroy {
   }
   onViewerClick(event: MouseEvent): void {
     // Angular cancels the link default action when a listener returns false.
-    if (event.target === this.viewer.nativeElement) this.closePreview();
+    if (event.target !== this.viewer.nativeElement) return;
+    const rect = this.viewer.nativeElement.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) this.dismissPreview();
+  }
+  onViewerCancel(event: Event): void { event.preventDefault(); this.dismissPreview(); }
+  dismissPreview(): void {
+    if (this.originalPreview()) this.resetOriginal();
+    else this.closePreview();
   }
   closePreview(): void { this.resetOriginal(); this.selected.set(null); this.viewer.nativeElement.close(); }
   onPreviewClosed(): void {
@@ -169,37 +207,81 @@ export class AlbumComponent implements OnDestroy {
     ++this.originalSequence;
     const original = this.originalPreview();
     if (original) URL.revokeObjectURL(original.url);
-    this.originalPreview.set(null); this.originalBusy.set(false); this.originalMessage.set('');
+    this.originalPreview.set(null); this.originalLinks.set([]); this.originalBusy.set(false); this.originalMessage.set('');
   }
   originalImageFailed(): void {
     this.resetOriginal(); this.originalMessage.set('Оригиналната снимка не може да бъде прочетена.');
   }
   async viewOriginal(): Promise<void> {
+    if (this.busy()) return;
     this.resetOriginal();
     const item = this.selected(), sequence = this.originalSequence;
     if (!item) return;
     if (!item.originalId) { this.originalMessage.set('Този запис няма запазен оригинал.'); return; }
     this.originalBusy.set(true);
     try {
-      const original = await this.album.getOriginal(item.originalId);
-      if (sequence !== this.originalSequence || this.selected()?.id !== item.id) return;
+      const [original, links] = await Promise.all([
+        this.album.getOriginal(item.originalId), this.album.getOriginalLinks(item.originalId)
+      ]);
+      if (sequence !== this.originalSequence || this.selected()?.id !== item.id || this.selected()?.originalId !== item.originalId) return;
+      if (!links.some(link => link.id === item.id)) {
+        this.originalMessage.set('Връзката към оригинала е променена. Обновете албума и опитайте отново.'); return;
+      }
       if (!original || !(original.image instanceof Blob) || !original.image.size || !original.mimeType.startsWith('image/')) {
         this.originalMessage.set('Оригиналната снимка липсва или не може да бъде прочетена.'); return;
       }
       this.originalPreview.set({ ...original, url: URL.createObjectURL(original.image) });
+      this.originalLinks.set(links);
     } catch {
       if (sequence === this.originalSequence) this.originalMessage.set('Оригиналът не може да бъде зареден от локалния албум. Опитайте отново.');
     } finally { if (sequence === this.originalSequence) this.originalBusy.set(false); }
   }
   reuseOriginal(): void {
     const original = this.originalPreview(), sequence = this.originalSequence;
-    if (!original || this.generating() || this.originalBusy()) return;
+    if (!original || this.generating() || this.originalBusy() || this.busy()) return;
     this.originalBusy.set(true); this.originalMessage.set('');
     this.reuseAbort = new AbortController();
     const isCurrent = () => sequence === this.originalSequence && this.originalPreview() === original;
     this.useOriginal.emit({ original, signal: this.reuseAbort.signal, isCurrent, done: message => {
       if (isCurrent()) { this.originalBusy.set(false); this.originalMessage.set(message); }
     } });
+  }
+  async removeOriginal(everywhere: boolean): Promise<void> {
+    const original = this.originalPreview(), item = this.selected(), sequence = this.originalSequence;
+    if (!original || !item || this.busy() || this.originalBusy()) return;
+    this.busy.set(true);
+    this.originalMessage.set('');
+    const isCurrent = () => sequence === this.originalSequence && this.selected()?.id === item.id;
+    try {
+      const links = await this.album.getOriginalLinks(original.id);
+      if (!isCurrent()) return;
+      this.originalLinks.set(links);
+      if (!links.some(link => link.id === item.id)) {
+        this.resetOriginal();
+        this.originalMessage.set('Връзките са променени. Проверете актуалните данни и потвърдете отново.');
+        await this.refresh();
+        return;
+      }
+      const question = everywhere
+        ? 'Да изтрия ли оригинала навсякъде? Засегнати записи: ' + links.length + '. Генерираните изображения и настройките им ще се запазят.'
+        : 'Да премахна ли връзката с текущото изображение?' + (links.length === 1
+          ? ' Това е последната връзка. Оригиналната снимка също ще бъде изтрита.' : ' Оригиналната снимка ще остане за другите свързани записи.');
+      if (!confirm(question)) return;
+      await this.album.removeOriginal(original.id, item.id, links.map(link => link.id), everywhere);
+      if (isCurrent()) this.resetOriginal();
+      await this.refresh();
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (error instanceof Error && error.message === 'ALBUM_ORIGINAL_SCOPE_CHANGED') {
+        try {
+          const links = await this.album.getOriginalLinks(original.id);
+          if (!isCurrent()) return;
+          if (!links.some(link => link.id === item.id)) this.resetOriginal();
+          else this.originalLinks.set(links);
+        } catch { if (!isCurrent()) return; }
+        this.originalMessage.set('Връзките са променени. Операцията е прекратена. Проверете актуалните данни и потвърдете отново.');
+      } else this.originalMessage.set('Промяната не беше записана. Оригиналът и връзките са запазени. Опитайте отново.');
+    } finally { this.busy.set(false); }
   }
   beginRename(item: AlbumCard): void { this.nameConflict.set(false); this.editingId.set(item.id); this.draft.set(item.name); }
   async rename(id: string): Promise<void> {
