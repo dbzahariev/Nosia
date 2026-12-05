@@ -714,3 +714,94 @@ test('expanded color detection keeps unrelated flag/background instructions elig
   assert.equal(a.englishPrompt(), a.defaultPrompt('en') + manual);
   assert.equal(a.albumPromptWarnings().length, 0);
 });
+
+test('NOS-17 yellow-green regression preserves exact HEX/RGB and coherent BG/EN descriptions', () => {
+  const a = fixture(); a.color.set('#d4ff00'); const c = a.colorInfo();
+  assert.equal(c.hex, '#D4FF00'); assert.equal(c.rgb, 'RGB (212, 255, 0)');
+  assert.equal(c.hueBg, 'жълто-зелено'); assert.equal(c.hueEn, 'yellow-green');
+  assert.equal(c.bg, 'ярко силно наситено жълто-зелено');
+  assert.equal(c.en, 'bright highly saturated yellow-green');
+  for (const language of ['bg','en']) assert.ok(a.defaultPrompt(language).includes(c[language]));
+});
+
+const hexRGB = (r,g,b) => '#' + [r,g,b].map(n => n.toString(16).padStart(2,'0')).join('');
+const hueEdges = [
+  [[255,74,15],[255,75,15],[255,76,15], 'red','orange'],
+  [[255,174,15],[255,175,15],[255,176,15], 'orange','yellow'],
+  [[236,255,15],[235,255,15],[234,255,15], 'yellow','yellow-green'],
+  [[136,255,15],[135,255,15],[134,255,15], 'yellow-green','green'],
+  [[15,255,194],[15,255,195],[15,255,196], 'green','teal'],
+  [[15,196,255],[15,195,255],[15,194,255], 'teal','blue'],
+  [[74,15,255],[75,15,255],[76,15,255], 'blue','violet'],
+  [[194,15,255],[195,15,255],[196,15,255], 'violet','magenta'],
+  [[255,15,136],[255,15,135],[255,15,134], 'magenta','red']
+];
+for (const [before, edge, after, lower, upper] of hueEdges) test(`hue boundary ${lower}/${upper} is continuous and lower-inclusive`, () => {
+  const a = fixture();
+  for (const [rgb, expected] of [[before,lower],[edge,upper],[after,upper]]) {
+    a.color.set(hexRGB(...rgb)); assert.equal(a.colorInfo().hueEn, expected, rgb.join(','));
+    assert.equal(a.colorInfo().rgb, 'RGB (' + rgb.join(', ') + ')');
+  }
+});
+
+for (const [max,min,expected] of [[60,40,'muted'],[61,39,'moderately saturated'],[70,30,'moderately saturated'],
+  [71,29,'softly saturated'],[88,12,'softly saturated'],[89,11,'highly saturated'],[90,10,'highly saturated']]) {
+  test(`HSL saturation interval at max/min ${max}/${min}`, () => {
+    const a=fixture(); a.color.set(hexRGB(max-3,max,min));
+    assert.ok(a.colorInfo().en.includes(expected), a.colorInfo().en);
+    const bg={muted:'приглушено','moderately saturated':'умерено наситено','softly saturated':'меко наситено','highly saturated':'силно наситено'};
+    assert.ok(a.colorInfo().bg.includes(bg[expected]),a.colorInfo().bg);
+    assert.ok(!a.colorInfo().en.includes('bright'), 'Dark saturated colors must not be called bright');
+  });
+}
+
+test('achromatic colors have no invented hue or saturation; shorthand stays exact', () => {
+  const a=fixture();
+  for (const [hex,bg,en] of [['#000','черно','black'],['#fff','бяло','white'],['#808080','сиво','gray']]) {
+    a.color.set(hex); const c=a.colorInfo(); assert.equal(c.hueBg,bg); assert.equal(c.hueEn,en);
+    assert.ok(!/saturated|red/.test(c.en)); assert.ok(!/наситено|червено/.test(c.bg));
+  }
+  a.color.set('#df0'); assert.equal(a.colorInfo().hex,'#DDFF00'); assert.equal(a.colorInfo().rgb,'RGB (221, 255, 0)');
+  a.color.set('#ff0001'); assert.equal(a.colorInfo().hueEn,'red');
+  a.color.set('#ff0100'); assert.equal(a.colorInfo().hueEn,'red');
+});
+
+test('brightness differentiates high-value vivid colors from dark saturated and very light colors', () => {
+  const a=fixture();
+  for(const [hex,tone] of [['#AACB00','medium'],['#ABCC00','bright'],['#4A5900','very dark'],['#F5FFCC','very light']]){
+    a.color.set(hex); assert.ok(a.colorInfo().en.startsWith(tone+' '),a.colorInfo().en);
+    assert.ok(a.colorInfo().en.includes('highly saturated'));
+  }
+  for(const [hex,en,bg] of [['#FFFF00','yellow','жълто'],['#D4FF00','yellow-green','жълто-зелено'],['#00FF00','green','зелено']]){
+    a.color.set(hex); assert.equal(a.colorInfo().hueEn,en); assert.equal(a.colorInfo().hueBg,bg);
+  }
+});
+
+for (const language of ['bg','en']) test(`saved prompt color adaptation uses yellow-green description (${language})`, () => {
+  const a=fixture(), record=savedSettings(a); a.promptLang.set(language);
+  a.reuseAlbumSettings(record); a.setColor('#D4FF00');
+  assert.ok(a.englishPrompt().includes('bright highly saturated yellow-green (#D4FF00, RGB (212, 255, 0))'));
+  assert.ok(a.englishPrompt().includes('Maintain the selected yellow-green hue'));
+  assert.ok(a.englishPrompt().endsWith('Keep the expression dignified.'));
+  assert.equal(a.reuseWarning(),false); assert.equal(a.promptLang(),language); assert.equal(a.interfaceLanguage,'bg');
+  const b=fixture(); b.color.set('#D4FF00'); b.reuseAlbumPrompt(record);
+  assert.ok(b.englishPrompt().includes('bright highly saturated yellow-green')); assert.equal(b.albumPromptWarnings().length,0);
+});
+
+for (const [hex,legacy] of [['#D4FF00','Use medium vivid and highly saturated green (#D4FF00, RGB (212, 255, 0)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.'],
+ ['#FF0000','Use medium vivid and highly saturated red (#FF0000, RGB (255, 0, 0)) as the primary costume color. Maintain the selected red hue; do not shift it to another color family.']]) {
+  test(`pre-NOS-17 saved color wording remains safely adaptable: ${hex}`, () => {
+    const a=fixture(); a.color.set(hex);
+    const current=a.defaultPrompt('en').split('\n\n')[4];
+    const record={...savedSettings(a),prompt:a.defaultPrompt('en').replace(current,legacy)+'\n\nKeep the expression dignified.'};
+    const original=record.prompt;
+    a.reuseAlbumSettings(record); a.setColor('#D4FF00');
+    // Choosing the same color is intentionally a no-op; change to another color first.
+    a.setColor('#2457A6');
+    assert.equal(a.reuseWarning(),false); assert.ok(a.englishPrompt().includes(a.colorInfo().en));
+    const b=fixture(); b.color.set('#D4FF00'); b.reuseAlbumPrompt(record);
+    assert.equal(b.albumPromptWarnings().length,0);
+    assert.equal(b.englishPrompt(),b.defaultPrompt('en')+'\n\nKeep the expression dignified.');
+    assert.equal(record.prompt,original);
+  });
+}

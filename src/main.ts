@@ -297,12 +297,12 @@ class App implements OnDestroy {
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
  resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
- private albumPromptTemplate(record:AlbumRecord):string {
+ private albumPromptTemplate(record:AlbumRecord, legacyColor=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
   Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
    glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
-  return model.defaultPrompt('en');
+  return model.defaultPrompt('en',legacyColor);
  }
  reuseAlbumPrompt(record:AlbumRecord):boolean {
   if(this.processing())return false;
@@ -319,6 +319,9 @@ class App implements OnDestroy {
   if(record.pose!==this.poses[0] || this.selectedPose()!==this.poses[0])warnings.push('Позата не се поддържа за безопасна адаптация. Проверете инструкциите за позата ръчно.');
   if(text.trim() && valid){
    const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
+   // Recognize the exact previous color wording in existing album prompts too.
+   const legacy=this.albumPromptTemplate(record,true).split('\n\n');
+   if(!text.includes(before[4]) && text.split(legacy[4]).length===2)before[4]=legacy[4];
    const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
    const clothing=/\b(shirts?|trousers|costumes?|garments?|clothing|clothes|outfits?|apparel|attire|uniforms?|dresses|dress|pants|jackets?|coats?|tunics?|robes?|sleeves?|fabric)\b/i;
    const blocks=[
@@ -373,9 +376,12 @@ class App implements OnDestroy {
  }
  setColor(hex:string){
   if(this.color().toLowerCase()===hex.toLowerCase())return;
-  const previous=this.defaultPrompt('en');
-  const paragraph=previous.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
   const edited=this.promptEdit();
+  let previous=this.defaultPrompt('en');
+  let paragraph=previous.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
+  const legacy=this.defaultPrompt('en',true);
+  const legacyParagraph=legacy.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
+  if(edited!==null && !edited.includes(paragraph) && edited.split(legacyParagraph).length===2){previous=legacy;paragraph=legacyParagraph;}
   this.color.set(hex);
   if(!this.reusingSettings() || edited===null)return;
   // Only the unchanged, known color paragraph is safe to replace. Treat custom
@@ -457,8 +463,8 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string):string {
- const color=this.colorInfo(),glasses=this.glassesInstruction(lang as 'bg'|'en');
+ defaultPrompt(lang:string,legacyColor=false):string {
+ const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
   ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
@@ -703,7 +709,7 @@ Show the entire character, including the complete flag and traditional footwear,
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
- colorInfo(){
+ colorInfo(legacy=false){
   const hex=this.color().replace('#','');
   const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
   const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
@@ -711,22 +717,37 @@ Show the entire character, including the complete flag and traditional footwear,
   let h=0;
   if(delta){if(max===rn)h=60*(((gn-bn)/delta)%6);else if(max===gn)h=60*((bn-rn)/delta+2);else h=60*((rn-gn)/delta+4);}
   if(h<0)h+=360;
-  const l=(max+min)/2,sat=delta===0?0:delta/(1-Math.abs(2*l-1));
+  const l=(max+min)/2;
+  // Integer RGB arithmetic avoids moving exact saturation thresholds (e.g. .22)
+  // below their boundary through normalized floating-point subtraction.
+  const high=Math.max(r,g,b),low=Math.min(r,g,b);
+  const sat=legacy?(delta===0?0:delta/(1-Math.abs(2*l-1))):high===low?0:(high-low)/(255-Math.abs(high+low-255));
   let hueBg='зелено',hueEn='green';
-  if(h<15||h>=345){hueBg='червено';hueEn='red';}
+  if(h<15||h>=330){hueBg='червено';hueEn='red';}
   else if(h< 40){hueBg='оранжево';hueEn='orange';}
   else if(h<65){hueBg='жълто';hueEn='yellow';}
+  else if(h<90){hueBg='жълто-зелено';hueEn='yellow-green';}
   else if(h<165){hueBg='зелено';hueEn='green';}
   else if(h<195){hueBg='тюркоазено';hueEn='teal';}
   else if(h<255){hueBg='синьо';hueEn='blue';}
   else if(h<285){hueBg='виолетово';hueEn='violet';}
   else if(h<330){hueBg='пурпурно';hueEn='magenta';}
   else{hueBg='червено';hueEn='red';}
-  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':'средно';
-  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':'medium';
-  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:sat>.78?'наситено и ярко '+hueBg:'меко наситено '+hueBg;
-  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:sat>.78?'vivid and highly saturated '+hueEn:'softly saturated '+hueEn;
+  // Compatibility is read-only: old wording is used solely to recognize saved text.
+  if(legacy && h>=65 && h<90){hueBg='зелено';hueEn='green';}
+  // HSL lightness .5 includes vivid spectral colors; high RGB value distinguishes
+  // them from dark saturated colors. Hue intervals are lower-inclusive.
+  const bright=!legacy && sat>=.78 && max>=.8 && l>=.38 && l<=.65;
+  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':bright?'ярко':'средно';
+  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':bright?'bright':'medium';
+  const highly=legacy?sat>.78:sat>=.78;
+  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:highly?(legacy?'наситено и ярко ':'силно наситено ')+hueBg:'меко наситено '+hueBg;
+  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:highly?(legacy?'vivid and highly saturated ':'highly saturated ')+hueEn:'softly saturated '+hueEn;
   const rgb='RGB ('+r+', '+g+', '+b+')';
+  if(!legacy && delta===0){
+   hueBg=r===0?'черно':r===255?'бяло':'сиво';hueEn=r===0?'black':r===255?'white':'gray';
+   return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:r===0||r===255?hueBg:toneBg+' '+hueBg,en:r===0||r===255?hueEn:toneEn+' '+hueEn};
+  }
   return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:toneBg+' '+mutedBg,en:toneEn+' '+mutedEn};
  }
  readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
