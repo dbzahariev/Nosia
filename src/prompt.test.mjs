@@ -691,3 +691,26 @@ test('prompt-only reuse focuses the main editor after returning from preview', (
   calls.push('preview closed'); jobs[0](); assert.deepEqual(calls, ['preview closed','scroll','focus']);
   assert.equal(a.promptLang(), 'bg'); assert.equal(a.promptOpen(), true);
 });
+
+for (const instruction of ['Make the garment black.', 'Make the clothing white.', 'Use grey apparel.',
+  'Make the outfit yellow.', 'Make it brown.', 'Make the jacket orange.', 'Use pink fabric.',
+  'Keep the background white and make the garment black.']) {
+  test(`clothing/basic color conflict preserves entire saved prompt: ${instruction}`, () => {
+    const a = fixture(), record = { ...savedSettings(a) };
+    record.prompt += '\n\n' + instruction; const original = record.prompt;
+    a.color.set('#2457A6'); a.renderMode.set('illustrated'); a.glassesMode.set('no');
+    a.reuseAlbumPrompt(record);
+    assert.equal(a.englishPrompt(), original); assert.equal(record.prompt, original);
+    assert.ok(a.albumPromptWarnings().some(warning => warning.includes('цвят на носията')));
+    assert.equal(a.color(), '#2457A6'); assert.equal(a.renderMode(), 'illustrated'); assert.equal(a.glassesMode(), 'no');
+  });
+}
+
+test('expanded color detection keeps unrelated flag/background instructions eligible for adaptation', () => {
+  const a = fixture(), manual = '\n\nKeep the flag white, green and red.\nMake the background black.';
+  const record = { ...savedSettings(a), prompt: a.defaultPrompt('en') + manual };
+  a.color.set('#7C3A99'); a.renderMode.set('illustrated');
+  a.reuseAlbumPrompt(record);
+  assert.equal(a.englishPrompt(), a.defaultPrompt('en') + manual);
+  assert.equal(a.albumPromptWarnings().length, 0);
+});

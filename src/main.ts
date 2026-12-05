@@ -320,14 +320,15 @@ class App implements OnDestroy {
   if(text.trim() && valid){
    const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
    const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
+   const clothing=/\b(shirts?|trousers|costumes?|garments?|clothing|clothes|outfits?|apparel|attire|uniforms?|dresses|dress|pants|jackets?|coats?|tunics?|robes?|sleeves?|fabric)\b/i;
    const blocks=[
     {index:1,name:'стил и очила',conflict:/\b(glasses|eyewear|spectacles|frames?|lenses|photos?|photograph\w*|illustrat\w*|realistic|redraw|render\w*)\b/i},
-    {index:4,name:'цвят на носията',conflict:/#[0-9a-f]{3,8}\b|\b(shirt|trousers|costume|colou?r|hue|shade|green|blue|red|violet|purple|navy|crimson|teal)\b/i},
+    {index:4,name:'цвят на носията',conflict:/#[0-9a-f]{3,8}\b|\b(colou?rs?|hues?|shades?|black|white|gr[ae]y|yellow|orange|brown|pink|beige|cyan|magenta|gold|silver|maroon|burgundy|olive|turquoise|green|blue|red|violet|purple|navy|crimson|teal)\b/i},
     {index:7,name:'поза',conflict:/\b(pose|limbs?|arms?|hands?|gaze|look|head|turn|raise\w*)\b/i}
    ];
    for(const block of blocks){
-    const conflicting=custom.some(line=>block.conflict.test(line) && !(block.index===4 &&
-     /\b(flag|background|sash|vest|socks|handkerchief|shoes|embroidery)\b/i.test(line) && !/\b(shirt|trousers|costume|hue|shade)\b/i.test(line)));
+    const conflicting=custom.some(line=>(block.conflict.test(line) || (block.index===4 && clothing.test(line))) && !(block.index===4 &&
+     /\b(flag|background|sash|vest|socks|handkerchief|shoes|embroidery)\b/i.test(line) && !clothing.test(line) && !/\b(hues?|shades?)\b/i.test(line)));
     if(text.split(before[block.index]).length!==2 || conflicting)
      warnings.push('Блокът „'+block.name+'“ липсва, е променен или има противоречиви инструкции. Проверете го в основния EN редактор.');
    }
