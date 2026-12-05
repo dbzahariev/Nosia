@@ -172,7 +172,7 @@ class App implements OnDestroy {
    if (!current() || this.processing()) { request.done(''); return; }
    const file = new File([original.image], original.name, { type: original.mimeType });
    const loaded = await this.choose(file, true, request.isCurrent, request.signal);
-   request.done(loaded ? 'Оригиналът е зареден. Настройките са запазени.' : 'Оригиналът не беше зареден. Текущата снимка е запазена.');
+   request.done(loaded === 'analysis-error' ? 'Оригиналът е зареден, но локалният анализ не завърши успешно. Настройките са запазени. Можете да опитате отново.' : loaded ? 'Оригиналът е зареден. Настройките са запазени.' : 'Оригиналът не беше зареден. Текущата снимка е запазена.');
   } catch { request.done('Оригиналът не може да бъде зареден. Текущата снимка е запазена.'); }
  }
  readonly albumSaveFailed = signal(false);
@@ -740,18 +740,19 @@ Show the entire character, including the complete flag and traditional footwear,
  }
  drag(event: DragEvent, active: boolean) { event.preventDefault(); this.dragging.set(active); }
  drop(event: DragEvent) { this.drag(event,false); this.choose(event.dataTransfer?.files.item(0)); }
- choose(file: File | null | undefined, preserveSettings = false, isCurrent: () => boolean = () => true, signal?: AbortSignal): Promise<boolean> {
+ choose(file: File | null | undefined, preserveSettings = false, isCurrent: () => boolean = () => true, signal?: AbortSignal): Promise<'loaded' | 'analysis-error' | false> {
  if (!file || this.processing() || signal?.aborted || !isCurrent()) return Promise.resolve(false);
  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { this.error.set('Избери PNG, JPG или WEBP изображение.'); return Promise.resolve(false); }
  if (file.size > 20 * 1024 * 1024) { this.error.set('Максималният размер е 20 MB.'); return Promise.resolve(false); }
  this.pendingUpload?.cancel();
- const token = ++this.pending;
- if (!preserveSettings) { this.glassesStatus.set('analyzing'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…'); }
+ // The upload owns its handle; pending belongs only to the committed input.
+ // A failed decode must leave that input's in-flight face analysis valid.
+ const token = this.pending;
  const url = URL.createObjectURL(file);
  const img = new Image();
  return new Promise(resolve => {
   let settled = false;
-  const finish = (loaded: boolean) => {
+  const finish = (loaded: 'loaded' | 'analysis-error' | false) => {
    if (settled) return; settled = true;
    img.onload = null; img.onerror = null;
    signal?.removeEventListener('abort', upload.cancel);
@@ -762,13 +763,28 @@ Show the entire character, including the complete flag and traditional footwear,
   const upload = { cancel: () => finish(false) }; this.pendingUpload = upload;
   signal?.addEventListener('abort', upload.cancel, { once: true });
   img.onload = () => {
-   if (token !== this.pending || !isCurrent() || this.processing()) { finish(false); return; }
-   this.error.set(''); this.notice.set(false); this.picking.set(false);
-   this.release(); this.resultUrl.set(''); this.preview.set(url); this.originalFile=file; this.filename.set(file.name);
-   this.glassesStatus.set('analyzing'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
-   this.analyze(img, preserveSettings); void this.analyzeGlasses(img,token); finish(true);
+   if (settled || this.pendingUpload !== upload || token !== this.pending || !isCurrent() || this.processing()) { finish(false); return; }
+   let replaced = false, analysisFailed = false;
+   try {
+    this.error.set(''); this.notice.set(false); this.picking.set(false);
+    this.release(); this.resultUrl.set(''); this.preview.set(url); replaced = true;
+    this.originalFile=file; this.filename.set(file.name);
+    const inputToken = ++this.pending;
+    if (!preserveSettings && !this.reusingSettings()) this.glassesMode.set('auto');
+    this.glassesStatus.set('analyzing'); this.glassesConfidence.set(0); this.glassesMessage.set('Подготвям локалния анализ…');
+    // Palette failure must not prevent the independent face analysis from starting.
+    try { this.analyze(img, preserveSettings); } catch { analysisFailed = true; }
+    void this.analyzeGlasses(img,inputToken);
+   } catch {
+    analysisFailed = true;
+    if (replaced) { this.glassesStatus.set('uncertain'); this.glassesMessage.set('Локалният анализ не завърши. Можете да изберете очилата ръчно.'); }
+   } finally {
+    if (analysisFailed) this.error.set(replaced ? 'Снимката е заредена, но локалният анализ не завърши успешно.' : 'Изображението не може да бъде заредено.');
+    // After replacement the active input owns the URL, even if analysis failed.
+    finish(replaced ? analysisFailed ? 'analysis-error' : 'loaded' : false);
+   }
   };
-  img.onerror = () => { if (token === this.pending && isCurrent()) this.error.set('Изображението не може да бъде прочетено.'); finish(false); };
+  img.onerror = () => { if (!settled && this.pendingUpload === upload && token === this.pending && isCurrent()) this.error.set('Изображението не може да бъде прочетено.'); finish(false); };
   img.src = url;
  });
  }

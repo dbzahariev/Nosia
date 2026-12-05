@@ -10,7 +10,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumOriginal', 'choose', 'analyze'].includes(node.name.getText(tree))) ||
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses'].includes(node.name.getText(tree))) ||
   (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
@@ -23,7 +23,7 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto, queueMicrotask,
+    FormData, Blob, Date, Error, crypto, queueMicrotask, performance,
     document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals
@@ -142,6 +142,7 @@ for (const mode of ['auto', 'yes', 'no']) test(`upload preserves restored eyewea
   a.resetPrompt(); a.choose({ type: 'image/png', size: 12, name: 'after-reset.png' });
   assert.equal(a.glassesMode(), 'yes', 'Resetting prompt must not lose restored eyewear during upload');
   a.reusingSettings.set(false); a.choose({ type: 'image/png', size: 12, name: 'ordinary.png' });
+  image.onload();
   assert.equal(a.glassesMode(), 'auto', 'Outside reuse the previous behavior is preserved');
 });
 
@@ -453,6 +454,7 @@ function reuseOriginalFixture({ confirmed = true } = {}) {
   const images = [], revoked = [], confirmations = [], analyses = [], messages = [];
   const a = fixture({
     File,
+    document: { getElementById: () => null, createElement: () => ({ getContext: () => ({ drawImage() {} }) }) },
     Image: class { constructor() { images.push(this); } },
     URL: { createObjectURL: () => 'blob:upload-' + images.length, revokeObjectURL: url => revoked.push(url) },
     confirm: text => { confirmations.push(text); return confirmed; }
@@ -527,4 +529,78 @@ test('preserve-settings analysis updates palette without rewriting color or manu
   a.palette = signal([]); a.promptEdit.set('Manual EN'); const before = a.color();
   a.analyze({ naturalWidth: 1, naturalHeight: 1 }, true);
   assert.ok(a.palette().length); assert.equal(a.color(), before); assert.equal(a.promptEdit(), 'Manual EN');
+});
+
+for (const outcome of ['abort', 'decode error', 'superseded upload error']) test(`failed reuse preserves in-flight active face analysis: ${outcome}`, async () => {
+  const f = reuseOriginalFixture(), { a } = f, activeToken = a.pending, activePreview = a.preview();
+  let finishDetector;
+  a.detector = () => new Promise(resolve => { finishDetector = resolve; });
+  // Run the actual analyzer and suspend it at the model await.
+  const analysis = Object.getPrototypeOf(a).analyzeGlasses.call(a, { naturalWidth: 10, naturalHeight: 10 }, activeToken);
+  assert.equal(a.glassesStatus(), 'analyzing');
+  const work = a.reuseAlbumOriginal(f.request);
+  assert.equal(a.pending, activeToken, 'An undecoded candidate must not invalidate the current input');
+  if (outcome === 'abort') f.abort.abort();
+  if (outcome === 'decode error') f.images[0].onerror();
+  if (outcome === 'superseded upload error') {
+    const next = a.choose(new File(['new candidate'], 'candidate.png', { type: 'image/png' }));
+    f.images[1].onerror(); await next;
+  }
+  await work;
+  finishDetector({ detect: () => ({ detections: [] }) }); await analysis;
+  assert.equal(a.pending, activeToken); assert.equal(a.preview(), activePreview);
+  assert.equal(a.glassesStatus(), 'uncertain', 'The retained input analysis must leave analyzing');
+  assert.ok(a.glassesMessage().includes('Не открих достатъчно ясни лицеви ориентири'));
+});
+
+for (const language of ['bg', 'en']) test(`synchronous palette failure settles reuse with truthful partial success (${language})`, { timeout: 1000 }, async () => {
+  const f = reuseOriginalFixture(), { a } = f;
+  a.promptLang.set(language); a.promptEdit.set('Manual EN'); const activeToken = a.pending;
+  a.analyze = () => { throw new Error('Canvas read failed'); };
+  let busy = true;
+  f.request.done = message => { busy = false; f.messages.push(message); };
+  const work = a.reuseAlbumOriginal(f.request);
+  assert.doesNotThrow(() => f.images[0].onload()); await work;
+  assert.equal(busy, false); assert.equal(a.filename(), 'input.jpg');
+  assert.equal(a.preview(), 'blob:upload-0'); assert.equal(a.pending, activeToken + 1);
+  assert.equal(await a.originalFile.text(), 'original bytes');
+  assert.equal(a.glassesStatus(), 'no', 'Independent face analysis still runs after palette failure');
+  assert.ok(a.error()); assert.equal(a.promptLang(), language); assert.equal(a.promptEdit(), 'Manual EN');
+  assert.equal(f.messages.length, 1);
+  assert.ok(f.messages[0].includes('локалният анализ'));
+  assert.ok(!f.messages[0].includes('Текущата снимка е запазена'));
+  assert.ok(!f.revoked.includes(a.preview()), 'The committed input owns its URL after partial success');
+  f.abort.abort(); assert.ok(!f.revoked.includes(a.preview()), 'Abort handler has been removed');
+  a.release(); assert.equal(f.revoked.filter(url => url === a.preview()).length, 1);
+});
+
+test('successful replacement invalidates only the old face analysis after decode', async () => {
+  const f = reuseOriginalFixture(), { a } = f, oldToken = a.pending;
+  let finishDetector; a.detector = () => new Promise(resolve => { finishDetector = resolve; });
+  const oldAnalysis = Object.getPrototypeOf(a).analyzeGlasses.call(a, { naturalWidth: 10, naturalHeight: 10 }, oldToken);
+  const work = a.reuseAlbumOriginal(f.request); assert.equal(a.pending, oldToken);
+  f.images[0].onload(); await work; assert.equal(a.pending, oldToken + 1); assert.equal(a.glassesStatus(), 'no');
+  finishDetector({ detect() { assert.fail('Old input must not run detection after replacement'); } }); await oldAnalysis;
+  assert.equal(a.glassesStatus(), 'no');
+});
+
+test('palette exception completes the actual album callback and clears originalBusy', { timeout: 1000 }, async () => {
+  const albumSource = await readFile(new URL('./album.component.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(albumSource, { compilerOptions: {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, experimentalDecorators: true
+  } }).outputText;
+  const exports = {};
+  vm.runInNewContext(compiled, { exports, Blob, AbortController,
+    require: () => ({ Component: () => value => value, ViewChild: () => () => {},
+      inject: () => ({}), signal, input: signal, output: () => ({ emit() {} }), effect() {} }) });
+  const album = new exports.AlbumComponent(), f = reuseOriginalFixture();
+  album.originalPreview.set({ ...f.request.original, url: 'blob:album-original' });
+  f.a.analyze = () => { throw new Error('Canvas failed'); };
+  let work; album.useOriginal.emit = request => { work = f.a.reuseAlbumOriginal(request); };
+  album.reuseOriginal(); assert.equal(album.originalBusy(), true);
+  f.images[0].onload(); await work;
+  assert.equal(album.originalBusy(), false);
+  assert.ok(album.originalMessage().includes('Оригиналът е зареден, но локалният анализ'));
+  assert.equal(album.originalPreview().url, 'blob:album-original');
+  assert.equal(f.a.filename(), 'input.jpg');
 });
