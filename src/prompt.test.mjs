@@ -788,6 +788,62 @@ for (const language of ['bg','en']) test(`saved prompt color adaptation uses yel
   assert.ok(b.englishPrompt().includes('bright highly saturated yellow-green')); assert.equal(b.albumPromptWarnings().length,0);
 });
 
+for (const style of ['preserve','illustrated']) for (const [hex,rgb] of [
+  ['#FF0000','RGB (255, 0, 0)'],['#212A18','RGB (33, 42, 24)'],['#FFFFFF','RGB (255, 255, 255)']]) {
+  test(`NOS-18 whole-shirt instructions: ${style} ${hex}`, () => {
+    const a=fixture(); a.color.set(hex); a.renderMode.set(style);
+    for(const lang of ['bg','en']){
+      const prompt=a.defaultPrompt(lang), old=a.defaultPrompt(lang,false,true);
+      assert.ok(prompt.includes(hex)); assert.ok(prompt.includes(rgb));
+      const blocks=prompt.split('\n\n'), oldBlocks=old.split('\n\n');
+      assert.deepEqual(blocks.filter((_,i)=>i!==5),oldBlocks.filter((_,i)=>i!==5));
+      if(lang==='en'){
+        assert.match(blocks[5],/selected HEX\/RGB color takes priority over the original base-fabric color in the second reference image/);
+        assert.match(blocks[5],/entire base fabric.*front and both sleeves/);
+        assert.match(blocks[5],/Leave no white fabric unless the selected color is white/);
+        assert.match(blocks[5],/same hue.*slightly darker shade/);
+        assert.match(blocks[5],/Preserve the original red embroidery and decorative patterns/);
+        assert.match(blocks[5],/not to embroidery, decorative elements, the flag or other accessories/);
+      }else{
+        assert.match(blocks[5],/HEX\/RGB цвят има приоритет над оригиналния цвят.*второто референтно изображение/);
+        assert.match(blocks[5],/цялата основна материя.*предницата и двата ръкава/);
+        assert.match(blocks[5],/Не оставяй бял плат, освен когато избраният цвят е бяло/);
+        assert.match(blocks[5],/същия нюанс.*малко по-тъмен/);
+        assert.match(blocks[5],/Запази оригиналната червена бродерия и декоративните шарки/);
+        assert.match(blocks[5],/а не до шевиците, декоративните елементи, знамето или останалите аксесоари/);
+      }
+    }
+  });
+}
+
+for(const legacyColor of [false,true])for(const style of ['preserve','illustrated'])for(const lang of ['bg','en']){
+  test(`NOS-18 migrates exact old clothing rules: legacyColor=${legacyColor}, ${style}, ${lang}`,()=>{
+    const a=fixture(); a.color.set('#D4FF00');a.renderMode.set(style);a.promptLang.set(lang);
+    const manual='\n\nKeep the expression dignified.';
+    const record=Object.freeze({...savedSettings(a),prompt:a.defaultPrompt('en',legacyColor,true)+manual});
+    const original=record.prompt;
+    a.reuseAlbumSettings(record);a.setColor('#FF0000');
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);assert.equal(a.reuseWarning(),false);
+    assert.equal(a.promptLang(),lang);assert.equal(a.interfaceLanguage,'bg');
+    a.reuseAlbumPrompt(record);
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);assert.equal(a.albumPromptWarnings().length,0);
+    assert.equal(a.promptLang(),lang);assert.equal(record.prompt,original);
+  });
+}
+
+for(const mutation of [p=>p.replace('both sleeves','one sleeve'),p=>p+'\n\n'+p.split('\n\n')[5],
+  p=>p+'\n\nKeep the fabric white.',p=>p+'\n\nUse pink apparel.']){
+  test('NOS-18 ambiguous clothing instructions are preserved with Bulgarian warnings',()=>{
+    const a=fixture();a.promptLang.set('bg');
+    const record={...savedSettings(a),prompt:mutation(a.defaultPrompt('en'))};
+    a.reuseAlbumSettings(record);a.setColor('#FF0000');
+    assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.reuseWarning(),true);
+    a.reuseAlbumPrompt(record);assert.equal(a.englishPrompt(),record.prompt);
+    assert.ok(a.albumPromptWarnings().some(w=>w.includes('цвят на носията')));
+    assert.equal(a.promptLang(),'bg');assert.equal(a.interfaceLanguage,'bg');
+  });
+}
+
 for (const [hex,legacy] of [['#D4FF00','Use medium vivid and highly saturated green (#D4FF00, RGB (212, 255, 0)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.'],
  ['#FF0000','Use medium vivid and highly saturated red (#FF0000, RGB (255, 0, 0)) as the primary costume color. Maintain the selected red hue; do not shift it to another color family.']]) {
   test(`pre-NOS-17 saved color wording remains safely adaptable: ${hex}`, () => {

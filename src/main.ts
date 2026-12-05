@@ -297,12 +297,12 @@ class App implements OnDestroy {
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
  resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
- private albumPromptTemplate(record:AlbumRecord, legacyColor=false):string {
+ private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
   Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
    glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
-  return model.defaultPrompt('en',legacyColor);
+  return model.defaultPrompt('en',legacyColor,legacyClothing);
  }
  reuseAlbumPrompt(record:AlbumRecord):boolean {
   if(this.processing())return false;
@@ -320,8 +320,12 @@ class App implements OnDestroy {
   if(text.trim() && valid){
    const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
    // Recognize the exact previous color wording in existing album prompts too.
-   const legacy=this.albumPromptTemplate(record,true).split('\n\n');
-   if(!text.includes(before[4]) && text.split(legacy[4]).length===2)before[4]=legacy[4];
+   for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
+    const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing).split('\n\n');
+    if(text.split(candidate[4]+'\n\n'+candidate[5]).length===2){before[4]=candidate[4];before[5]=candidate[5];}
+   }
+   const uniqueColor=text.split(before[4]).length===2 && text.split(before[5]).length===2;
+   before[4]+='\n\n'+before[5];after[4]+='\n\n'+after[5];
    const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
    const clothing=/\b(shirts?|trousers|costumes?|garments?|clothing|clothes|outfits?|apparel|attire|uniforms?|dresses|dress|pants|jackets?|coats?|tunics?|robes?|sleeves?|fabric)\b/i;
    const blocks=[
@@ -332,7 +336,7 @@ class App implements OnDestroy {
    for(const block of blocks){
     const conflicting=custom.some(line=>(block.conflict.test(line) || (block.index===4 && clothing.test(line))) && !(block.index===4 &&
      /\b(flag|background|sash|vest|socks|handkerchief|shoes|embroidery)\b/i.test(line) && !clothing.test(line) && !/\b(hues?|shades?)\b/i.test(line)));
-    if(text.split(before[block.index]).length!==2 || conflicting)
+    if(text.split(before[block.index]).length!==2 || (block.index===4 && !uniqueColor) || conflicting)
      warnings.push('Блокът „'+block.name+'“ липсва, е променен или има противоречиви инструкции. Проверете го в основния EN редактор.');
    }
    // All-or-nothing: a partial adaptation must never look like a completed one.
@@ -378,18 +382,20 @@ class App implements OnDestroy {
   if(this.color().toLowerCase()===hex.toLowerCase())return;
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
-  let paragraph=previous.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
-  const legacy=this.defaultPrompt('en',true);
-  const legacyParagraph=legacy.split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
-  if(edited!==null && !edited.includes(paragraph) && edited.split(legacyParagraph).length===2){previous=legacy;paragraph=legacyParagraph;}
+  let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
+  for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
+   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing);
+   const section=candidate.split('\n\n').slice(4,6).join('\n\n');
+   if(edited!==null && edited.split(section).length===2){previous=candidate;paragraph=section;}
+  }
   this.color.set(hex);
   if(!this.reusingSettings() || edited===null)return;
-  // Only the unchanged, known color paragraph is safe to replace. Treat custom
+  // Only the unchanged, known color section is safe to replace. Treat custom
   // color instructions conservatively rather than guessing at their meaning.
   const customLines=edited.split('\n').filter(line=>line.trim() && !previous.split('\n').includes(line));
-  const ambiguous=customLines.some(line=>/#[0-9a-f]{3,8}\b|\b(rgb|colou?r|hue|shade|shirt|trousers|costume|green|blue|red|violet|purple|navy|crimson|teal)\b/i.test(line));
-  if(edited.split(paragraph).length!==2 || ambiguous){this.reuseWarning.set(true);return;}
-  const replacement=this.defaultPrompt('en').split('\n\n').find(part=>part.startsWith('Use ') && part.includes('as the primary costume color.'))!;
+  const ambiguous=customLines.some(line=>/#[0-9a-f]{3,8}\b|\b(rgb|colou?rs?|hues?|shades?|shirts?|trousers|costumes?|garments?|clothing|clothes|outfits?|apparel|attire|uniforms?|dresses|dress|pants|jackets?|coats?|tunics?|robes?|sleeves?|fabric|black|white|gr[ae]y|yellow|orange|brown|pink|beige|cyan|magenta|gold|silver|maroon|burgundy|olive|turquoise|green|blue|red|violet|purple|navy|crimson|teal)\b/i.test(line));
+  if(edited.split(paragraph).length!==2 || paragraph.split('\n\n').some(part=>edited.split(part).length!==2) || ambiguous){this.reuseWarning.set(true);return;}
+  const replacement=this.defaultPrompt('en').split('\n\n').slice(4,6).join('\n\n');
   const next=edited.replace(paragraph,replacement);
   if(edited===this.reuseBaseline)this.reuseBaseline=next;
   this.promptEdit.set(next);this.reuseWarning.set(false);
@@ -463,7 +469,7 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string,legacyColor=false):string {
+ defaultPrompt(lang:string,legacyColor=false,legacyClothing=false):string {
  const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
@@ -491,11 +497,11 @@ ${identityBg} ${glasses}
 Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.
 
 Приложи избрания цвят според следните правила:
-- Риза: възпроизведи точно избрания основен цвят.
+- Риза: ${legacyClothing?'възпроизведи точно избрания основен цвят.':'избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.'}
 - Панталон: използвай същия нюанс като ризата, но малко по-тъмен.
 - Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.
 - Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.
-- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката.
+- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката.${legacyClothing?'':' Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.'}
 
 Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.
 
@@ -524,11 +530,11 @@ Faithfully reproduce the costume from the second reference image, including:
 Use ${color.en} (${color.hex}, ${color.rgb}) as the primary costume color. Maintain the selected ${color.hueEn} hue; do not shift it to another color family.
 
 Apply the selected color according to these rules:
-- Shirt: reproduce the exact selected base color.
+- Shirt: ${legacyClothing?'reproduce the exact selected base color.':'the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.'}
 - Trousers: use the same hue as the shirt, but in a slightly darker shade.
 - Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
 - Preserve the original red embroidery and decorative patterns on both garments.
-- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged.${legacyClothing?'':' These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.'}
 
 Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
 
