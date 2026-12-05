@@ -156,6 +156,33 @@ export class AlbumService {
     });
   }
 
+  async getOriginalLinks(originalId: string): Promise<AlbumRecord[]> {
+    return (await this.getAll()).filter(record => record.originalId === originalId);
+  }
+
+  async removeOriginal(originalId: string, currentId: string, confirmedIds: readonly string[], everywhere: boolean): Promise<void> {
+    await this.transaction<void>(['images', 'originals'], 'readwrite', (tx, done, fail) => {
+      const images = tx.objectStore('images');
+      const request = images.getAll();
+      request.onsuccess = () => {
+        const linked: AlbumRecord[] = request.result.filter((record: AlbumRecord) => record.originalId === originalId);
+        const actual = linked.map(record => record.id).sort();
+        const expected = [...confirmedIds].sort();
+        if (!linked.some(record => record.id === currentId) || actual.length !== expected.length ||
+            actual.some((id, index) => id !== expected[index])) {
+          fail(new Error('ALBUM_ORIGINAL_SCOPE_CHANGED')); return;
+        }
+        for (const record of linked) if (everywhere || record.id === currentId) {
+          const { originalId: removed, ...preserved } = record;
+          images.put(preserved);
+        }
+        if (everywhere || linked.length === 1) tx.objectStore('originals').delete(originalId);
+        done(undefined);
+      };
+    });
+    this.revision.update(value => value + 1);
+  }
+
   async rename(id: string, name: string): Promise<void> {
     name = name.trim();
     if (!name || name.length > 120) throw new Error('Invalid album name');

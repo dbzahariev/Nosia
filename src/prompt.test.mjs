@@ -363,11 +363,22 @@ test('BG preview remains read-only, template reset and original pose selection s
 test('package and lock versions drive browser title and application header', async () => {
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url)));
   const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url)));
-  assert.equal(pkg.version, '0.14.2'); assert.equal(lock.version, pkg.version);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/); assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
   assert.match(source, /const version = packageInfo\.version/);
   assert.match(source, /document\.title = 'Nosia – v' \+ version/);
   assert.ok(source.includes('v{{version}} · ПРЕГЛЕД'));
+  const versionStatement = tree.statements.find(node => ts.isVariableStatement(node) &&
+    node.declarationList.declarations.some(declaration => declaration.name.getText(tree) === 'version'));
+  const titleStatement = tree.statements.find(node => ts.isExpressionStatement(node) &&
+    ts.isBinaryExpression(node.expression) && node.expression.left.getText(tree) === 'document.title');
+  const headerVersion = app.members.find(node => ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'version');
+  const document = { title: '' };
+  const actual = vm.runInNewContext(ts.transpileModule(
+    `${versionStatement.getText(tree)}\n${titleStatement.getText(tree)}\nclass Header { ${headerVersion.getText(tree)} }\nnew Header().version;`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, { packageInfo: pkg, document });
+  assert.equal(actual, pkg.version);
+  assert.equal(document.title, 'Nosia – v' + pkg.version);
 });
 
 
