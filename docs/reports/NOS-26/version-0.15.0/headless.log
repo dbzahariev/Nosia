@@ -1,0 +1,126 @@
+{
+  "pass": true,
+  "checks": [
+    {
+      "width": 1280,
+      "height": 900,
+      "mode": "result",
+      "layout": {
+        "left": 184.5,
+        "top": 16,
+        "width": 896,
+        "height": 868,
+        "centerX": 632.5,
+        "centerY": 450,
+        "viewportWidth": 1265,
+        "viewportHeight": 900,
+        "scrollWidth": 879,
+        "clientWidth": 879,
+        "scrollable": true,
+        "imageWidth": 252,
+        "imageHeight": 378,
+        "naturalWidth": 600,
+        "naturalHeight": 900,
+        "promptScrollable": true,
+        "wrap": "wrap",
+        "gap": "12px"
+      },
+      "download": {
+        "name": "Втори запис.png",
+        "length": 14245,
+        "same": true
+      }
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "mode": "original",
+      "layout": {
+        "left": 184.5,
+        "top": 16,
+        "width": 896,
+        "height": 868,
+        "centerX": 632.5,
+        "centerY": 450,
+        "viewportWidth": 1265,
+        "viewportHeight": 900,
+        "scrollWidth": 879,
+        "clientWidth": 879,
+        "scrollable": true,
+        "imageWidth": 252,
+        "imageHeight": 378,
+        "naturalWidth": 600,
+        "naturalHeight": 900,
+        "promptScrollable": true,
+        "wrap": "wrap",
+        "gap": "12px"
+      },
+      "download": {
+        "name": "original.png",
+        "length": 14242,
+        "same": true
+      }
+    },
+    {
+      "width": 360,
+      "height": 640,
+      "mode": "result",
+      "layout": {
+        "left": 8.5,
+        "top": 16,
+        "width": 328,
+        "height": 608,
+        "centerX": 172.5,
+        "centerY": 320,
+        "viewportWidth": 345,
+        "viewportHeight": 640,
+        "scrollWidth": 311,
+        "clientWidth": 311,
+        "scrollable": true,
+        "imageWidth": 179.1875,
+        "imageHeight": 268.796875,
+        "naturalWidth": 600,
+        "naturalHeight": 900,
+        "promptScrollable": true,
+        "wrap": "wrap",
+        "gap": "12px"
+      },
+      "download": {
+        "name": "Втори запис.png",
+        "length": 14245,
+        "same": true
+      }
+    },
+    {
+      "width": 360,
+      "height": 640,
+      "mode": "original",
+      "layout": {
+        "left": 8.5,
+        "top": 16,
+        "width": 328,
+        "height": 608,
+        "centerX": 172.5,
+        "centerY": 320,
+        "viewportWidth": 345,
+        "viewportHeight": 640,
+        "scrollWidth": 311,
+        "clientWidth": 311,
+        "scrollable": true,
+        "imageWidth": 179.1875,
+        "imageHeight": 268.796875,
+        "naturalWidth": 600,
+        "naturalHeight": 900,
+        "promptScrollable": true,
+        "wrap": "wrap",
+        "gap": "12px"
+      },
+      "download": {
+        "name": "original.png",
+        "length": 14242,
+        "same": true
+      }
+    }
+  ],
+  "qaBrowserUntouched": true
+}
