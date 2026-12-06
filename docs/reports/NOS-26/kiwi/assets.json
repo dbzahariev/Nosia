@@ -1,0 +1,156 @@
+[
+  {
+    "file": "images/A-1.jpg",
+    "sha256": "4ad607bedf83057abe08749e130e783ff7ea14179be2c4f208b7aedfd85338cc",
+    "source": "A-1.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/A-1.png",
+    "sha256": "d19a2dd7869f9f398d6540b76e026ce92b72a1401c988f193120e82744eacfb2",
+    "source": "A-1-evidence.png"
+  },
+  {
+    "file": "images/A-2.jpg",
+    "sha256": "ae1da353250ea7748620d5194d29f0152e0ba09bc40a82d088e7754ea46a79e3",
+    "source": "A-2.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/A-2.png",
+    "sha256": "167d731b0581492cb1caee032ff721d208c4fa550e602b59aee7d00e8e22f95a",
+    "source": "A-2-evidence.png"
+  },
+  {
+    "file": "images/A-3.jpg",
+    "sha256": "e83102c69da9dc858bd6fc486d22e927fe9ee1cc64bd6f62b57451be57898bcb",
+    "source": "A-3.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/A-3.png",
+    "sha256": "11602e9cd272c48e3092d5ef75da50c070c3c076e5ec5b1678a9d11a439c8f0e",
+    "source": "A-3-evidence.png"
+  },
+  {
+    "file": "images/B-1.jpg",
+    "sha256": "e8262825b67d1b3f5dc9ddc30ab24c3d82b19375b56aa17c610c7886100f6c16",
+    "source": "B-1.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/B-1.png",
+    "sha256": "e7b685b25771620b6720e30c126f59b63241daadd0064016312286cbee947eea",
+    "source": "B-1-evidence.png"
+  },
+  {
+    "file": "images/B-3.jpg",
+    "sha256": "ba11c8fb4a0247c2d65f9f0000388fcfc14ffc167524e70f70f65dbd3d5fb1f0",
+    "source": "B-3.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/B-3.png",
+    "sha256": "df77974fc6784eb09ba2a978f6517f459902a9bbea7252a0f43d043818e81d2a",
+    "source": "B-3-evidence.png"
+  },
+  {
+    "file": "images/C-1.jpg",
+    "sha256": "8207ec770e7ef1a4ae61f28d4e11b0b13a2b0f41c6d2d1169de5e3e50e3cb720",
+    "source": "C-1.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/C-1.png",
+    "sha256": "4e578c736de3a9326745d8905353631c0b515016e5c979cacccaae093a7ab48e",
+    "source": "C-1-evidence.png"
+  },
+  {
+    "file": "images/C-2.jpg",
+    "sha256": "d24a99c89d379d0fe5bd40d0408f863b98e09f94eecef508f45543467eb4396b",
+    "source": "C-2.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/C-2.png",
+    "sha256": "927eb0461d88c2c44e202c10b5cca71931c096428c8111c40f072946d9433be4",
+    "source": "C-2-evidence.png"
+  },
+  {
+    "file": "images/C-3.jpg",
+    "sha256": "91d10f073cd97d2f46cc11ded88bd8593919dfa6e64601d3b03fd7f093e563d0",
+    "source": "C-3.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/C-3.png",
+    "sha256": "b4c7c72fa954e1e1b94c8697576d596d2581a865caa2f4ace5cfbada178c8ee0",
+    "source": "C-3-evidence.png"
+  },
+  {
+    "file": "images/D-1.jpg",
+    "sha256": "a45949510086d581f01d81420f8e62374e92045edae1f094bac3f28547a127e2",
+    "source": "D-1.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/D-1.png",
+    "sha256": "3b54e2131d4f2692a641b58733031f16b98c1f2144fd5dc6a73913eb06d5d052",
+    "source": "D-1-evidence.png"
+  },
+  {
+    "file": "images/D-2.jpg",
+    "sha256": "a662b9fce1f1f1db0ebed97b86e87a4e75e366a3202813fdcd7b2b1dedf922fc",
+    "source": "D-2.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/D-2.png",
+    "sha256": "0c29ae9cb8308f91d7dad80b8a6a57c57c5ef81eecf59aeb0c22fbcdf562c041",
+    "source": "D-2-evidence.png"
+  },
+  {
+    "file": "images/D-3.jpg",
+    "sha256": "413d566f193367ea2139e81d31eab776c80f4cbb86733839a584b2ecb00fb4d3",
+    "source": "D-3.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/D-3.png",
+    "sha256": "32814ea0dc8e65497e3f2d86a4d85ca0834d59ad7f25b888a96d07f6e7113895",
+    "source": "D-3-evidence.png"
+  },
+  {
+    "file": "images/E-1.jpg",
+    "sha256": "25f9862369ae1e0740b0f2a710a3d3c9266ce50c4d8bb095f8161d081ec40032",
+    "source": "E-1.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/E-1.png",
+    "sha256": "113671339d5b191deb2fb0dd37b382c8b14ba62f9e8612991d84bc3a66935bef",
+    "source": "E-1-evidence.png"
+  },
+  {
+    "file": "images/E-2.jpg",
+    "sha256": "70fde3dcc9de99c2195e3027f795bce6071d69023fe281af7a210811c374ba94",
+    "source": "E-2.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/E-2.png",
+    "sha256": "a84ab10b501c93610d23a10f49d473ae77af343179b6baab1b6992e0cc8fc830",
+    "source": "E-2-evidence.png"
+  },
+  {
+    "file": "images/E-3.jpg",
+    "sha256": "7a698643bc053965d647b6423371d78f3874559c416483130f05becd68205484",
+    "source": "E-3.png",
+    "format": "JPEG; source extension and API Content-Type incorrectly said PNG"
+  },
+  {
+    "file": "regions/E-3.png",
+    "sha256": "bc7e088b396fbbd681d5ed233812783cd9db1a76094bb3bcf5628ec7527fb9b3",
+    "source": "E-3-evidence.png"
+  }
+]

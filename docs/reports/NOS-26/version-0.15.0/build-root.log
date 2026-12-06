@@ -1,0 +1,22 @@
+
+> nosia@0.15.0 build
+> ng build --base-href /Nosia/ --base-href /
+
+npm.cmd : Option 'base-href' has been specified multiple times. The value '/' will be used.
+At line:2 char:1
++ npm.cmd run build -- --base-href / *> docs/reports/NOS-26/version-0.1 ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Option 'base-hr...' will be used.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+> Building...
+√ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main.js             | main          | 405.78 kB |               100.49 kB
+styles.css          | styles        |  17.70 kB |                 3.78 kB
+
+                    | Initial total | 423.48 kB |               104.27 kB
+
+Application bundle generation complete. [4.729 seconds] - 2026-12-06T12:09:07.901Z
+
+Output location: <workspace>\dist\nosia

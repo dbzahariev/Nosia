@@ -1,0 +1,949 @@
+{
+  "targetLabD65": [
+    15.722616375802687,
+    -8.05983686642256,
+    10.517759652389008
+  ],
+  "formulaValidation": "3 published Sharma pairs pass within 0.00005; identity passes",
+  "method": "sRGB D65; manually selected plain-fabric rectangles; local L* 20th-80th percentiles; component median RGB per region; equal region weighting",
+  "images": [
+    {
+      "id": "A-1",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            243.0,
+            196.0,
+            5.0
+          ],
+          "deltaE00": 69.76962821334695,
+          "pixelDeltaEMedian": 69.76962821334695,
+          "pixelDeltaEMean": 69.46062410800623
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            245,
+            201,
+            8
+          ],
+          "deltaE00": 71.40405519726215,
+          "pixelDeltaEMedian": 71.40405519726215,
+          "pixelDeltaEMean": 71.3491122674049
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            243,
+            198,
+            8
+          ],
+          "deltaE00": 70.31802795208984,
+          "pixelDeltaEMedian": 70.44192030634706,
+          "pixelDeltaEMean": 66.26034858802456
+        }
+      ],
+      "deltaE00": 70.49723712089964,
+      "worstRegionDeltaE00": 71.40405519726215
+    },
+    {
+      "id": "A-2",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            243.0,
+            239.0,
+            228.0
+          ],
+          "deltaE00": 74.9975086947375,
+          "pixelDeltaEMedian": 74.9975086947375,
+          "pixelDeltaEMean": 75.06852851468253
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            244,
+            240,
+            229
+          ],
+          "deltaE00": 75.12725772946752,
+          "pixelDeltaEMedian": 75.12725772946752,
+          "pixelDeltaEMean": 75.10585712834508
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            243,
+            239,
+            227
+          ],
+          "deltaE00": 74.95235387055831,
+          "pixelDeltaEMedian": 74.95235387055831,
+          "pixelDeltaEMean": 72.9272226464989
+        }
+      ],
+      "deltaE00": 75.02570676492111,
+      "worstRegionDeltaE00": 75.12725772946752
+    },
+    {
+      "id": "A-3",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            223.0,
+            208.0,
+            183.0
+          ],
+          "deltaE00": 69.30697629806862,
+          "pixelDeltaEMedian": 69.43937709986466,
+          "pixelDeltaEMean": 68.11890622284032
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            230,
+            201,
+            84
+          ],
+          "deltaE00": 68.60087668289881,
+          "pixelDeltaEMedian": 68.60087668289881,
+          "pixelDeltaEMean": 68.52459750343918
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            225,
+            199,
+            83
+          ],
+          "deltaE00": 67.28052048057425,
+          "pixelDeltaEMedian": 67.41008724044713,
+          "pixelDeltaEMean": 60.343598555766604
+        }
+      ],
+      "deltaE00": 68.39612448718056,
+      "worstRegionDeltaE00": 69.30697629806862
+    },
+    {
+      "id": "B-1",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            69.0,
+            68.0,
+            37.0
+          ],
+          "deltaE00": 11.091739645691685,
+          "pixelDeltaEMedian": 10.981307657261462,
+          "pixelDeltaEMean": 10.954282172366856
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            51,
+            52,
+            26
+          ],
+          "deltaE00": 6.320816271068328,
+          "pixelDeltaEMedian": 6.6089221261256945,
+          "pixelDeltaEMean": 6.467781783664237
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            52,
+            52,
+            28
+          ],
+          "deltaE00": 6.482846812526518,
+          "pixelDeltaEMedian": 6.482846812526518,
+          "pixelDeltaEMean": 6.896018409800883
+        }
+      ],
+      "deltaE00": 7.965134243095511,
+      "worstRegionDeltaE00": 11.091739645691685
+    },
+    {
+      "id": "B-3",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            62.0,
+            64.0,
+            32.0
+          ],
+          "deltaE00": 9.4294919817166,
+          "pixelDeltaEMedian": 9.691415109426835,
+          "pixelDeltaEMean": 9.369643395501756
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            68,
+            72,
+            27
+          ],
+          "deltaE00": 12.976253866016831,
+          "pixelDeltaEMedian": 12.90623244155135,
+          "pixelDeltaEMean": 12.903395944366777
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            62,
+            66,
+            25
+          ],
+          "deltaE00": 10.983442076527126,
+          "pixelDeltaEMedian": 10.821661454823118,
+          "pixelDeltaEMean": 10.889645209527654
+        }
+      ],
+      "deltaE00": 11.129729308086853,
+      "worstRegionDeltaE00": 12.976253866016831
+    },
+    {
+      "id": "C-1",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            133.0,
+            131.0,
+            84.0
+          ],
+          "deltaE00": 32.62143213817632,
+          "pixelDeltaEMedian": 32.66409645302087,
+          "pixelDeltaEMean": 32.700328693071015
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            117,
+            117,
+            75
+          ],
+          "deltaE00": 26.972921853380065,
+          "pixelDeltaEMedian": 26.871175968802852,
+          "pixelDeltaEMean": 26.955314606427986
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            122,
+            121,
+            79
+          ],
+          "deltaE00": 28.558355772126934,
+          "pixelDeltaEMedian": 28.64147839073556,
+          "pixelDeltaEMean": 25.677934784140618
+        }
+      ],
+      "deltaE00": 29.38423658789444,
+      "worstRegionDeltaE00": 32.62143213817632
+    },
+    {
+      "id": "C-2",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            108.0,
+            109.0,
+            79.0
+          ],
+          "deltaE00": 23.486416300209665,
+          "pixelDeltaEMedian": 23.512877507243445,
+          "pixelDeltaEMean": 23.419626148334682
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            84,
+            88,
+            60
+          ],
+          "deltaE00": 15.726000231498297,
+          "pixelDeltaEMedian": 15.682599825541907,
+          "pixelDeltaEMean": 15.676841438782088
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            83,
+            85,
+            59
+          ],
+          "deltaE00": 14.990336754547295,
+          "pixelDeltaEMedian": 15.178473569078625,
+          "pixelDeltaEMean": 14.532601461638608
+        }
+      ],
+      "deltaE00": 18.06758442875175,
+      "worstRegionDeltaE00": 23.486416300209665
+    },
+    {
+      "id": "C-3",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            39.0,
+            39.0,
+            20.0
+          ],
+          "deltaE00": 5.132714325399098,
+          "pixelDeltaEMedian": 5.8334905742123,
+          "pixelDeltaEMean": 6.155331847416948
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            43,
+            42,
+            21
+          ],
+          "deltaE00": 5.830883946135683,
+          "pixelDeltaEMedian": 5.768410972099305,
+          "pixelDeltaEMean": 5.524661468776939
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            35,
+            34,
+            18
+          ],
+          "deltaE00": 6.174578709559171,
+          "pixelDeltaEMedian": 6.055145429842597,
+          "pixelDeltaEMean": 6.19172254536479
+        }
+      ],
+      "deltaE00": 5.712725660364651,
+      "worstRegionDeltaE00": 6.174578709559171
+    },
+    {
+      "id": "D-1",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            97.0,
+            105.0,
+            84.0
+          ],
+          "deltaE00": 21.12794694067811,
+          "pixelDeltaEMedian": 21.149489367819022,
+          "pixelDeltaEMean": 21.280680605048122
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            83,
+            92,
+            73
+          ],
+          "deltaE00": 16.45889161958578,
+          "pixelDeltaEMedian": 16.549517951179975,
+          "pixelDeltaEMean": 16.615012476558565
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            86,
+            93,
+            75
+          ],
+          "deltaE00": 17.03399733386266,
+          "pixelDeltaEMedian": 17.03399733386266,
+          "pixelDeltaEMean": 14.523397501723824
+        }
+      ],
+      "deltaE00": 18.206945298042186,
+      "worstRegionDeltaE00": 21.12794694067811
+    },
+    {
+      "id": "D-2",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            89.0,
+            106.0,
+            87.0
+          ],
+          "deltaE00": 21.08323078155884,
+          "pixelDeltaEMedian": 21.08323078155884,
+          "pixelDeltaEMean": 21.122495785309795
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            90,
+            107,
+            89
+          ],
+          "deltaE00": 21.482473852850415,
+          "pixelDeltaEMedian": 21.482473852850415,
+          "pixelDeltaEMean": 21.499765571453793
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            89,
+            107,
+            89
+          ],
+          "deltaE00": 21.46664774247796,
+          "pixelDeltaEMedian": 21.44240033722512,
+          "pixelDeltaEMean": 19.68762570324991
+        }
+      ],
+      "deltaE00": 21.344117458962405,
+      "worstRegionDeltaE00": 21.482473852850415
+    },
+    {
+      "id": "D-3",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            61.0,
+            64.5,
+            45.0
+          ],
+          "deltaE00": 8.06742647625317,
+          "pixelDeltaEMedian": 8.665310660022868,
+          "pixelDeltaEMean": 8.35436783080815
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            60,
+            65,
+            43
+          ],
+          "deltaE00": 7.914474167214169,
+          "pixelDeltaEMedian": 7.914474167214169,
+          "pixelDeltaEMean": 7.913833095261489
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            55,
+            59,
+            40
+          ],
+          "deltaE00": 6.2932602389219605,
+          "pixelDeltaEMedian": 6.3284204902050885,
+          "pixelDeltaEMean": 7.947485971156188
+        }
+      ],
+      "deltaE00": 7.425053627463099,
+      "worstRegionDeltaE00": 8.06742647625317
+    },
+    {
+      "id": "E-1",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            245.0,
+            237.5,
+            231.5
+          ],
+          "deltaE00": 75.45654330241194,
+          "pixelDeltaEMedian": 75.3558985331903,
+          "pixelDeltaEMean": 73.21664060344735
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            247,
+            244,
+            237
+          ],
+          "deltaE00": 75.76281597539128,
+          "pixelDeltaEMedian": 75.76281597539128,
+          "pixelDeltaEMean": 75.77572285989204
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            245,
+            242,
+            233
+          ],
+          "deltaE00": 75.40103264075215,
+          "pixelDeltaEMedian": 75.48291267166499,
+          "pixelDeltaEMean": 74.91249258714265
+        }
+      ],
+      "deltaE00": 75.54013063951845,
+      "worstRegionDeltaE00": 75.76281597539128
+    },
+    {
+      "id": "E-2",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            67.0,
+            69.0,
+            55.0
+          ],
+          "deltaE00": 10.274965664262897,
+          "pixelDeltaEMedian": 10.42743247302596,
+          "pixelDeltaEMean": 10.38347398225133
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            61,
+            63,
+            50
+          ],
+          "deltaE00": 8.694763835335955,
+          "pixelDeltaEMedian": 8.694763835335955,
+          "pixelDeltaEMean": 8.82637780930111
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            62,
+            64,
+            51
+          ],
+          "deltaE00": 8.975131176553216,
+          "pixelDeltaEMedian": 8.975131176553216,
+          "pixelDeltaEMean": 8.381382106428148
+        }
+      ],
+      "deltaE00": 9.314953558717356,
+      "worstRegionDeltaE00": 10.274965664262897
+    },
+    {
+      "id": "E-3",
+      "regions": [
+        {
+          "rect": [
+            390,
+            444,
+            20,
+            10
+          ],
+          "name": "F",
+          "pixelsTotal": 200,
+          "pixelsRetained": 120,
+          "medianRGB": [
+            53.0,
+            54.5,
+            39.0
+          ],
+          "deltaE00": 6.260615540992063,
+          "pixelDeltaEMedian": 6.771984418686899,
+          "pixelDeltaEMean": 6.781111578855089
+        },
+        {
+          "rect": [
+            155,
+            338,
+            18,
+            14
+          ],
+          "name": "L",
+          "pixelsTotal": 252,
+          "pixelsRetained": 151,
+          "medianRGB": [
+            56,
+            57,
+            37
+          ],
+          "deltaE00": 6.806730698709142,
+          "pixelDeltaEMedian": 6.688735207208454,
+          "pixelDeltaEMean": 6.913054667732527
+        },
+        {
+          "rect": [
+            560,
+            395,
+            18,
+            12
+          ],
+          "name": "R",
+          "pixelsTotal": 216,
+          "pixelsRetained": 129,
+          "medianRGB": [
+            41,
+            42,
+            29
+          ],
+          "deltaE00": 5.154696608100312,
+          "pixelDeltaEMedian": 5.519964160683944,
+          "pixelDeltaEMean": 5.541618037006289
+        }
+      ],
+      "deltaE00": 6.074014282600506,
+      "worstRegionDeltaE00": 6.806730698709142
+    }
+  ],
+  "variants": [
+    {
+      "variant": "A",
+      "successes": 3,
+      "mean": 71.30635612433377,
+      "median": 70.49723712089964,
+      "worst": 75.02570676492111,
+      "worstRegion": 75.12725772946752
+    },
+    {
+      "variant": "B",
+      "successes": 2,
+      "mean": 9.547431775591182,
+      "median": 9.547431775591182,
+      "worst": 11.129729308086853,
+      "worstRegion": 12.976253866016831
+    },
+    {
+      "variant": "C",
+      "successes": 3,
+      "mean": 17.721515559003613,
+      "median": 18.06758442875175,
+      "worst": 29.38423658789444,
+      "worstRegion": 32.62143213817632
+    },
+    {
+      "variant": "D",
+      "successes": 3,
+      "mean": 15.65870546148923,
+      "median": 18.206945298042186,
+      "worst": 21.344117458962405,
+      "worstRegion": 21.482473852850415
+    },
+    {
+      "variant": "E",
+      "successes": 3,
+      "mean": 30.309699493612104,
+      "median": 9.314953558717356,
+      "worst": 75.54013063951845,
+      "worstRegion": 75.76281597539128
+    }
+  ]
+}

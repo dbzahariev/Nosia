@@ -1,0 +1,985 @@
+<!doctype html><html lang="bg"><meta charset="utf-8"><title>NOS-26 · Киви</title><style>body{font:16px/1.5 system-ui;margin:28px;color:#17221a;background:#f4f6f1}h1,h2{color:#263d27}table{border-collapse:collapse;background:white}td,th{padding:8px;border:1px solid #cdd5c9;text-align:left}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}article{background:white;padding:12px;border:1px solid #ccd4c8;border-radius:8px}img{width:100%;height:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.failed{height:320px;display:grid;place-content:center;background:#ffe7e0;color:#9c2815}.notice{padding:16px;background:#fff0d6;border-left:5px solid #a35400}article table{font-size:12px}article td,article th{padding:3px}@media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media print{.grid{grid-template-columns:repeat(3,1fr)}article{break-inside:avoid}}</style>
+<h1>NOS-26 · Експеримент „Киви“</h1><p>6 декември 2026 г. · Цел <b>#212A18 / RGB 33, 42, 24</b> <span style="display:inline-block;background:#212A18;width:70px;height:24px;vertical-align:middle"></span></p>
+<p class="notice"><b>15 изпратени заявки, 14 изображения, 1 отказ по лимит.</b> B-2 е отхвърлен с HTTP 429; спазено е Retry-After и опитът не е повторен. Няма шестнадесета заявка. Непълната тройка B не позволява окончателен извод за надеждността.</p>
+<h2>Предложение за обсъждане</h2><p><b>B — “very dark olive green, almost black”</b> е най-обещаващият наличен кандидат: най-ниски средно и най-лошо ΔE00 и няма бяла или яркожълта риза в двата налични опита. Това е предварително предложение, не одобрен победител. D е резервен кандидат с три получени изображения, но по-голямо отклонение и по-сив тон. A е нестабилен (3/3 визуални провала); E има бяла риза в 1/3 и не се препоръчва въпреки ниската си медиана. Артър определя приемливото отклонение; Еди и Артър одобряват следващото действие.</p>
+<h2>Сравнение на цвета · по-ниско е по-добре</h2><table><tr><th>Вариант</th><th>Описание</th><th>Изображения</th><th>Средно ΔE00</th><th>Медиана</th><th>Най-лош опит</th><th>Най-лоша област</th></tr><tr><td>A</td><td>very dark moderately saturated yellow-green</td><td>3/3</td><td>71.31</td><td>70.50</td><td>75.03</td><td>75.13</td></tr><tr><td>B</td><td>very dark olive green, almost black</td><td>2/3</td><td>9.55</td><td>9.55</td><td>11.13</td><td>12.98</td></tr><tr><td>C</td><td>very dark military olive green</td><td>3/3</td><td>17.72</td><td>18.07</td><td>29.38</td><td>32.62</td></tr><tr><td>D</td><td>deep muted army green</td><td>3/3</td><td>15.66</td><td>18.21</td><td>21.34</td><td>21.48</td></tr><tr><td>E</td><td>near-black olive drab</td><td>3/3</td><td>30.31</td><td>9.31</td><td>75.54</td><td>75.76</td></tr></table>
+<h2>Метод и ограничения</h2><p>Еднакви две PNG референции за всичките опити: одобреният портрет и шаблон Знаменосец. Художествен режим, запазени очила, aspectRatio auto, целеви HEX/RGB неизменни. Фиксирани seed-ове 260601, 260602, 260603; същата тройка за всеки вариант, потвърдена от API при успешните опити. Ред A–E за всеки seed. Променени са само словесното описание и съответният hue. Входовете са подготвени веднъж като бяло подложени PNG с максимална страна 500 px (System.Drawing, HighQualityBicubic), след което са използвани байтово идентично. Това не е точно браузърният canvas алгоритъм и е общо ограничение за сравнение с предишното QA.</p>
+<p>F е предницата [390,444,20,10], L е ръкавът вляво за зрителя [155,338,18,14], R е ръкавът вдясно [560,395,18,12]. Координатите са x,y,ширина,височина в оригиналните 768×1024 изображения, начало горе вляво. Ръчно избрани участъци от основния плат извън шевиците; за всяка област са отстранени долните и горните 20% по L* за ограничаване на сенки и отблясъци, без филтриране по целевия цвят. Медианният RGB се преобразува от sRGB към Lab/D65. ΔE00 за опита е средно от трите области с еднаква тежест. Показани са и най-лошата област и медианните RGB.</p>
+<p>Малките области не са пълна сегментация на ризата и не гарантират точност за целия плат. Има локално художествено осветяване и гънки, некалибрирано визуално възприятие и само 2–3 изображения на вариант. Не са отделни причинни доказателства. CIEDE2000 е проверена с три публикувани двойки (грешка &lt;0.00005) и тъждественост; <a href="https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/">Sharma, Wu, Dalal — формула и тестови данни</a>.</p>
+<p>При визуалния преглед на всички 14 изображения знамето е бяло-зелено-червено, позата, очилата, жилетката, поясът и кърпичката са разпознаваемо запазени. Шевиците като мотив са запазени, но в част от тъмните варианти червеното е приглушено/кафеникаво; няма строг PASS за неизменност на всички цветове. Панталоните варират от тъмнозелено до почти черно/сиво; C-2 потъмнява и чорапите. Най-добрата метрика за ризата не отменя тези отклонения.</p>
+<p>DEV лимити преди: 30, използвани 7, оставащи 23; след: използвани 21, оставащи 9. Увеличение 14 успешни генерации. Общ дневен лимит 50, общо използвани след 21. Не са променяни лимити. Паричен разход и Neurons на опит не се връщат от API — неизвестни, не нула; точни стойности не са измисляни.</p>
+<h2>Всички 15 опита</h2><div class="grid"><article><h3>A-1 · seed 260601</h3><img alt="Резултат A-1" src="images/A-1.jpg"><p>Яркожълта риза: неприемлив цвят.</p><p>200 · 6.50 s · ΔE00 70.50</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>243, 196, 5</td><td>69.77</td></tr><tr><td>L</td><td>245, 201, 8</td><td>71.40</td></tr><tr><td>R</td><td>243, 198, 8</td><td>70.32</td></tr></table><details><summary>Измерени области</summary><img src="regions/A-1.png" alt="Области A-1"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      243,
+      196,
+      5
+    ],
+    "deltaE00": 69.76962821334695,
+    "pixelDeltaEMedian": 69.76962821334695,
+    "pixelDeltaEMean": 69.46062410800623
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      245,
+      201,
+      8
+    ],
+    "deltaE00": 71.40405519726215,
+    "pixelDeltaEMedian": 71.40405519726215,
+    "pixelDeltaEMean": 71.3491122674049
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      243,
+      198,
+      8
+    ],
+    "deltaE00": 70.31802795208984,
+    "pixelDeltaEMedian": 70.44192030634706,
+    "pixelDeltaEMean": 66.26034858802456
+  }
+]</pre></details></article><article><h3>B-1 · seed 260601</h3><img alt="Резултат B-1" src="images/B-1.jpg"><p>Тъмна маслиненозелена риза; шевиците са по-приглушени от шаблона.</p><p>200 · 6.41 s · ΔE00 7.97</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>69, 68, 37</td><td>11.09</td></tr><tr><td>L</td><td>51, 52, 26</td><td>6.32</td></tr><tr><td>R</td><td>52, 52, 28</td><td>6.48</td></tr></table><details><summary>Измерени области</summary><img src="regions/B-1.png" alt="Области B-1"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      69,
+      68,
+      37
+    ],
+    "deltaE00": 11.091739645691685,
+    "pixelDeltaEMedian": 10.981307657261462,
+    "pixelDeltaEMean": 10.954282172366856
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      51,
+      52,
+      26
+    ],
+    "deltaE00": 6.320816271068328,
+    "pixelDeltaEMedian": 6.6089221261256945,
+    "pixelDeltaEMean": 6.467781783664237
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      52,
+      52,
+      28
+    ],
+    "deltaE00": 6.482846812526518,
+    "pixelDeltaEMedian": 6.482846812526518,
+    "pixelDeltaEMean": 6.896018409800883
+  }
+]</pre></details></article><article><h3>C-1 · seed 260601</h3><img alt="Резултат C-1" src="images/C-1.jpg"><p>По-светла маслинена риза; тъмни панталони.</p><p>200 · 5.11 s · ΔE00 29.38</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>133, 131, 84</td><td>32.62</td></tr><tr><td>L</td><td>117, 117, 75</td><td>26.97</td></tr><tr><td>R</td><td>122, 121, 79</td><td>28.56</td></tr></table><details><summary>Измерени области</summary><img src="regions/C-1.png" alt="Области C-1"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      133,
+      131,
+      84
+    ],
+    "deltaE00": 32.62143213817632,
+    "pixelDeltaEMedian": 32.66409645302087,
+    "pixelDeltaEMean": 32.700328693071015
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      117,
+      117,
+      75
+    ],
+    "deltaE00": 26.972921853380065,
+    "pixelDeltaEMedian": 26.871175968802852,
+    "pixelDeltaEMean": 26.955314606427986
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      122,
+      121,
+      79
+    ],
+    "deltaE00": 28.558355772126934,
+    "pixelDeltaEMedian": 28.64147839073556,
+    "pixelDeltaEMean": 25.677934784140618
+  }
+]</pre></details></article><article><h3>D-1 · seed 260601</h3><img alt="Резултат D-1" src="images/D-1.jpg"><p>Сивозелена риза; по-малко маслинена от целта.</p><p>200 · 5.98 s · ΔE00 18.21</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>97, 105, 84</td><td>21.13</td></tr><tr><td>L</td><td>83, 92, 73</td><td>16.46</td></tr><tr><td>R</td><td>86, 93, 75</td><td>17.03</td></tr></table><details><summary>Измерени области</summary><img src="regions/D-1.png" alt="Области D-1"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      97,
+      105,
+      84
+    ],
+    "deltaE00": 21.12794694067811,
+    "pixelDeltaEMedian": 21.149489367819022,
+    "pixelDeltaEMean": 21.280680605048122
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      83,
+      92,
+      73
+    ],
+    "deltaE00": 16.45889161958578,
+    "pixelDeltaEMedian": 16.549517951179975,
+    "pixelDeltaEMean": 16.615012476558565
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      86,
+      93,
+      75
+    ],
+    "deltaE00": 17.03399733386266,
+    "pixelDeltaEMedian": 17.03399733386266,
+    "pixelDeltaEMean": 14.523397501723824
+  }
+]</pre></details></article><article><h3>E-1 · seed 260601</h3><img alt="Резултат E-1" src="images/E-1.jpg"><p>Бяла риза: неприемлив цвят.</p><p>200 · 6.50 s · ΔE00 75.54</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>245, 237.5, 231.5</td><td>75.46</td></tr><tr><td>L</td><td>247, 244, 237</td><td>75.76</td></tr><tr><td>R</td><td>245, 242, 233</td><td>75.40</td></tr></table><details><summary>Измерени области</summary><img src="regions/E-1.png" alt="Области E-1"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      245,
+      237.5,
+      231.5
+    ],
+    "deltaE00": 75.45654330241194,
+    "pixelDeltaEMedian": 75.3558985331903,
+    "pixelDeltaEMean": 73.21664060344735
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      247,
+      244,
+      237
+    ],
+    "deltaE00": 75.76281597539128,
+    "pixelDeltaEMedian": 75.76281597539128,
+    "pixelDeltaEMean": 75.77572285989204
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      245,
+      242,
+      233
+    ],
+    "deltaE00": 75.40103264075215,
+    "pixelDeltaEMedian": 75.48291267166499,
+    "pixelDeltaEMean": 74.91249258714265
+  }
+]</pre></details></article><article><h3>A-2 · seed 260602</h3><img alt="Резултат A-2" src="images/A-2.jpg"><p>Бяла риза: неприемлив цвят.</p><p>200 · 6.99 s · ΔE00 75.03</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>243, 239, 228</td><td>75.00</td></tr><tr><td>L</td><td>244, 240, 229</td><td>75.13</td></tr><tr><td>R</td><td>243, 239, 227</td><td>74.95</td></tr></table><details><summary>Измерени области</summary><img src="regions/A-2.png" alt="Области A-2"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      243,
+      239,
+      228
+    ],
+    "deltaE00": 74.9975086947375,
+    "pixelDeltaEMedian": 74.9975086947375,
+    "pixelDeltaEMean": 75.06852851468253
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      244,
+      240,
+      229
+    ],
+    "deltaE00": 75.12725772946752,
+    "pixelDeltaEMedian": 75.12725772946752,
+    "pixelDeltaEMean": 75.10585712834508
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      243,
+      239,
+      227
+    ],
+    "deltaE00": 74.95235387055831,
+    "pixelDeltaEMedian": 74.95235387055831,
+    "pixelDeltaEMean": 72.9272226464989
+  }
+]</pre></details></article><article><h3>B-2 · seed 260602</h3><div class="failed">HTTP 429<br>Няма изображение<br>Не е повторено</div><p>HTTP 429, Retry-After 23 s; няма изображение и няма повторение.</p><p>429 · 0.02 s </p></article><article><h3>C-2 · seed 260602</h3><img alt="Резултат C-2" src="images/C-2.jpg"><p>По-светла маслинена риза и панталони; чорапите също са потъмнели.</p><p>200 · 7.89 s · ΔE00 18.07</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>108, 109, 79</td><td>23.49</td></tr><tr><td>L</td><td>84, 88, 60</td><td>15.73</td></tr><tr><td>R</td><td>83, 85, 59</td><td>14.99</td></tr></table><details><summary>Измерени области</summary><img src="regions/C-2.png" alt="Области C-2"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      108,
+      109,
+      79
+    ],
+    "deltaE00": 23.486416300209665,
+    "pixelDeltaEMedian": 23.512877507243445,
+    "pixelDeltaEMean": 23.419626148334682
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      84,
+      88,
+      60
+    ],
+    "deltaE00": 15.726000231498297,
+    "pixelDeltaEMedian": 15.682599825541907,
+    "pixelDeltaEMean": 15.676841438782088
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      83,
+      85,
+      59
+    ],
+    "deltaE00": 14.990336754547295,
+    "pixelDeltaEMedian": 15.178473569078625,
+    "pixelDeltaEMean": 14.532601461638608
+  }
+]</pre></details></article><article><h3>D-2 · seed 260602</h3><img alt="Резултат D-2" src="images/D-2.jpg"><p>Сивозелена риза; шевиците са приглушени.</p><p>200 · 8.31 s · ΔE00 21.34</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>89, 106, 87</td><td>21.08</td></tr><tr><td>L</td><td>90, 107, 89</td><td>21.48</td></tr><tr><td>R</td><td>89, 107, 89</td><td>21.47</td></tr></table><details><summary>Измерени области</summary><img src="regions/D-2.png" alt="Области D-2"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      89,
+      106,
+      87
+    ],
+    "deltaE00": 21.08323078155884,
+    "pixelDeltaEMedian": 21.08323078155884,
+    "pixelDeltaEMean": 21.122495785309795
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      90,
+      107,
+      89
+    ],
+    "deltaE00": 21.482473852850415,
+    "pixelDeltaEMedian": 21.482473852850415,
+    "pixelDeltaEMean": 21.499765571453793
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      89,
+      107,
+      89
+    ],
+    "deltaE00": 21.46664774247796,
+    "pixelDeltaEMedian": 21.44240033722512,
+    "pixelDeltaEMean": 19.68762570324991
+  }
+]</pre></details></article><article><h3>E-2 · seed 260602</h3><img alt="Резултат E-2" src="images/E-2.jpg"><p>Почти черна маслинена риза; тъмни панталони.</p><p>200 · 6.68 s · ΔE00 9.31</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>67, 69, 55</td><td>10.27</td></tr><tr><td>L</td><td>61, 63, 50</td><td>8.69</td></tr><tr><td>R</td><td>62, 64, 51</td><td>8.98</td></tr></table><details><summary>Измерени области</summary><img src="regions/E-2.png" alt="Области E-2"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      67,
+      69,
+      55
+    ],
+    "deltaE00": 10.274965664262897,
+    "pixelDeltaEMedian": 10.42743247302596,
+    "pixelDeltaEMean": 10.38347398225133
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      61,
+      63,
+      50
+    ],
+    "deltaE00": 8.694763835335955,
+    "pixelDeltaEMedian": 8.694763835335955,
+    "pixelDeltaEMean": 8.82637780930111
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      62,
+      64,
+      51
+    ],
+    "deltaE00": 8.975131176553216,
+    "pixelDeltaEMedian": 8.975131176553216,
+    "pixelDeltaEMean": 8.381382106428148
+  }
+]</pre></details></article><article><h3>A-3 · seed 260603</h3><img alt="Резултат A-3" src="images/A-3.jpg"><p>Бяла предница и жълти ръкави: неприемлив цвят.</p><p>200 · 6.21 s · ΔE00 68.40</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>223, 208, 183</td><td>69.31</td></tr><tr><td>L</td><td>230, 201, 84</td><td>68.60</td></tr><tr><td>R</td><td>225, 199, 83</td><td>67.28</td></tr></table><details><summary>Измерени области</summary><img src="regions/A-3.png" alt="Области A-3"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      223,
+      208,
+      183
+    ],
+    "deltaE00": 69.30697629806862,
+    "pixelDeltaEMedian": 69.43937709986466,
+    "pixelDeltaEMean": 68.11890622284032
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      230,
+      201,
+      84
+    ],
+    "deltaE00": 68.60087668289881,
+    "pixelDeltaEMedian": 68.60087668289881,
+    "pixelDeltaEMean": 68.52459750343918
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      225,
+      199,
+      83
+    ],
+    "deltaE00": 67.28052048057425,
+    "pixelDeltaEMedian": 67.41008724044713,
+    "pixelDeltaEMean": 60.343598555766604
+  }
+]</pre></details></article><article><h3>B-3 · seed 260603</h3><img alt="Резултат B-3" src="images/B-3.jpg"><p>Тъмна маслинена риза с по-жълт тон; шевиците са приглушени.</p><p>200 · 6.96 s · ΔE00 11.13</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>62, 64, 32</td><td>9.43</td></tr><tr><td>L</td><td>68, 72, 27</td><td>12.98</td></tr><tr><td>R</td><td>62, 66, 25</td><td>10.98</td></tr></table><details><summary>Измерени области</summary><img src="regions/B-3.png" alt="Области B-3"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      62,
+      64,
+      32
+    ],
+    "deltaE00": 9.4294919817166,
+    "pixelDeltaEMedian": 9.691415109426835,
+    "pixelDeltaEMean": 9.369643395501756
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      68,
+      72,
+      27
+    ],
+    "deltaE00": 12.976253866016831,
+    "pixelDeltaEMedian": 12.90623244155135,
+    "pixelDeltaEMean": 12.903395944366777
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      62,
+      66,
+      25
+    ],
+    "deltaE00": 10.983442076527126,
+    "pixelDeltaEMedian": 10.821661454823118,
+    "pixelDeltaEMean": 10.889645209527654
+  }
+]</pre></details></article><article><h3>C-3 · seed 260603</h3><img alt="Резултат C-3" src="images/C-3.jpg"><p>Тъмна маслинена риза; шевиците са приглушени.</p><p>200 · 5.25 s · ΔE00 5.71</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>39, 39, 20</td><td>5.13</td></tr><tr><td>L</td><td>43, 42, 21</td><td>5.83</td></tr><tr><td>R</td><td>35, 34, 18</td><td>6.17</td></tr></table><details><summary>Измерени области</summary><img src="regions/C-3.png" alt="Области C-3"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      39,
+      39,
+      20
+    ],
+    "deltaE00": 5.132714325399098,
+    "pixelDeltaEMedian": 5.8334905742123,
+    "pixelDeltaEMean": 6.155331847416948
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      43,
+      42,
+      21
+    ],
+    "deltaE00": 5.830883946135683,
+    "pixelDeltaEMedian": 5.768410972099305,
+    "pixelDeltaEMean": 5.524661468776939
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      35,
+      34,
+      18
+    ],
+    "deltaE00": 6.174578709559171,
+    "pixelDeltaEMedian": 6.055145429842597,
+    "pixelDeltaEMean": 6.19172254536479
+  }
+]</pre></details></article><article><h3>D-3 · seed 260603</h3><img alt="Резултат D-3" src="images/D-3.jpg"><p>Тъмна сивомаслинена риза; шевиците са приглушени.</p><p>200 · 5.42 s · ΔE00 7.43</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>61, 64.5, 45</td><td>8.07</td></tr><tr><td>L</td><td>60, 65, 43</td><td>7.91</td></tr><tr><td>R</td><td>55, 59, 40</td><td>6.29</td></tr></table><details><summary>Измерени области</summary><img src="regions/D-3.png" alt="Области D-3"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      61,
+      64.5,
+      45
+    ],
+    "deltaE00": 8.06742647625317,
+    "pixelDeltaEMedian": 8.665310660022868,
+    "pixelDeltaEMean": 8.35436783080815
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      60,
+      65,
+      43
+    ],
+    "deltaE00": 7.914474167214169,
+    "pixelDeltaEMedian": 7.914474167214169,
+    "pixelDeltaEMean": 7.913833095261489
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      55,
+      59,
+      40
+    ],
+    "deltaE00": 6.2932602389219605,
+    "pixelDeltaEMedian": 6.3284204902050885,
+    "pixelDeltaEMean": 7.947485971156188
+  }
+]</pre></details></article><article><h3>E-3 · seed 260603</h3><img alt="Резултат E-3" src="images/E-3.jpg"><p>Тъмна маслинена риза; тъмни панталони.</p><p>200 · 6.71 s · ΔE00 6.07</p><table><tr><th>Област</th><th>Медианен RGB</th><th>ΔE00</th></tr><tr><td>F</td><td>53, 54.5, 39</td><td>6.26</td></tr><tr><td>L</td><td>56, 57, 37</td><td>6.81</td></tr><tr><td>R</td><td>41, 42, 29</td><td>5.15</td></tr></table><details><summary>Измерени области</summary><img src="regions/E-3.png" alt="Области E-3"><pre>[
+  {
+    "rect": [
+      390,
+      444,
+      20,
+      10
+    ],
+    "name": "F",
+    "pixelsTotal": 200,
+    "pixelsRetained": 120,
+    "medianRGB": [
+      53,
+      54.5,
+      39
+    ],
+    "deltaE00": 6.260615540992063,
+    "pixelDeltaEMedian": 6.771984418686899,
+    "pixelDeltaEMean": 6.781111578855089
+  },
+  {
+    "rect": [
+      155,
+      338,
+      18,
+      14
+    ],
+    "name": "L",
+    "pixelsTotal": 252,
+    "pixelsRetained": 151,
+    "medianRGB": [
+      56,
+      57,
+      37
+    ],
+    "deltaE00": 6.806730698709142,
+    "pixelDeltaEMedian": 6.688735207208454,
+    "pixelDeltaEMean": 6.913054667732527
+  },
+  {
+    "rect": [
+      560,
+      395,
+      18,
+      12
+    ],
+    "name": "R",
+    "pixelsTotal": 216,
+    "pixelsRetained": 129,
+    "medianRGB": [
+      41,
+      42,
+      29
+    ],
+    "deltaE00": 5.154696608100312,
+    "pixelDeltaEMedian": 5.519964160683944,
+    "pixelDeltaEMean": 5.541618037006289
+  }
+]</pre></details></article></div>
+<h2>Петте точни промпта</h2><details><summary>A — very dark moderately saturated yellow-green</summary><pre>Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use very dark moderately saturated yellow-green (#212A18, RGB (33, 42, 24)) as the primary costume color. Maintain the selected yellow-green hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white. For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.</pre></details><details><summary>B — very dark olive green, almost black</summary><pre>Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use very dark olive green, almost black (#212A18, RGB (33, 42, 24)) as the primary costume color. Maintain the selected olive green hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white. For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.</pre></details><details><summary>C — very dark military olive green</summary><pre>Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use very dark military olive green (#212A18, RGB (33, 42, 24)) as the primary costume color. Maintain the selected military olive green hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white. For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.</pre></details><details><summary>D — deep muted army green</summary><pre>Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use deep muted army green (#212A18, RGB (33, 42, 24)) as the primary costume color. Maintain the selected army green hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white. For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.</pre></details><details><summary>E — near-black olive drab</summary><pre>Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use near-black olive drab (#212A18, RGB (33, 42, 24)) as the primary costume color. Maintain the selected olive drab hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white. For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.</pre></details>
+<h2>Протокол</h2><p><a href="protocol.json">Проверен протокол</a> · <a href="results.json">Резултати без HTTP журнали</a> · <a href="assets.json">SHA-256 на изображенията</a></p><p>Оригиналните изображения са в images/, измерените области — в regions/, а числата, координатите, промптовете и проверените метаданни са до този отчет. Получените изображения всъщност са JPEG; в архива са преименувани без промяна на байтовете. Личните входни референции и HTTP журналите са изключени. Production кодът не е променян.</p></html>

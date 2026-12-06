@@ -1,0 +1,8 @@
+# Keep text resources identical in Windows worktrees and Linux CI builds.
+* text=auto eol=lf
+
+# Binary formats currently tracked by this repository.
+*.png binary
+*.webp binary
+
+# No tracked Windows-specific scripts require CRLF exceptions.

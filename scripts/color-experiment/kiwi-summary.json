@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-06",
+  "target": "#212A18",
+  "requestedAttempts": 15,
+  "successfulImages": 14,
+  "failedAttempts": 1,
+  "failedCombination": "B-2",
+  "failure": "HTTP 429; no retry",
+  "seeds": [
+    260601,
+    260602,
+    260603
+  ],
+  "variants": [
+    {
+      "id": "A",
+      "description": "very dark moderately saturated yellow-green",
+      "hue": "yellow-green",
+      "variant": "A",
+      "successes": 3,
+      "mean": 71.30635612433377,
+      "median": 70.49723712089964,
+      "worst": 75.02570676492111,
+      "worstRegion": 75.12725772946752
+    },
+    {
+      "id": "B",
+      "description": "very dark olive green, almost black",
+      "hue": "olive green",
+      "variant": "B",
+      "successes": 2,
+      "mean": 9.547431775591182,
+      "median": 9.547431775591182,
+      "worst": 11.129729308086853,
+      "worstRegion": 12.976253866016831
+    },
+    {
+      "id": "C",
+      "description": "very dark military olive green",
+      "hue": "military olive green",
+      "variant": "C",
+      "successes": 3,
+      "mean": 17.721515559003613,
+      "median": 18.06758442875175,
+      "worst": 29.38423658789444,
+      "worstRegion": 32.62143213817632
+    },
+    {
+      "id": "D",
+      "description": "deep muted army green",
+      "hue": "army green",
+      "variant": "D",
+      "successes": 3,
+      "mean": 15.65870546148923,
+      "median": 18.206945298042186,
+      "worst": 21.344117458962405,
+      "worstRegion": 21.482473852850415
+    },
+    {
+      "id": "E",
+      "description": "near-black olive drab",
+      "hue": "olive drab",
+      "variant": "E",
+      "successes": 3,
+      "mean": 30.309699493612104,
+      "median": 9.314953558717356,
+      "worst": 75.54013063951845,
+      "worstRegion": 75.76281597539128
+    }
+  ],
+  "method": "sRGB D65; manually selected plain-fabric rectangles; local L* 20th-80th percentiles; component median RGB per region; equal region weighting",
+  "formulaValidation": "3 published Sharma pairs pass within 0.00005; identity passes",
+  "proposal": "B is promising but only two successful replicates; no approved winner. A and E include white/yellow shirt failures. D is the full-three-replicate fallback; acceptance is a human decision.",
+  "billing": "Unknown: API did not return per-request cost or Neurons"
+}

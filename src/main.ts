@@ -297,12 +297,12 @@ class App implements OnDestroy {
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
  resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
- private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false):string {
+ private albumPromptTemplate(record:AlbumRecord, legacyColor:boolean|'kiwi'=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
   Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
    glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
-  return model.defaultPrompt('en',legacyColor,legacyClothing);
+  return model.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity,legacyShirt);
  }
  reuseAlbumPrompt(record:AlbumRecord):boolean {
   if(this.processing())return false;
@@ -320,10 +320,13 @@ class App implements OnDestroy {
   if(text.trim() && valid){
    const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
    // Recognize the exact previous color wording in existing album prompts too.
-   for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
-    const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing).split('\n\n');
+   for(const legacyColor of [false,true,'kiwi'] as const)for(const legacyClothing of [false,true])for(const legacyShirt of [false,true]){
+    const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing,false,legacyShirt).split('\n\n');
     if(text.split(candidate[4]+'\n\n'+candidate[5]).length===2){before[4]=candidate[4];before[5]=candidate[5];}
    }
+   // Only an exact historical identity block is safe to migrate.
+   const oldIdentity=this.albumPromptTemplate(record,false,false,true).split('\n\n')[1];
+   if(text.split(oldIdentity).length===2)before[1]=oldIdentity;
    const uniqueColor=text.split(before[4]).length===2 && text.split(before[5]).length===2;
    before[4]+='\n\n'+before[5];after[4]+='\n\n'+after[5];
    const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
@@ -383,10 +386,10 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
   let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
-  for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
-   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing);
+  for(const legacyColor of [false,true,'kiwi'] as const)for(const legacyClothing of [false,true])for(const legacyIdentity of [false,true])for(const legacyShirt of [false,true]){
+   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity,legacyShirt);
    const section=candidate.split('\n\n').slice(4,6).join('\n\n');
-   if(edited!==null && edited.split(section).length===2){previous=candidate;paragraph=section;}
+   if(edited!==null && edited.split(section).length===2 && edited.includes(candidate.split('\n\n')[1])){previous=candidate;paragraph=section;}
   }
   this.color.set(hex);
   if(!this.reusingSettings() || edited===null)return;
@@ -469,14 +472,16 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string,legacyColor=false,legacyClothing=false):string {
+ defaultPrompt(lang:string,legacyColor:boolean|'kiwi'=false,legacyClothing=false,legacyIdentity=false,legacyShirt=false):string {
  const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
-  ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
+  ? legacyIdentity ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
+  : 'Използвай първото изображение само за идентичността на лицето и косата. Прерисувай само лицето и косата като висококачествена полу-реалистична дигитална илюстрация в стила на второто изображение, като запазиш разпознаваемите черти, формата на главата и прическата. Не запазвай фотографската текстура на лицето и косата и не поставяй изрязано фотографско лице върху илюстрираното тяло. Спазвай избраното правило за очила. Второто референтно изображение е задължителната основа за тялото, точната поза, носията, кройката, шевиците и аксесоарите: запази ги без прерисуване, преработване или замяна. Единственото изключение е изричното оцветяване на основния плат на цялата риза и панталона по правилата по-долу. Избраният цвят не се прилага към знамето: запази точно три равни хоризонтални ивици - бяла, зелена и червена отгоре надолу; бялата остава неутрално бяла, без жълт, зелен или син оттенък. Запази оригиналните цветове и дизайн на всички останали елементи.'
   : 'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност.';
  const identityEn=illustrated
-  ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
+  ? legacyIdentity ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
+  : "Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements."
   : 'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity.';
  return lang==='bg'?
  `Преобразувай човека от първото референтно изображение в български народен знаменосец.
@@ -497,7 +502,7 @@ ${identityBg} ${glasses}
 Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.
 
 Приложи избрания цвят според следните правила:
-- Риза: ${legacyClothing?'възпроизведи точно избрания основен цвят.':'избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.'}
+- Риза: ${legacyClothing?'възпроизведи точно избрания основен цвят.':'избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.'}${illustrated&&!legacyClothing&&!legacyShirt?' За основния плат на ризата това оцветяване е задължително и има приоритет над всички инструкции за запазване на шаблона и носията. Запази кройката и шевиците, но замени оригиналния цвят на целия основен плат — предницата и двата ръкава — с избрания HEX/RGB цвят. Не оцветявай шевиците.':''}
 - Панталон: използвай същия нюанс като ризата, но малко по-тъмен.
 - Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.
 - Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.
@@ -530,7 +535,7 @@ Faithfully reproduce the costume from the second reference image, including:
 Use ${color.en} (${color.hex}, ${color.rgb}) as the primary costume color. Maintain the selected ${color.hueEn} hue; do not shift it to another color family.
 
 Apply the selected color according to these rules:
-- Shirt: ${legacyClothing?'reproduce the exact selected base color.':'the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.'}
+- Shirt: ${legacyClothing?'reproduce the exact selected base color.':'the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.'}${illustrated&&!legacyClothing&&!legacyShirt?' For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.':''}
 - Trousers: use the same hue as the shirt, but in a slightly darker shade.
 - Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
 - Preserve the original red embroidery and decorative patterns on both garments.
@@ -715,7 +720,9 @@ Show the entire character, including the complete flag and traditional footwear,
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
- colorInfo(legacy=false){
+ colorInfo(legacy:boolean|'kiwi'=false){
+  // Read-only historical wording for exact recognition of saved pre-Kiwi prompts.
+  const preKiwi=legacy==='kiwi';legacy=legacy===true;
   const hex=this.color().replace('#','');
   const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
   const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
@@ -750,6 +757,11 @@ Show the entire character, including the complete flag and traditional footwear,
   const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:highly?(legacy?'наситено и ярко ':'силно наситено ')+hueBg:'меко наситено '+hueBg;
   const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:highly?(legacy?'vivid and highly saturated ':'highly saturated ')+hueEn:'softly saturated '+hueEn;
   const rgb='RGB ('+r+', '+g+', '+b+')';
+  // NOS-26: approved wording for this exact swatch only; numeric color is unchanged.
+  if(!legacy&&!preKiwi&&value.toUpperCase()==='212A18'){
+   return {hex:'#212A18',rgb,hueBg:'маслиненозелено',hueEn:'olive green',
+    bg:'много тъмно маслиненозелено, почти черно',en:'very dark olive green, almost black'};
+  }
   if(!legacy && delta===0){
    hueBg=r===0?'черно':r===255?'бяло':'сиво';hueEn=r===0?'black':r===255?'white':'gray';
    return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:r===0||r===255?hueBg:toneBg+' '+hueBg,en:r===0||r===255?hueEn:toneEn+' '+hueEn};

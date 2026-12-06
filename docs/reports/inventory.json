@@ -1,0 +1,821 @@
+{
+  "date": "2026-12-06",
+  "directories": [
+    {
+      "directory": ".nos26",
+      "files": 102,
+      "bytes": 31386600,
+      "disposition": "Canonical experiment images, prompts, metrics and redacted reports copied; private references and raw HTTP journals excluded"
+    },
+    {
+      "directory": ".nos22-reports",
+      "files": 9,
+      "bytes": 592033,
+      "disposition": "All nine useful logs copied as sanitized UTF-8"
+    },
+    {
+      "directory": ".experiments",
+      "files": 44,
+      "bytes": 18340660,
+      "disposition": "Replays, duplicate overlays/samples/reports, preparation fixtures and mocked runner artifacts retained locally; canonical equivalents archived once"
+    },
+    {
+      "directory": ".angular",
+      "files": 16,
+      "bytes": 5349047,
+      "disposition": "Build output/cache retained locally; not archival reports"
+    },
+    {
+      "directory": ".wrangler",
+      "files": 30,
+      "bytes": 65664004,
+      "disposition": "Build output/cache retained locally; not archival reports"
+    },
+    {
+      "directory": "dist",
+      "files": 41,
+      "bytes": 24143844,
+      "disposition": "Build output/cache retained locally; not archival reports"
+    }
+  ],
+  "embeddedImagesAudited": 28,
+  "unrecognizedEmbeddedImages": 0,
+  "originalsDeleted": 0,
+  "sources": [
+    {
+      "file": ".nos26/A-1-evidence.png",
+      "bytes": 295344,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/A-1-regions.png",
+      "bytes": 824639,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/A-1-thumb.png",
+      "bytes": 113690,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/A-1.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/A-1.png",
+      "bytes": 355281,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/A-2-evidence.png",
+      "bytes": 272105,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/A-2-regions.png",
+      "bytes": 746113,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/A-2-thumb.png",
+      "bytes": 101411,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/A-2.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/A-2.png",
+      "bytes": 327508,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/A-3-evidence.png",
+      "bytes": 297580,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/A-3-regions.png",
+      "bytes": 832244,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/A-3-thumb.png",
+      "bytes": 115766,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/A-3.json",
+      "bytes": 1012,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/A-3.png",
+      "bytes": 331175,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/approved-color-build-nosia.log",
+      "bytes": 1058,
+      "disposition": "archived sanitized UTF-8 in NOS-26/logs"
+    },
+    {
+      "file": ".nos26/approved-color-build-root.log",
+      "bytes": 1930,
+      "disposition": "archived sanitized UTF-8 in NOS-26/logs"
+    },
+    {
+      "file": ".nos26/approved-color-test.log",
+      "bytes": 65490,
+      "disposition": "archived sanitized UTF-8 in NOS-26/logs"
+    },
+    {
+      "file": ".nos26/attempts.jsonl",
+      "bytes": 15025,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/audit.json",
+      "bytes": 188,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/B-1-evidence.png",
+      "bytes": 293271,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/B-1-regions.png",
+      "bytes": 849050,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/B-1-thumb.png",
+      "bytes": 114236,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/B-1.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/B-1.png",
+      "bytes": 345830,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/B-2-error.txt",
+      "bytes": 29,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/B-2.json",
+      "bytes": 592,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/B-3-evidence.png",
+      "bytes": 274488,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/B-3-regions.png",
+      "bytes": 769488,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/B-3-thumb.png",
+      "bytes": 105514,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/B-3.json",
+      "bytes": 1012,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/B-3.png",
+      "bytes": 315550,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/C-1-evidence.png",
+      "bytes": 301201,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/C-1-regions.png",
+      "bytes": 898902,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/C-1-thumb.png",
+      "bytes": 122652,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/C-1.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/C-1.png",
+      "bytes": 355985,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/C-2-evidence.png",
+      "bytes": 294460,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/C-2-regions.png",
+      "bytes": 843764,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/C-2-thumb.png",
+      "bytes": 113981,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/C-2.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/C-2.png",
+      "bytes": 315481,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/C-3-evidence.png",
+      "bytes": 274553,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/C-3-regions.png",
+      "bytes": 794652,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/C-3-thumb.png",
+      "bytes": 106711,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/C-3.json",
+      "bytes": 1012,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/C-3.png",
+      "bytes": 308522,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/contact.png",
+      "bytes": 1558780,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/contact.ps1",
+      "bytes": 871,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/D-1-evidence.png",
+      "bytes": 292821,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/D-1-regions.png",
+      "bytes": 863391,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/D-1-thumb.png",
+      "bytes": 116564,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/D-1.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/D-1.png",
+      "bytes": 353508,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/D-2-evidence.png",
+      "bytes": 273309,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/D-2-regions.png",
+      "bytes": 776369,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/D-2-thumb.png",
+      "bytes": 107698,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/D-2.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/D-2.png",
+      "bytes": 321623,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/D-3-evidence.png",
+      "bytes": 287775,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/D-3-regions.png",
+      "bytes": 834922,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/D-3-thumb.png",
+      "bytes": 112658,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/D-3.json",
+      "bytes": 1012,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/D-3.png",
+      "bytes": 313315,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/E-1-evidence.png",
+      "bytes": 276312,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/E-1-regions.png",
+      "bytes": 779277,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/E-1-thumb.png",
+      "bytes": 108115,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/E-1.json",
+      "bytes": 1011,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/E-1.png",
+      "bytes": 347143,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/E-2-evidence.png",
+      "bytes": 258667,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/E-2-regions.png",
+      "bytes": 736791,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/E-2-thumb.png",
+      "bytes": 100909,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/E-2.json",
+      "bytes": 1012,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/E-2.png",
+      "bytes": 315860,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/E-3-evidence.png",
+      "bytes": 265408,
+      "disposition": "archived once in NOS-26/kiwi/regions"
+    },
+    {
+      "file": ".nos26/E-3-regions.png",
+      "bytes": 756081,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/E-3-thumb.png",
+      "bytes": 104465,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/E-3.json",
+      "bytes": 1012,
+      "disposition": "raw HTTP journal excluded; safe result fields preserved in results.json"
+    },
+    {
+      "file": ".nos26/E-3.png",
+      "bytes": 312754,
+      "disposition": "archived byte-identical with correct .jpg extension in NOS-26/kiwi/images"
+    },
+    {
+      "file": ".nos26/generate.mjs",
+      "bytes": 5452,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/limits-after.json",
+      "bytes": 302,
+      "disposition": "retained locally; canonical useful equivalent archived"
+    },
+    {
+      "file": ".nos26/limits-before.json",
+      "bytes": 301,
+      "disposition": "retained locally; canonical useful equivalent archived"
+    },
+    {
+      "file": ".nos26/limits-resume.json",
+      "bytes": 303,
+      "disposition": "retained locally; canonical useful equivalent archived"
+    },
+    {
+      "file": ".nos26/measure.py",
+      "bytes": 3320,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/measurements.json",
+      "bytes": 22457,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/prepare.ps1",
+      "bytes": 1227,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/prompt-A.txt",
+      "bytes": 3974,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/prompt-B.txt",
+      "bytes": 3965,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/prompt-C.txt",
+      "bytes": 3969,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/prompt-D.txt",
+      "bytes": 3950,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/prompt-E.txt",
+      "bytes": 3950,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/protocol.json",
+      "bytes": 1839,
+      "disposition": "sanitized protocol archived; reference hashes/timestamp excluded"
+    },
+    {
+      "file": ".nos26/reference-0.png",
+      "bytes": 410458,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".nos26/reference-1.png",
+      "bytes": 192313,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".nos26/regions.json",
+      "bytes": 5840,
+      "disposition": "archived once in NOS-26/kiwi"
+    },
+    {
+      "file": ".nos26/report.html",
+      "bytes": 7403758,
+      "disposition": "archived sanitized with relative assets in NOS-26/kiwi/report.html"
+    },
+    {
+      "file": ".nos26/report.mjs",
+      "bytes": 12137,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/reusable-plan.json",
+      "bytes": 42486,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".nos26/sample.ps1",
+      "bytes": 1345,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/samples.json",
+      "bytes": 113792,
+      "disposition": "redundant pixel dump retained locally; original images and coordinates archived"
+    },
+    {
+      "file": ".nos26/thumbnails.ps1",
+      "bytes": 913,
+      "disposition": "local prototype retained; reusable documented scripts already versioned in scripts/color-experiment"
+    },
+    {
+      "file": ".nos26/tooling-full-test.log",
+      "bytes": 63544,
+      "disposition": "archived sanitized UTF-8 in NOS-26/logs"
+    },
+    {
+      "file": ".nos22-reports/build-nosia.log",
+      "bytes": 1056,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/build-root.log",
+      "bytes": 1924,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/final-test.log",
+      "bytes": 62064,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/initial-test.log",
+      "bytes": 460294,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/preserve-baseline.log",
+      "bytes": 55,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/qa-fix-baseline.log",
+      "bytes": 104,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/qa-fix-build-nosia.log",
+      "bytes": 1058,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/qa-fix-build-root.log",
+      "bytes": 1928,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".nos22-reports/qa-fix-test.log",
+      "bytes": 63550,
+      "disposition": "archived sanitized UTF-8 in NOS-22/logs"
+    },
+    {
+      "file": ".experiments/nos26-prepare-check/reference-0.png",
+      "bytes": 410458,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".experiments/nos26-prepare-check/reference-1.png",
+      "bytes": 192313,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".experiments/nos26-replay/A-1-regions.png",
+      "bytes": 824639,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/A-2-regions.png",
+      "bytes": 746113,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/A-3-regions.png",
+      "bytes": 832244,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/B-1-regions.png",
+      "bytes": 849050,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/B-3-regions.png",
+      "bytes": 769488,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/C-1-regions.png",
+      "bytes": 898902,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/C-2-regions.png",
+      "bytes": 843764,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/C-3-regions.png",
+      "bytes": 794652,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/D-1-regions.png",
+      "bytes": 863391,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/D-2-regions.png",
+      "bytes": 776369,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/D-3-regions.png",
+      "bytes": 834922,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/E-1-regions.png",
+      "bytes": 779277,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/E-2-regions.png",
+      "bytes": 736791,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/E-3-regions.png",
+      "bytes": 756081,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/measurements.json",
+      "bytes": 22481,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/red-target.json",
+      "bytes": 22473,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/report.html",
+      "bytes": 6187426,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/nos26-replay/samples.json",
+      "bytes": 113792,
+      "disposition": "derived duplicate/replay excluded; canonical equivalent retained"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/A-1-error.txt",
+      "bytes": 29,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/A-1.json",
+      "bytes": 323,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/attempts.jsonl",
+      "bytes": 412,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/limits-before.json",
+      "bytes": 121,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/prompt-A.txt",
+      "bytes": 3974,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/prompt-B.txt",
+      "bytes": 3965,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/prompt-C.txt",
+      "bytes": 3969,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/prompt-D.txt",
+      "bytes": 3950,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/prompt-E.txt",
+      "bytes": 3950,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/protocol.json",
+      "bytes": 22276,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/reference-0.png",
+      "bytes": 24,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-4Duxqb/reference-1.png",
+      "bytes": 24,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/A-1-error.txt",
+      "bytes": 29,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/A-1.json",
+      "bytes": 323,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/attempts.jsonl",
+      "bytes": 412,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/limits-before.json",
+      "bytes": 121,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/prompt-A.txt",
+      "bytes": 3974,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/prompt-B.txt",
+      "bytes": 3965,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/prompt-C.txt",
+      "bytes": 3969,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/prompt-D.txt",
+      "bytes": 3950,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/prompt-E.txt",
+      "bytes": 3950,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/protocol.json",
+      "bytes": 22276,
+      "disposition": "mock fixture/duplicate excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/reference-0.png",
+      "bytes": 24,
+      "disposition": "reference/fixture excluded; remains local"
+    },
+    {
+      "file": ".experiments/runner-test-qEUsSV/reference-1.png",
+      "bytes": 24,
+      "disposition": "reference/fixture excluded; remains local"
+    }
+  ]
+}
