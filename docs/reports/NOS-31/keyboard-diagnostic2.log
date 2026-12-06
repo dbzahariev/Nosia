@@ -1,0 +1,3 @@
+keyDown 1
+char 2
+command { start: 2, end: 3 }

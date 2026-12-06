@@ -7,6 +7,7 @@
 
 | Задача | Съдържание |
 | --- | --- |
+| [NOS-31](NOS-31/README.md) | v0.15.3: точни цветни диапазони, достъпни уточнения и изрични локални корекции; unit/integration/E2E и NOS-30 регресии |
 | [Release v0.15.2](NOS-30/release-v0.15.2/README.md) | Официално main публикуване, GitHub Pages/Cloudflare, публични SHA-256 ресурси и Jira Release |
 | [NOS-30 — интеграция](NOS-30/integration/README.md) | Окончателно одобрение, fast-forward в develop и финални тестове/build/E2E проверки |
 | [NOS-30 — E2E QA-01–QA-07](NOS-30/e2e-qa-01-07/README.md) | Пълната задължителна UI матрица, двата build-а, регресии и индивидуален PASS/FAIL отчет |

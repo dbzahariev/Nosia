@@ -9,7 +9,7 @@ const input=(css,value,event='input')=>evaluate(`(()=>{const e=document.querySel
 const click=css=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(css)});if(!e||e.disabled)throw Error('Missing/disabled: '+${JSON.stringify(css)});e.click();return true;})()`);
 const value=css=>evaluate(`document.querySelector(${JSON.stringify(css)}).value`);
 const enabled=()=>evaluate(`!document.querySelector('${selector('apply-local-edit')}').disabled`);
-const command=async text=>{await input('#local-command-input',text);await until(()=>evaluate(`!document.querySelector('nosia-prompt-editor').textContent.includes('500 ms')`),'debounce completed');};
+const command=async text=>{await input('#local-command-input',text);await until(()=>evaluate(`!document.querySelector('[data-testid="analysis-waiting"]')&&document.querySelector('[data-testid="analysis-summary"]')?.dataset.analysisSource===document.querySelector('#local-command-input').value`),'debounce completed');};
 try{
   await send('Page.navigate',{url:origin+'/Nosia/'});
   await until(()=>evaluate(`!!document.querySelector('${selector('editor-ui-language')}')`),'editor render');

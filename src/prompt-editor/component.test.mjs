@@ -53,6 +53,28 @@ test('rejected transaction leaves original and Undo untouched',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.change.emit=()=>{};f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.deepEqual(f.doc(),before);assert.equal(f.c.message(),'stale');assert.equal(f.c.canUndo(),false);f.c.ngOnDestroy();
 });
 test('destroy cancels owned debounce timer',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,1);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
+
+test('NOS-31 highlights publish only after debounce and invalidate immediately on edit',()=>{
+  const f=fixture();f.c.edit('Make shirt blue. Add dragon. Make shirt red and blue');f.tick(499);assert.equal(f.c.highlightSpans().length,1);assert.equal(f.c.highlightSpans()[0].status,null);
+  f.tick(1);assert.deepEqual(f.c.highlightSpans().filter(s=>s.commandIndex!==null).map(s=>s.status),['recognized','unsupported','ambiguous']);
+  f.c.selectFragment(1);assert.equal(f.c.selectedFragment().originalText,'Add dragon');assert.ok(f.c.reasons().length);assert.deepEqual(f.c.correctionChoices(),[]);
+  f.c.edit('Make shirt green');assert.equal(f.c.selectedFragment(),undefined);assert.deepEqual(f.c.correctionChoices(),[]);assert.equal(f.c.highlightSpans()[0].status,null);f.c.ngOnDestroy();
+});
+test('NOS-31 explicit fragment correction preserves prompt/Undo, changes one range and reanalyzes',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.edit('Make shrit blue. Make shrit blue');f.tick(500);
+  f.c.selectAt(22);const choice=f.c.correctionChoices().find(c=>c.text==='shirt');assert.ok(choice);
+  const input={value:f.c.source(),scrollTop:24,scrollLeft:0,focus(){},setSelectionRange(start,end){this.start=start;this.end=end;}};
+  f.c.correctFragment(choice,input);assert.equal(f.c.source(),'Make shrit blue. Make shirt blue');assert.equal(input.value,f.c.source());assert.equal(input.start,choice.startIndex+5);assert.equal(input.end,input.start);assert.equal(input.scrollTop,24);
+  assert.deepEqual(f.doc(),before);assert.equal(f.c.canUndo(),false);assert.equal(f.c.proposal(),null);f.tick(500);assert.equal(f.c.proposal().analysis.commands[1].status,'recognized');f.c.ngOnDestroy();
+});
+test('NOS-31 stale correction cannot edit a changed document, source or busy editor',()=>{
+  const g=fixture();g.c.edit('Make shrit blue');g.tick(500);g.c.selectFragment(0);const old=g.c.correctionChoices().find(c=>c.text==='shirt'),changed=structuredClone(g.doc());changed.texts.en+=' External change before the effect flush.';
+  g.c.document=()=>changed;g.c.correctFragment(old,{});assert.equal(g.c.source(),'Make shrit blue');assert.equal(g.c.message(),'stale');g.c.ngOnDestroy();
+  const f=fixture();f.c.edit('Make shrit blue');f.tick(500);f.c.selectFragment(0);const choice=f.c.correctionChoices().find(c=>c.text==='shirt');
+  f.c.edit('Make shirt green');f.tick(500);f.c.correctFragment(choice,{});assert.equal(f.c.source(),'Make shirt green');assert.equal(f.c.message(),'stale');
+  f.replace({...f.doc(),texts:{...f.doc().texts,en:f.doc().texts.en+' manual'}});f.c.correctFragment(choice,{});assert.equal(f.c.source(),'Make shirt green');
+  f.c.edit('Make shrit blue');f.tick(500);f.c.busy=()=>true;f.c.correctFragment(choice,{});assert.equal(f.c.source(),'Make shrit blue');f.c.ngOnDestroy();
+});
 test('QA 10117 QA-06: the selected color stays visible and agrees with the proposal before Apply',()=>{
   const f=fixture(),before=structuredClone(f.doc()),input={value:'#123456'};f.c.colorInput('shirt',input);
   assert.equal(input.value,'#123456');f.tick(500);assert.ok(f.c.proposal().next.texts.en);assert.deepEqual(f.doc(),before);

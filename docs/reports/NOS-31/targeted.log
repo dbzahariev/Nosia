@@ -1,0 +1,38 @@
+✔ NOS-31 exact original ranges and separators: "  Направи ризата червена и панталона син!\nДобави очила." (5.8013ms)
+✔ NOS-31 exact original ranges and separators: "Make shirt blue; Add glasses. Make shirt blue!" (2.3502ms)
+✔ NOS-31 exact original ranges and separators: "Добави green glasses и направи ризата yellow" (2.0959ms)
+✔ NOS-31 exact original ranges and separators: "🧵 Make shirt blue. Add dragon. Make shirt red and blue." (4.2074ms)
+✔ NOS-31 exact original ranges and separators: "Make shrit blue.  Make shrit blue!\n" (3.8816ms)
+✔ NOS-31 exact original ranges and separators: "  Make\tshirt\t#212A18;\n\nRemove glasses.  " (1.7402ms)
+✔ NOS-31 exact original ranges and separators: "<img src=x onerror=alert(1)> Make shirt blue." (7.4963ms)
+✔ NOS-31 uses all three analyzer statuses without changing semantics (3.7295ms)
+✔ NOS-31 stale, invalid, empty and punctuation-only spans are safe (6.4658ms)
+✔ NOS-31 explicit correction changes only the second repeated fragment (18.8765ms)
+✔ NOS-31 stale, forged and unsupported corrections are rejected (6.9021ms)
+✔ NOS-31 no unreliable correction: Add dragon (2.2704ms)
+✔ NOS-31 no unreliable correction: Make shirt red and blue (1.3617ms)
+✔ NOS-31 no unreliable correction: Add glasses. Remove glasses. (1.3265ms)
+✔ NOS-31 no unreliable correction: Make shrit bluu (8.0731ms)
+✔ NOS-31 reasons explain unknown tokens, colors, conflicts and references in BG/EN (8.7592ms)
+✔ 500ms debounce restarts; original stays untouched until Apply; one Undo restores texts and controls (178.9421ms)
+✔ Undo retains only the last successful apply, never a full history (202.4612ms)
+✔ repeating Apply is idempotent and keeps the previous successful Undo (280.5849ms)
+✔ manual external edits invalidate both a pending analysis and an already prepared proposal (126.6942ms)
+✔ UI language is separate from preview language, statuses and validation messages are localized (173.3481ms)
+✔ color input stages a proposal without loops or early mutation (143.9759ms)
+✔ rejected transaction leaves original and Undo untouched (126.8024ms)
+✔ destroy cancels owned debounce timer (106.5889ms)
+✔ NOS-31 highlights publish only after debounce and invalidate immediately on edit (122.8018ms)
+✔ NOS-31 explicit fragment correction preserves prompt/Undo, changes one range and reanalyzes (126.7174ms)
+✔ NOS-31 stale correction cannot edit a changed document, source or busy editor (167.1273ms)
+✔ QA 10117 QA-06: the selected color stays visible and agrees with the proposal before Apply (149.598ms)
+✔ QA 10117 QA-06: consecutive color selections retain both draft colors until Apply and Undo (127.9ms)
+✔ QA 10117 QA-06: manual, invalid and external edits discard draft color displays (94.8578ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2919.5117

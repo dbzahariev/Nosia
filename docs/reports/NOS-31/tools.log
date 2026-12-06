@@ -1,0 +1,12 @@
+✔ offline plans isolate description/hue for different HEX targets (151.698ms)
+✔ invalid budgets, IDs and seeds fail closed (0.348ms)
+✔ execution is blocked without approval before any network call (26.1515ms)
+✔ budget failures and 429 never produce hidden retries (97.9762ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 580.5051

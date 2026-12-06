@@ -1,0 +1,38 @@
+before { active: 'local-command-input', focus: false, s: 3 }
+after1 {
+  keys: [
+    {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      which: 37,
+      default: false,
+      target: 'local-command-input'
+    }
+  ],
+  active: 'local-command-input',
+  focus: true,
+  s: 3,
+  end: 3
+}
+after2 {
+  keys: [
+    {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      which: 37,
+      default: false,
+      target: 'local-command-input'
+    },
+    {
+      key: 'ArrowLeft',
+      code: 'ArrowLeft',
+      which: 37,
+      default: false,
+      target: 'local-command-input'
+    }
+  ],
+  active: 'local-command-input',
+  focus: true,
+  s: 3,
+  end: 3
+}

@@ -8,7 +8,7 @@ const input=(selector,value,event='input')=>evaluate(`(()=>{const e=document.que
 const click=selector=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled)throw Error('Missing or disabled button');e.click();})()`);
 const read=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
 const enabled=()=>evaluate(`!document.querySelector('[data-testid="apply-local-edit"]').disabled`);
-const settled=()=>until(()=>evaluate(`!document.querySelector('nosia-prompt-editor').textContent.includes('500 ms')`),'analysis');
+const settled=()=>until(()=>evaluate(`!document.querySelector('[data-testid="analysis-waiting"]')&&document.querySelector('[data-testid="analysis-summary"]')?.dataset.analysisSource===document.querySelector('#local-command-input').value`),'analysis');
 const command=async text=>{await input('#local-command-input',text);await settled();};
 const reset=async()=>{
   const search='?qa='+ ++navigations;

@@ -1,0 +1,34 @@
+{
+  "pass": true,
+  "scenarios": [
+    {
+      "id": "QA-01",
+      "status": "PASS"
+    },
+    {
+      "id": "QA-02",
+      "status": "PASS"
+    },
+    {
+      "id": "QA-03",
+      "status": "PASS"
+    },
+    {
+      "id": "QA-04",
+      "status": "PASS"
+    },
+    {
+      "id": "QA-05",
+      "status": "PASS"
+    },
+    {
+      "id": "QA-06",
+      "status": "PASS"
+    },
+    {
+      "id": "QA-07",
+      "status": "PASS"
+    }
+  ],
+  "externalRequestsBlocked": true
+}

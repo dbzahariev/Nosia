@@ -1,0 +1,59 @@
+{
+  "pass": false,
+  "checks": [
+    {
+      "name": "V01 exact BG/EN/mixed/repeated/punctuation ranges and green/red/yellow",
+      "status": "PASS"
+    },
+    {
+      "name": "V02 reasons and supported explicit local correction; repeated source stays exact",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'Make shrit blue.  Make shrit blue!\\n'\n- 'Make shrit blue.  Make shirt blue!\\n'\n                            ^\n\n    at <workspace>/scripts/command-analysis.headless.mjs:37:12\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:15:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:30:3"
+    },
+    {
+      "name": "V03 no unreliable corrections; conflict/missing/unknown reasons BG and EN",
+      "status": "PASS"
+    },
+    {
+      "name": "V04 edits discard stale correction and highlight before debounce; no injected HTML",
+      "status": "PASS"
+    },
+    {
+      "name": "V05 native cursor/selection/bulk paste-style input and keyboard Undo",
+      "status": "FAIL",
+      "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n13 !== 12\n\n    at <workspace>/scripts/command-analysis.headless.mjs:71:52\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:15:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:65:3"
+    },
+    {
+      "name": "V06 long text scroll synchronization and wide/narrow layout; keyboard fragment selection",
+      "status": "FAIL",
+      "error": "Error: {\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":48,\"scriptId\":\"49\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"TypeError\",\"description\":\"TypeError: Cannot read properties of null (reading 'textContent')\\n    at <anonymous>:1:49\",\"objectId\":\"1700564939934720969.2.2\"}}\n    at evaluate (<workspace>/scripts/headless-session.mjs:38:184)\n    at async <workspace>/scripts/command-analysis.headless.mjs:84:15\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:15:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:78:3"
+    },
+    {
+      "name": "V07 punctuation-only fallback and language switches retain source/proposal",
+      "status": "PASS"
+    }
+  ],
+  "externalRequestsBlocked": true,
+  "clipboard": "bulk browser insertion; OS clipboard untouched"
+}
+node : node:internal/modules/run_main:107
+At line:2 char:1
++ node scripts/command-analysis.headless.mjs *> .nos30-nos31-headless-t ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:internal/modules/run_main:107:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: NOS-31 E2E failed
+    at <workspace>/scripts/command-analysis.headless.mjs:98:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.14.0

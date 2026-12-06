@@ -12,6 +12,9 @@ export const editorLabels = {
     suggestion:'Избери правописна поправка', colors:'Предложени цветове по обекти', current:'Текущ цвят',
     staged:'Показаните цветове следват предложението. Текущият промпт и настройки се променят само с „Приложи промените“.',
     hint:'Без AI. Текущият промпт не се променя преди прилагане.',
+    analysisHelp:'Цветовете показват анализа след 500 ms. Избери фрагмент с курсора или от списъка отдолу за причина и възможни корекции.',
+    analysisReady:'Анализирани фрагменти:', clarification:'Уточнение на фрагмента', replace:'Замени',
+    noCorrection:'Няма надеждна автоматична корекция. Уточни ръчно действието, обекта или стойността. Не се добавят неподдържани обекти.',
   },
   en: {
     title:'Local prompt editing', uiLanguage:'Language of these controls', contentLanguage:'Prompt preview language',
@@ -26,5 +29,8 @@ export const editorLabels = {
     suggestion:'Choose a spelling correction', colors:'Proposed colors by object', current:'Current color',
     staged:'The displayed colors follow the proposal. The current prompt and settings change only with Apply changes.',
     hint:'No AI. The current prompt stays unchanged until you apply.',
+    analysisHelp:'Colors show analysis after 500 ms. Select a fragment with the caret or from the list below for reasons and possible corrections.',
+    analysisReady:'Analyzed fragments:', clarification:'Fragment clarification', replace:'Replace',
+    noCorrection:'No reliable automatic correction. Manually clarify the action, object or value. Unsupported objects are not added.',
   },
 };
