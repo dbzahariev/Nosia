@@ -1,0 +1,19 @@
+{
+  "version": "0.15.0",
+  "approvedCommitsIncluded": true,
+  "aiWorkerUnchanged": true,
+  "builds": [
+    {
+      "root": "dist/nosia/browser",
+      "base": "/Nosia/",
+      "files": 18,
+      "privatePortraitAbsent": true
+    },
+    {
+      "root": "dist/nosia-cloudflare/browser",
+      "base": "/",
+      "files": 18,
+      "privatePortraitAbsent": true
+    }
+  ]
+}
