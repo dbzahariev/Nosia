@@ -1,0 +1,33 @@
+Transform the person in the first reference image into a Bulgarian folk flag bearer.
+
+Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.
+
+Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.
+
+Faithfully reproduce the costume from the second reference image, including:
+- The original embroidered vest.
+- The shirt's cut and traditional embroidery.
+- The traditional trousers.
+- The red waist sash.
+- The white socks with red decorative patterns.
+- The traditional brown leather tsarvuli shoes.
+- The embroidered white handkerchief.
+
+Use very dark military olive green (#212A18, RGB (33, 42, 24)) as the primary costume color. Maintain the selected military olive green hue; do not shift it to another color family.
+
+Apply the selected color according to these rules:
+- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white. For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.
+- Trousers: use the same hue as the shirt, but in a slightly darker shade.
+- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
+- Preserve the original red embroidery and decorative patterns on both garments.
+- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.
+
+Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.
+
+Match the body pose and limb positions of the second reference image.
+
+Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.
+
+The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.
+
+Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.

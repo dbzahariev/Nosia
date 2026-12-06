@@ -1,0 +1,56 @@
+{
+  "target": "#212A18",
+  "rgb": [
+    33,
+    42,
+    24
+  ],
+  "mode": "illustrated",
+  "glasses": "yes",
+  "pose": "pose-01.png",
+  "seeds": [
+    260601,
+    260602,
+    260603
+  ],
+  "preparation": "Identical white-backed PNGs, max side 500; System.Drawing HighQualityBicubic, reused byte-for-byte",
+  "variants": [
+    {
+      "id": "A",
+      "description": "very dark moderately saturated yellow-green",
+      "hue": "yellow-green",
+      "promptHash": "c3329bccb8f3697f3b379156567ae5366f3a752cd515efb8fb3d66d432697926",
+      "characters": 3970
+    },
+    {
+      "id": "B",
+      "description": "very dark olive green, almost black",
+      "hue": "olive green",
+      "promptHash": "284f5f9644c138d89b28a67ac9089f346f4f033981d2baf7b54803a75b8d71ca",
+      "characters": 3961
+    },
+    {
+      "id": "C",
+      "description": "very dark military olive green",
+      "hue": "military olive green",
+      "promptHash": "66c28fd0bd463d0c658c202b8ad90ad9f10f8e1b1719deac917e0d670e5b52d8",
+      "characters": 3965
+    },
+    {
+      "id": "D",
+      "description": "deep muted army green",
+      "hue": "army green",
+      "promptHash": "02aa9bd4cf2e8b50aa4fc9ee46f3a60854232b31386894731f50080664943455",
+      "characters": 3946
+    },
+    {
+      "id": "E",
+      "description": "near-black olive drab",
+      "hue": "olive drab",
+      "promptHash": "9c59e5950df0f493429c8872a11aa1d921eb7aabd5dcf34ed8c8fe853ca28fc5",
+      "characters": 3946
+    }
+  ],
+  "maxRequests": 15,
+  "model": "@cf/black-forest-labs/flux-2-klein-4b"
+}
