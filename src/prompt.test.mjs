@@ -16,7 +16,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
   ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
-  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
+  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorColor','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -246,7 +246,7 @@ const applyLocal=(a,source,options)=>{
   a.commitEditor({kind:'apply',base:editorEngine.documentKey(before),next,accept:()=>accepted=true});assert.ok(accepted);return before;
 };
 const undoLocal=(a,before)=>{let accepted=false;a.commitEditor({kind:'undo',base:editorEngine.documentKey(a.editorDocument()),next:before,accept:()=>accepted=true});assert.ok(accepted);};
-const semanticState=a=>({promptEdit:a.promptEdit(),promptBgEdit:a.promptBgEdit(),editorOwned:a.editorOwned(),editorStyle:a.editorStyle,
+const semanticState=a=>({promptEdit:a.promptEdit(),promptBgEdit:a.promptBgEdit(),editorOwned:a.editorOwned(),editorStyle:a.editorStyle,editorColor:a.editorColor,
   reusingSettings:a.reusingSettings(),reuseBaseline:a.reuseBaseline,reuseWarning:a.reuseWarning(),albumPromptWarnings:[...a.albumPromptWarnings()],promptStatus:a.promptStatus(),color:a.color(),glassesMode:a.glassesMode()});
 
 test('review 10115 P1: shared color control updates BOTH garments when choosing the current shirt color',()=>{
@@ -539,6 +539,26 @@ test('NOS-32 reuse adapts available BG context and never translates a manual EN 
   a.promptEdit.set(null);a.reuseAlbumSettings({...record,promptBg:undefined,editorColors:{shirt:record.colorHex,trousers:'#654321'}});
   assert.equal(a.bgPrompt(),'');assert.equal(a.editorDocument().controls.colors.trousers,'#654321');assert.equal(a.englishPrompt(),record.prompt);
   a.resetPrompt();assert.equal(a.bgPrompt(),a.defaultPrompt('bg'));
+});
+
+for(const style of ['preserve','illustrated'])for(const hasBg of [true,false])test(`NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (${style}/BG=${hasBg})`,()=>{
+  const a=fixture();a.renderMode.set(style);
+  applyLocal(a,'Make shirt #123456. Make trousers #654321.');
+  const record=savedSettings(a,{prompt:a.englishPrompt(),promptBg:hasBg?a.bgPrompt():undefined,editorColors:structuredClone(a.editorDocument().controls.colors)});
+  const original=structuredClone(record);
+  a.resetPrompt();a.color.set('#ABCDEF');a.promptLang.set('en');
+  assert.equal(a.reuseAlbumPrompt(record),true);
+  assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),record.promptBg??'');
+  assert.equal(a.color(),'#ABCDEF');assert.equal(a.promptLang(),'en');
+  assert.deepEqual(structuredClone(a.editorDocument().controls.colors),record.editorColors);
+  assert.ok(a.albumPromptWarnings().some(warning=>warning.includes('цветове')&&warning.includes('текущ')));
+  const state=semanticState(a),before=hasBg?applyLocal(a,'Make trousers #112233'):applyLocal(a,'Add blue ornaments',{missing:{ornaments:'add'}});
+  assert.ok(a.bgPrompt());assert.ok(a.englishPrompt().includes('#123456'));
+  if(hasBg)assert.equal(a.editorDocument().controls.colors.trousers,'#112233');
+  undoLocal(a,before);assert.deepEqual(semanticState(a),state);
+  assert.deepEqual(structuredClone(a.editorDocument().controls.colors),record.editorColors);
+  assert.equal(a.color(),'#ABCDEF');assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),record.promptBg??'');
+  assert.deepEqual(structuredClone(record),original);
 });
 
 test('album failure leaves the successful current result downloadable and shows a warning', async () => {

@@ -1,0 +1,7 @@
+{
+  "command": "node scripts/album-preview.headless.mjs --reuse-review --without-bg-only",
+  "start": "2026-12-06T22:10:19.0038041+00:00",
+  "end": "2026-12-06T22:10:22.0355048+00:00",
+  "elapsedSeconds": 3.028715,
+  "exitCode": 0
+}

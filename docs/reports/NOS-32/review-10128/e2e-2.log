@@ -1,0 +1,15 @@
+node : file:///<workspace>/scripts/album-preview.headless.mjs:33
+At line:2 char:147
++ ... StartNew(); node scripts/album-preview.headless.mjs --reuse-review *> ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///<workspace>/...headless.mjs:33:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+  throw new Error('Timed out: '+description);
+        ^
+
+Error: Timed out: explicit Add choice
+    at until (file:///<workspace>/scripts/album-preview.headless.mjs:33:9)
+    at async file:///<workspace>/scripts/album-preview.headless.mjs:106:9
+
+Node.js v24.14.0

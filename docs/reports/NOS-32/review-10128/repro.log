@@ -1,0 +1,120 @@
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (preserve/BG=true) (2847.2841ms)
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (preserve/BG=false) (1363.3396ms)
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (illustrated/BG=true) (3735.9852ms)
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (illustrated/BG=false) (1870.0367ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10634.1501
+
+✖ failing tests:
+
+test at src\prompt.test.mjs:544:79
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (preserve/BG=true) (2847.2841ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+  +   shirt: '#ABCDEF',
+  +   trousers: '#ABCDEF'
+  -   shirt: '#123456',
+  -   trousers: '#654321'
+    }
+
+      at TestContext.<anonymous> (file:///<workspace>/src/prompt.test.mjs:553:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { shirt: '#ABCDEF', trousers: '#ABCDEF' },
+    expected: { shirt: '#123456', trousers: '#654321' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at src\prompt.test.mjs:544:79
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (preserve/BG=false) (1363.3396ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+  +   shirt: '#ABCDEF',
+  +   trousers: '#ABCDEF'
+  -   shirt: '#123456',
+  -   trousers: '#654321'
+    }
+
+      at TestContext.<anonymous> (file:///<workspace>/src/prompt.test.mjs:553:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { shirt: '#ABCDEF', trousers: '#ABCDEF' },
+    expected: { shirt: '#123456', trousers: '#654321' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at src\prompt.test.mjs:544:79
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (illustrated/BG=true) (3735.9852ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+  +   shirt: '#ABCDEF',
+  +   trousers: '#ABCDEF'
+  -   shirt: '#123456',
+  -   trousers: '#654321'
+    }
+
+      at TestContext.<anonymous> (file:///<workspace>/src/prompt.test.mjs:553:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { shirt: '#ABCDEF', trousers: '#ABCDEF' },
+    expected: { shirt: '#123456', trousers: '#654321' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at src\prompt.test.mjs:544:79
+✖ NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (illustrated/BG=false) (1870.0367ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+  +   shirt: '#ABCDEF',
+  +   trousers: '#ABCDEF'
+  -   shirt: '#123456',
+  -   trousers: '#654321'
+    }
+
+      at TestContext.<anonymous> (file:///<workspace>/src/prompt.test.mjs:553:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { shirt: '#ABCDEF', trousers: '#ABCDEF' },
+    expected: { shirt: '#123456', trousers: '#654321' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,17 @@
+node : file:///<workspace>/scripts/album-preview.headless.mjs:45
+At line:2 char:147
++ ... StartNew(); node scripts/album-preview.headless.mjs --reuse-review *> ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///<workspace>/...headless.mjs:45:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    if(result.exceptionDetails)throw new Error(JSON.stringify(result.exceptionDetails));
+                                     ^
+
+Error: {"exceptionId":1,"text":"Uncaught","lineNumber":0,"columnNumber":61,"scriptId":"11","exception":{"type":"object"
+,"subtype":"error","className":"TypeError","description":"TypeError: Cannot read properties of null (reading 'value')\n
+    at <anonymous>:1:62","objectId":"-4569754942810778914.3.2"}}
+    at evaluate (file:///<workspace>/scripts/album-preview.headless.mjs:45:38)
+    at async file:///<workspace>/scripts/album-preview.headless.mjs:85:20
+
+Node.js v24.14.0
