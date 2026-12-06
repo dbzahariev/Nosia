@@ -112,7 +112,13 @@ const labels = {
         <section class="mt-4 border-t border-green-800 pt-3" aria-label="Запазен английски промпт">
           <h4 class="font-bold">Запазен английски промпт</h4>
           <pre class="preview-prompt text-sm mt-2" tabindex="0">{{item.prompt}}</pre>
-          <p class="text-xs mt-2">БГ показва автоматичния шаблон, а не превод на запазения или ръчно редактирания текст. За редакция изберете EN в основния редактор.</p>
+          @if(item.promptBg){
+            <h4 class="font-bold mt-3">Запазен BG контекст</h4>
+            <pre class="preview-prompt text-sm mt-2" tabindex="0">{{item.promptBg}}</pre>
+          } @else {
+            <p class="text-xs mt-2">Липсва запазен BG контекст. Не се създава автоматичен превод на EN текста.</p>
+          }
+          <p class="text-xs mt-2">BG контекстът не е автоматичен превод на ръчните EN редакции. За редакция изберете EN в основния редактор.</p>
           <div class="preview-actions">
             <button type="button" [disabled]="generating()" (click)="reuse.emit(item)" class="rounded border border-green-700 px-3 py-2">{{t('reuse')}}</button>
             <button type="button" [disabled]="generating()" (click)="reusePrompt.emit(item)" class="rounded border border-green-700 px-3 py-2">Използвай промпта с текущите настройки</button>

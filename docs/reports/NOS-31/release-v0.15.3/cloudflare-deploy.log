@@ -1,0 +1,18 @@
+
+ ⛅️ wrangler 4.171.0
+────────────────────
+🌀 Building list of assets...
+✨ Read 19 files from the assets directory <workspace>\dist\nosia\browser
+🌀 Starting asset upload...
+🌀 Found 2 new or modified static assets to upload. Proceeding with upload...
++ /styles.css
++ /main.js
+Uploaded 1 of 2 assets
+Uploaded 2 of 2 assets
+✨ Success! Uploaded 2 files (16 already uploaded) (2.53 sec)
+
+Total Upload: 0.37 KiB / gzip: 0.27 KiB
+Uploaded nosia (8.15 sec)
+Deployed nosia triggers (1.52 sec)
+  https://nosia.dbzahariev.workers.dev
+Current Version ID: 97dbec30-8a1d-410e-96fd-f322b3383ae6

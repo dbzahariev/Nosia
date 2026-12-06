@@ -6,6 +6,8 @@ export type AlbumMetadata = {
   style: 'preserve' | 'illustrated';
   glasses: { mode: 'auto' | 'yes' | 'no'; detected: 'analyzing' | 'yes' | 'no' | 'uncertain' };
   prompt: string;
+  promptBg?: string;
+  editorColors?: Record<string, string>;
   appVersion: string;
 };
 export type AlbumOriginalInput = { image: Blob; name: string };
@@ -91,6 +93,11 @@ export class AlbumService {
     }
     // Hash before opening a transaction: Web Crypto awaits must not let IDB auto-commit.
     const original = input.original;
+    const context = {
+      ...(typeof input.promptBg === 'string' && input.promptBg.trim() ? { promptBg: input.promptBg } : {}),
+      ...(input.editorColors ? { editorColors: Object.fromEntries(Object.entries(input.editorColors)
+        .filter(([target, hex]) => /^(shirt|trousers|glasses|kalpak|belt|ornaments|sleeves|boots|vest|hair|beard|pose)$/.test(target) && /^#[0-9a-f]{6}$/i.test(hex))) } : {})
+    };
     if (original && (!(original.image instanceof Blob) || !original.image.type.startsWith('image/'))) {
       throw new Error('Invalid album original');
     }
@@ -114,7 +121,7 @@ export class AlbumService {
             image: input.image, mimeType: input.image.type, generatedAt: input.generatedAt,
             pose: input.pose, colorHex: input.colorHex, style: input.style,
             glasses: { mode: input.glasses.mode, detected: input.glasses.detected },
-            seed: input.seed, prompt: input.prompt, appVersion: input.appVersion
+            seed: input.seed, prompt: input.prompt, appVersion: input.appVersion, ...context
           };
           if (original && originalId) {
             const originals = tx.objectStore('originals');

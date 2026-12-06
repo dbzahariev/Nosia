@@ -1,0 +1,7 @@
+{
+  "command": "node --test --test-name-pattern=\"NOS-32|reuse|review 10115|NOS-30 application|parent refuses|successful generation|generation after reuse|input original is fixed\" src/prompt.test.mjs",
+  "start": "2026-12-06T22:06:17.5736097+00:00",
+  "end": "2026-12-06T22:07:21.3296831+00:00",
+  "elapsedSeconds": 63.7535045,
+  "exitCode": 0
+}

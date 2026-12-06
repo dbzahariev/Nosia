@@ -9,7 +9,7 @@ import { PromptEditorComponent } from './prompt-editor/prompt-editor.component';
 import { applyEdit, createDocument, documentKey, proposeEdit, reconcileDocument, setGlassesModeDocument } from './prompt-editor/editor';
 import type { EditorTransaction, PromptDocument, TemplateCatalog, TextPair } from './prompt-editor/models';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
-type EditorSnapshot={promptEdit:string|null;promptBgEdit:string|null;editorOwned:PromptDocument|null;editorStyle:string;
+type EditorSnapshot={promptEdit:string|null;promptBgEdit:string|null;editorOwned:PromptDocument|null;editorStyle:string;editorColor:string;
  reusingSettings:boolean;reuseBaseline:string|null;reuseWarning:boolean;albumPromptWarnings:string[];promptStatus:string;color:string;glassesMode:'auto'|'yes'|'no'};
 type TestUser = 'test_user_dev'|'test_user_prod';
 type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
@@ -135,6 +135,7 @@ document.title = 'Nosia – v' + version;
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
  <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?bgPrompt():englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
+ @if(!bgPrompt()){<p class="text-sm mt-2" role="status">Липсва запазен BG контекст. Не се създава автоматичен превод на EN текста.</p>}
  <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
@@ -246,7 +247,8 @@ class App implements OnDestroy {
    if(!prompt||prompt.length>5000){this.cloudError.set('Prompt трябва да съдържа между 1 и 5000 символа.');return;}
    const originalFile=this.originalFile;
    const albumId=crypto.randomUUID();
-   const albumMetadata:AlbumMetadata={pose,colorHex:this.colorInfo().hex,style:this.renderMode(),glasses:{mode:this.glassesMode(),detected:this.glassesStatus()},prompt,appVersion:this.version};
+   const albumMetadata:AlbumMetadata={pose,colorHex:this.colorInfo().hex,style:this.renderMode(),glasses:{mode:this.glassesMode(),detected:this.glassesStatus()},prompt,appVersion:this.version,
+    ...(this.bgPrompt()?{promptBg:this.bgPrompt()}:{}),editorColors:{...this.editorDocument().controls.colors}};
    const token=this.pending,templateToken=this.templateToken;
    this.albumSaveFailed.set(false);
    this.processing.set(true);this.cloudError.set('');this.resultUrl.set('');this.cloudSeed.set('');this.elapsed.set(0);
@@ -301,10 +303,12 @@ class App implements OnDestroy {
  private promptBgEdit=signal<string|null>(null);
  private editorOwned=signal<PromptDocument|null>(null);
  private editorStyle='';
+ // Track the shared setting separately from the retained prompt's garment colors.
+ private editorColor='';
  private editorUndoState:{before:EditorSnapshot;beforeKey:string;afterKey:string}|null=null;
  readonly editorDocument=computed(()=>{
   const texts={bg:this.bgPrompt(),en:this.englishPrompt()},owned=this.editorOwned();
-  if(owned&&owned.controls.colors.shirt===this.color()&&owned.controls.glassesMode===this.glassesMode()&&this.editorStyle===this.renderMode())
+  if(owned&&this.editorColor===this.color()&&owned.controls.glassesMode===this.glassesMode()&&this.editorStyle===this.renderMode())
    return owned.texts.bg===texts.bg&&owned.texts.en===texts.en?owned:reconcileDocument(owned,texts);
   const prompt={bg:this.defaultPrompt('bg'),en:this.defaultPrompt('en')};
   const pair=(mode:'auto'|'yes'|'no'):TextPair=>{
@@ -315,14 +319,19 @@ class App implements OnDestroy {
     glasses:{auto:pair('auto'),yes:pair('yes'),no:pair('no')},baseColor:this.color()};
   return createDocument(texts,catalog,{colors:{shirt:this.color(),trousers:this.color()},glassesMode:this.glassesMode()});
  });
- bgPrompt(){return this.promptBgEdit()??this.defaultPrompt('bg');}
+ bgPrompt(){
+  if(this.promptEdit()===null)return this.defaultPrompt('bg');
+  // A manually changed EN prompt has no verified corresponding BG context.
+  if(this.editorOwned()&&!this.englishPrompt().includes(this.editorOwned()!.texts.en))return '';
+  return this.promptBgEdit()??(this.englishPrompt().includes(this.defaultPrompt('en'))?this.defaultPrompt('bg'):'');
+ }
  private editorSnapshot():EditorSnapshot {
-  return {promptEdit:this.promptEdit(),promptBgEdit:this.promptBgEdit(),editorOwned:this.editorOwned(),editorStyle:this.editorStyle,
+  return {promptEdit:this.promptEdit(),promptBgEdit:this.promptBgEdit(),editorOwned:this.editorOwned(),editorStyle:this.editorStyle,editorColor:this.editorColor,
    reusingSettings:this.reusingSettings(),reuseBaseline:this.reuseBaseline,reuseWarning:this.reuseWarning(),albumPromptWarnings:[...this.albumPromptWarnings()],
    promptStatus:this.promptStatus(),color:this.color(),glassesMode:this.glassesMode()};
  }
  private restoreEditorSnapshot(before:EditorSnapshot):void {
-  this.promptEdit.set(before.promptEdit);this.promptBgEdit.set(before.promptBgEdit);this.editorStyle=before.editorStyle;this.editorOwned.set(before.editorOwned);
+  this.promptEdit.set(before.promptEdit);this.promptBgEdit.set(before.promptBgEdit);this.editorStyle=before.editorStyle;this.editorColor=before.editorColor;this.editorOwned.set(before.editorOwned);
   this.reusingSettings.set(before.reusingSettings);this.reuseBaseline=before.reuseBaseline;this.reuseWarning.set(before.reuseWarning);
   this.albumPromptWarnings.set([...before.albumPromptWarnings]);this.promptStatus.set(before.promptStatus);this.color.set(before.color);this.glassesMode.set(before.glassesMode);
  }
@@ -342,7 +351,7 @@ class App implements OnDestroy {
   const before=this.editorSnapshot();
   this.promptBgEdit.set(next.texts.bg);this.promptEdit.set(next.texts.en);
   this.color.set(next.controls.colors.shirt??this.color());this.glassesMode.set(next.controls.glassesMode);
-  this.editorStyle=this.renderMode();this.editorOwned.set(next);
+  this.editorStyle=this.renderMode();this.editorColor=this.color();this.editorOwned.set(next);
   this.reusingSettings.set(true);this.reuseBaseline=next.texts.en;
   this.reuseWarning.set(false);this.albumPromptWarnings.set([]);
   this.editorUndoState={before,beforeKey:transaction.base,afterKey:documentKey(next)};transaction.accept();
@@ -416,8 +425,30 @@ class App implements OnDestroy {
    // All-or-nothing: a partial adaptation must never look like a completed one.
    if(!warnings.length)for(const block of blocks)next=next.replace(before[block.index],after[block.index]);
   }
-  this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;
+  this.promptBgEdit?.set('');this.editorOwned?.set(null);this.editorUndoState=null;
   this.promptEdit.set(next);this.reuseBaseline=next;this.reusingSettings.set(true);
+  if(record.editorColors||typeof record.promptBg==='string'&&record.promptBg.trim()) {
+   let bg=typeof record.promptBg==='string'?record.promptBg:'';
+   if(next!==text) {
+    const model:App=Object.create(this);
+    Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
+    const before=model.defaultPrompt('bg').split('\n\n'),after=this.defaultPrompt('bg').split('\n\n');
+    before[4]+='\n\n'+before[5];after[4]+='\n\n'+after[5];
+    if([1,4,7].every(index=>bg.split(before[index]).length===2))for(const index of [1,4,7])bg=bg.replace(before[index],after[index]);
+    else bg='';
+   }
+   this.promptBgEdit.set(bg);
+   if(bg||next===text&&record.editorColors) {
+    const current=this.editorDocument();
+    // Keep saved controls only when the saved text was retained verbatim.
+    const colors={...current.controls.colors,...(next===text?record.editorColors:{})};
+    for(const target of Object.keys(colors))if(!/^#[0-9a-f]{6}$/i.test(colors[target]))delete colors[target];
+    if(next===text&&Object.entries(colors).some(([target,hex])=>hex.toLowerCase()!==(['shirt','trousers'].includes(target)?this.color():current.controls.colors[target])?.toLowerCase()))
+     warnings.push('Запазените цветове в промпта се различават от текущите настройки. Текстът и индивидуалните цветове са запазени без адаптация; текущият общ цвят не е променен. Проверете ги в локалния редактор.');
+    this.editorStyle=this.renderMode();this.editorColor=this.color();
+    this.editorOwned.set(createDocument({bg,en:next},current.catalog,{colors,glassesMode:this.glassesMode()}));
+   }
+  }
   this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
   this.promptStatus.set(warnings.length?'Промптът е зареден без адаптация. Нужна е ръчна проверка в EN.':'Промптът е адаптиран към текущите настройки.');
   this.promptOpen.set(true);
@@ -435,7 +466,7 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
    !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
-  this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;
+  this.promptBgEdit?.set('');this.editorOwned?.set(null);this.editorUndoState=null;
   this.color.set(record.colorHex);
   this.albumPromptWarnings.set([]);
   this.renderMode.set(record.style);
@@ -445,6 +476,17 @@ class App implements OnDestroy {
   // another reference image or use the saved generated image as an input.
   this.selectedPose.set(record.pose);
   this.promptEdit.set(record.prompt);
+  if(record.editorColors||typeof record.promptBg==='string'&&record.promptBg.trim()) {
+   const bg=typeof record.promptBg==='string'?record.promptBg:'';
+   this.promptBgEdit.set(bg);
+   const current=this.editorDocument();
+   const colors={...current.controls.colors};
+   for(const [target,hex] of Object.entries(record.editorColors??{}))if(Object.hasOwn(colors,target)||/^(glasses|kalpak|belt|ornaments|sleeves|boots|vest|hair|beard|pose)$/.test(target)) {
+    if(/^#[0-9a-f]{6}$/i.test(hex))colors[target]=hex;
+   }
+   this.editorStyle=this.renderMode();this.editorColor=this.color();
+   this.editorOwned.set(createDocument({bg,en:record.prompt},current.catalog,{colors,glassesMode:this.glassesMode()}));
+  }
   this.reuseBaseline=record.prompt;
   this.reusingSettings.set(true);this.reuseWarning.set(false);this.promptStatus.set('');
   this.promptOpen.set(true);

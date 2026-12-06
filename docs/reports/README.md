@@ -7,6 +7,8 @@
 
 | Задача | Съдържание |
 | --- | --- |
+| [NOS-32](NOS-32/) | v0.15.4: автоматични логове за snapshot/възстановяване на албума, BG/EN и Apply/Undo, регресия, TypeScript, двата build-а и headless проверки; [Code Review 10128](NOS-32/review-10128/) — целеви проверки и автоматични времена за отказана адаптация на индивидуални цветове |
+| [Release v0.15.3](NOS-31/release-v0.15.3/README.md) | Одобрена интеграция на NOS-31, финални тестове/build-ове, GitHub Pages/Cloudflare и публични проверки |
 | [NOS-31](NOS-31/README.md) | v0.15.3: точни цветни диапазони, достъпни уточнения и изрични локални корекции; unit/integration/E2E и NOS-30 регресии |
 | [Release v0.15.2](NOS-30/release-v0.15.2/README.md) | Официално main публикуване, GitHub Pages/Cloudflare, публични SHA-256 ресурси и Jira Release |
 | [NOS-30 — интеграция](NOS-30/integration/README.md) | Окончателно одобрение, fast-forward в develop и финални тестове/build/E2E проверки |

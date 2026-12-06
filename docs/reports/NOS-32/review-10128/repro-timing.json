@@ -1,0 +1,7 @@
+{
+  "command": "node --test --test-name-pattern=\"NOS-32 review 10128\" src/prompt.test.mjs",
+  "start": "2026-12-06T22:05:27.0137952+00:00",
+  "end": "2026-12-06T22:05:37.9993282+00:00",
+  "elapsedSeconds": 10.982935399999999,
+  "exitCode": 1
+}

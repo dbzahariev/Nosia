@@ -1,0 +1,212 @@
+{
+  "checkedAt": "2026-12-06T21:06:32.650Z",
+  "version": "0.15.3",
+  "sites": [
+    {
+      "name": "github",
+      "url": "https://dbzahariev.github.io/Nosia/",
+      "assets": [
+        {
+          "file": "ai-notices.txt",
+          "status": 200,
+          "sha256": "90c505b43583b02358f505bcc080e21d0cacb990d0140e18ee23a9d41c7e3274"
+        },
+        {
+          "file": "ai-test.html",
+          "status": 200,
+          "sha256": "b1f9210b244def02428e45a9c21c1b6daaea8930227f13fdf33775f169a3e113"
+        },
+        {
+          "file": "index.html",
+          "status": 200,
+          "sha256": "5b8d567dd5f2d68f93702e1dc3ef2259583192d1eb8769e055c3235ca1e375d8"
+        },
+        {
+          "file": "main.js",
+          "status": 200,
+          "sha256": "c3ead749aa5deae72ea1013bcc6fde932f35fe0e03de0717ed86580aa2c26dfc"
+        },
+        {
+          "file": "styles.css",
+          "status": 200,
+          "sha256": "d8f6d427d790cf175d9e6717715efa69cc695d1dcb1981225f88de5afc0706d7"
+        },
+        {
+          "file": "templates/action-02.png",
+          "status": 200,
+          "sha256": "37bfc7b2aa720fe48877412fc310f39eeabba49c4d4242fc28774d70d5e8160d"
+        },
+        {
+          "file": "templates/archive-01.png",
+          "status": 200,
+          "sha256": "ab9eb95696303ba874c7bf2613e9d234c7333965c7d780f7739b7bb9b0b21691"
+        },
+        {
+          "file": "templates/cyber-reference.png",
+          "status": 200,
+          "sha256": "d61b388dc9141dbf0cfe4acaa177fa404673dea24aa33764292177d97b5a4eea"
+        },
+        {
+          "file": "templates/pose-01-body.png",
+          "status": 200,
+          "sha256": "2a6404f9507bfc82bc207a1abddff4f191e9d3fd479ecce7df9e9a3a0f891561"
+        },
+        {
+          "file": "templates/pose-01.json",
+          "status": 200,
+          "sha256": "6c5a537ba970f970b5fc7fd39457127ebae97f5f71654f5089d32692eb0302ff"
+        },
+        {
+          "file": "templates/pose-01.png",
+          "status": 200,
+          "sha256": "f534c06c3f9492d8288853bef19d9ea74ac79ec4cf981b87f9c696e629305202"
+        },
+        {
+          "file": "templates/pose-02.png",
+          "status": 200,
+          "sha256": "18c83682c023881d6a61830f84d211b56c927b761207fa89fac3eadadd42cae9"
+        },
+        {
+          "file": "templates/pose-03.png",
+          "status": 200,
+          "sha256": "f62b1a6e09280ece442ae8cdf9c165537236fb7da51feebe618ec2519af933df"
+        },
+        {
+          "file": "templates/pose-04.png",
+          "status": 200,
+          "sha256": "1928ebd94fe5345af59e798dea4638d7603b5a0afb2c138cce1ac7358ad88e6b"
+        },
+        {
+          "file": "templates/pose-05.png",
+          "status": 200,
+          "sha256": "c7d7bd104de50cbfc9eab4ab41b4a7119790b7c2c626f5877406c90b40a9e792"
+        },
+        {
+          "file": "templates/reference-01.webp",
+          "status": 200,
+          "sha256": "e0aaa0f03d7e903508e12695ca0116f7a9eaad49daf396143759e59fc103eab9"
+        },
+        {
+          "file": "templates/reference-02.webp",
+          "status": 200,
+          "sha256": "5746157822d6b19729b3a5cda3870b8f5cb5deffd5e2bbc2a4cd7f399d10b356"
+        }
+      ],
+      "excluded": [
+        {
+          "file": "templates/.gitkeep",
+          "reason": "Git directory placeholder; unused by application"
+        }
+      ],
+      "browser": {
+        "title": "Nosia – v0.15.3",
+        "headerVersion": "0.15.3",
+        "url": "https://dbzahariev.github.io/Nosia/?release-check=0.15.3",
+        "ready": "complete"
+      }
+    },
+    {
+      "name": "cloudflare",
+      "url": "https://nosia.dbzahariev.workers.dev/",
+      "assets": [
+        {
+          "file": "ai-notices.txt",
+          "status": 200,
+          "sha256": "90c505b43583b02358f505bcc080e21d0cacb990d0140e18ee23a9d41c7e3274"
+        },
+        {
+          "file": "ai-test.html",
+          "status": 200,
+          "sha256": "b1f9210b244def02428e45a9c21c1b6daaea8930227f13fdf33775f169a3e113"
+        },
+        {
+          "file": "index.html",
+          "status": 200,
+          "sha256": "9178e3b0040817828a143292e6703d73064afeeb748c9555453157ad95026d1a"
+        },
+        {
+          "file": "main.js",
+          "status": 200,
+          "sha256": "c3ead749aa5deae72ea1013bcc6fde932f35fe0e03de0717ed86580aa2c26dfc"
+        },
+        {
+          "file": "styles.css",
+          "status": 200,
+          "sha256": "d8f6d427d790cf175d9e6717715efa69cc695d1dcb1981225f88de5afc0706d7"
+        },
+        {
+          "file": "templates/action-02.png",
+          "status": 200,
+          "sha256": "37bfc7b2aa720fe48877412fc310f39eeabba49c4d4242fc28774d70d5e8160d"
+        },
+        {
+          "file": "templates/archive-01.png",
+          "status": 200,
+          "sha256": "ab9eb95696303ba874c7bf2613e9d234c7333965c7d780f7739b7bb9b0b21691"
+        },
+        {
+          "file": "templates/cyber-reference.png",
+          "status": 200,
+          "sha256": "d61b388dc9141dbf0cfe4acaa177fa404673dea24aa33764292177d97b5a4eea"
+        },
+        {
+          "file": "templates/pose-01-body.png",
+          "status": 200,
+          "sha256": "2a6404f9507bfc82bc207a1abddff4f191e9d3fd479ecce7df9e9a3a0f891561"
+        },
+        {
+          "file": "templates/pose-01.json",
+          "status": 200,
+          "sha256": "6c5a537ba970f970b5fc7fd39457127ebae97f5f71654f5089d32692eb0302ff"
+        },
+        {
+          "file": "templates/pose-01.png",
+          "status": 200,
+          "sha256": "f534c06c3f9492d8288853bef19d9ea74ac79ec4cf981b87f9c696e629305202"
+        },
+        {
+          "file": "templates/pose-02.png",
+          "status": 200,
+          "sha256": "18c83682c023881d6a61830f84d211b56c927b761207fa89fac3eadadd42cae9"
+        },
+        {
+          "file": "templates/pose-03.png",
+          "status": 200,
+          "sha256": "f62b1a6e09280ece442ae8cdf9c165537236fb7da51feebe618ec2519af933df"
+        },
+        {
+          "file": "templates/pose-04.png",
+          "status": 200,
+          "sha256": "1928ebd94fe5345af59e798dea4638d7603b5a0afb2c138cce1ac7358ad88e6b"
+        },
+        {
+          "file": "templates/pose-05.png",
+          "status": 200,
+          "sha256": "c7d7bd104de50cbfc9eab4ab41b4a7119790b7c2c626f5877406c90b40a9e792"
+        },
+        {
+          "file": "templates/reference-01.webp",
+          "status": 200,
+          "sha256": "e0aaa0f03d7e903508e12695ca0116f7a9eaad49daf396143759e59fc103eab9"
+        },
+        {
+          "file": "templates/reference-02.webp",
+          "status": 200,
+          "sha256": "5746157822d6b19729b3a5cda3870b8f5cb5deffd5e2bbc2a4cd7f399d10b356"
+        }
+      ],
+      "excluded": [
+        {
+          "file": "templates/.gitkeep",
+          "reason": "Git directory placeholder; unused by application"
+        }
+      ],
+      "browser": {
+        "title": "Nosia – v0.15.3",
+        "headerVersion": "0.15.3",
+        "url": "https://nosia.dbzahariev.workers.dev/?release-check=0.15.3",
+        "ready": "complete"
+      }
+    }
+  ]
+}

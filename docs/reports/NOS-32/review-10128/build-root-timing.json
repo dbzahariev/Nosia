@@ -1,0 +1,7 @@
+{
+  "command": "npx.cmd ng build --base-href /",
+  "start": "2026-12-06T22:10:42.3322849+00:00",
+  "end": "2026-12-06T22:11:03.3084224+00:00",
+  "elapsedSeconds": 20.972987699999997,
+  "exitCode": 0
+}
