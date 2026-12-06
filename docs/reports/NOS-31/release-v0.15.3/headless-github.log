@@ -1,0 +1,35 @@
+{
+  "pass": true,
+  "checks": [
+    {
+      "name": "V01 exact BG/EN/mixed/repeated/punctuation ranges and green/red/yellow",
+      "status": "PASS"
+    },
+    {
+      "name": "V02 reasons and supported explicit local correction; repeated source stays exact",
+      "status": "PASS"
+    },
+    {
+      "name": "V03 no unreliable corrections; conflict/missing/unknown reasons BG and EN",
+      "status": "PASS"
+    },
+    {
+      "name": "V04 edits discard stale correction and highlight before debounce; no injected HTML",
+      "status": "PASS"
+    },
+    {
+      "name": "V05 native cursor/selection/bulk paste-style input and keyboard Undo",
+      "status": "PASS"
+    },
+    {
+      "name": "V06 long text scroll synchronization and wide/narrow layout; keyboard fragment selection",
+      "status": "PASS"
+    },
+    {
+      "name": "V07 punctuation-only fallback and language switches retain source/proposal",
+      "status": "PASS"
+    }
+  ],
+  "externalRequestsBlocked": true,
+  "clipboard": "bulk browser insertion; OS clipboard untouched"
+}
