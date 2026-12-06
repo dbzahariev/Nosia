@@ -368,10 +368,32 @@ test('original bytes, MIME and name survive reopen; content hashes deduplicate a
   assert.notEqual(c.originalId, a.originalId); assert.equal(f.state.stores.get('originals').size, 2);
   const restored = await f.create().getOriginal(a.originalId);
   assert.equal(await restored.image.text(), await input.image.text());
-  assert.equal(restored.mimeType, 'image/jpeg'); assert.equal(restored.name, 'photo.jpg');
+  assert.equal(restored.mimeType, 'image/jpeg');
+  // Either transaction may win after the asynchronous hashes complete.
+  assert.ok(['photo.jpg', 'renamed.jpg'].includes(restored.name));
   assert.equal((await f.create().get(a.id)).originalId, a.originalId);
-  assert.equal(a.original, undefined);
+  assert.equal((await f.create().get(b.id)).originalId, a.originalId);
+  assert.equal(a.original, undefined); assert.equal(b.original, undefined);
 });
+
+for (const names of [['photo.jpg', 'renamed.jpg'], ['renamed.jpg', 'photo.jpg']]) {
+  test('first persisted original name survives a later duplicate: ' + names.join(' then '), async () => {
+    const f = indexedDatabase(), album = f.create();
+    const input = original(undefined, names[0]);
+    const first = await album.add({ ...draft(), original: input });
+    const second = await f.create().add({ ...draft(), original: original(undefined, names[1]) });
+    const hash = Buffer.from(await crypto.subtle.digest('SHA-256', await input.image.arrayBuffer())).toString('hex');
+    assert.equal(first.originalId, hash); assert.equal(second.originalId, hash);
+    assert.equal(f.state.stores.get('originals').size, 1);
+    const restored = await f.create().getOriginal(hash);
+    assert.equal(restored.name, names[0]); assert.equal(restored.mimeType, 'image/jpeg');
+    assert.equal(await restored.image.text(), await input.image.text());
+    for (const record of [first, second]) {
+      assert.equal((await f.create().get(record.id)).originalId, hash);
+      assert.equal(record.original, undefined);
+    }
+  });
+}
 
 test('shared original is retained until final deletion, including concurrent deletes', async () => {
   const f = indexedDatabase(), album = f.create();
