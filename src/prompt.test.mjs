@@ -920,3 +920,48 @@ for(const legacyIdentity of [false,true])test('NOS-22 color adaptation retains k
   assert.equal(a.reuseWarning(),false);
   assert.equal(a.englishPrompt(),a.defaultPrompt('en',false,false,legacyIdentity));
 });
+
+for (const lang of ['bg','en']) for (const hex of ['#212A18','#FF0000','#FFFFFF']) {
+  test(`NOS-22 QA shirt priority is isolated (${lang}/${hex})`, () => {
+    const a=fixture(); a.renderMode.set('illustrated'); a.color.set(hex);
+    const current=a.defaultPrompt(lang), previous=a.defaultPrompt(lang,false,false,false,true);
+    const shirt=lang==='bg'?'- Риза:':'- Shirt:';
+    const currentLines=current.split('\n'), previousLines=previous.split('\n');
+    assert.deepEqual(currentLines.filter(line=>!line.startsWith(shirt)),previousLines.filter(line=>!line.startsWith(shirt)));
+    const instruction=currentLines.find(line=>line.startsWith(shirt));
+    if(lang==='bg') {
+      assert.match(instruction,/задължително и има приоритет над всички инструкции за запазване на шаблона и носията/);
+      assert.match(instruction,/предницата и двата ръкава/);
+      assert.match(instruction,/Запази кройката и шевиците/);
+      assert.match(instruction,/Не оцветявай шевиците/);
+    } else {
+      assert.match(instruction,/mandatory and takes priority over all instructions to preserve the template and costume/);
+      assert.match(instruction,/the front and both sleeves/);
+      assert.match(instruction,/Preserve the cut and embroidery/);
+      assert.match(instruction,/Do not recolor the embroidery/);
+    }
+    assert.ok(current.includes(hex));
+    a.renderMode.set('preserve');
+    assert.equal(a.defaultPrompt(lang),a.defaultPrompt(lang,false,false,false,true));
+  });
+}
+for (const lang of ['bg','en']) for (const legacyIdentity of [false,true]) {
+  test(`NOS-22 QA adapts previous shirt block safely (${lang}/${legacyIdentity})`,()=>{
+    const a=fixture();a.renderMode.set('illustrated');a.color.set('#212A18');a.promptLang.set(lang);
+    const manual='\n\nKeep the expression dignified.';
+    const record=savedSettings(a,{prompt:a.defaultPrompt('en',false,false,legacyIdentity,true)+manual});
+    a.color.set('#FF0000');a.reuseAlbumPrompt(record);
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);
+    assert.equal(a.albumPromptWarnings().length,0);assert.equal(a.promptLang(),lang);
+    a.promptEdit.set(null);a.reuseAlbumSettings(record);a.setColor('#FFFFFF');
+    assert.equal(a.reuseWarning(),false);
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en',false,false,legacyIdentity)+manual);
+    assert.equal(a.promptLang(),lang);
+  });
+}
+test('NOS-22 QA preserves ambiguous historical shirt edits with a warning',()=>{
+  const a=fixture();a.renderMode.set('illustrated');
+  const record=savedSettings(a,{prompt:a.defaultPrompt('en',false,false,false,true).replace('Leave no white fabric','Leave some white fabric')});
+  a.reuseAlbumPrompt(record);assert.equal(a.englishPrompt(),record.prompt);
+  assert.ok(a.albumPromptWarnings().length>0);
+});

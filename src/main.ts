@@ -297,12 +297,12 @@ class App implements OnDestroy {
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
  resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
- private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false, legacyIdentity=false):string {
+ private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
   Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
    glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
-  return model.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity);
+  return model.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity,legacyShirt);
  }
  reuseAlbumPrompt(record:AlbumRecord):boolean {
   if(this.processing())return false;
@@ -320,8 +320,8 @@ class App implements OnDestroy {
   if(text.trim() && valid){
    const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
    // Recognize the exact previous color wording in existing album prompts too.
-   for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
-    const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing).split('\n\n');
+   for(const legacyColor of [false,true])for(const legacyClothing of [false,true])for(const legacyShirt of [false,true]){
+    const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing,false,legacyShirt).split('\n\n');
     if(text.split(candidate[4]+'\n\n'+candidate[5]).length===2){before[4]=candidate[4];before[5]=candidate[5];}
    }
    // Only an exact historical identity block is safe to migrate.
@@ -386,8 +386,8 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
   let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
-  for(const legacyColor of [false,true])for(const legacyClothing of [false,true])for(const legacyIdentity of [false,true]){
-   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity);
+  for(const legacyColor of [false,true])for(const legacyClothing of [false,true])for(const legacyIdentity of [false,true])for(const legacyShirt of [false,true]){
+   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity,legacyShirt);
    const section=candidate.split('\n\n').slice(4,6).join('\n\n');
    if(edited!==null && edited.split(section).length===2 && edited.includes(candidate.split('\n\n')[1])){previous=candidate;paragraph=section;}
   }
@@ -472,7 +472,7 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string,legacyColor=false,legacyClothing=false,legacyIdentity=false):string {
+ defaultPrompt(lang:string,legacyColor=false,legacyClothing=false,legacyIdentity=false,legacyShirt=false):string {
  const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
@@ -502,7 +502,7 @@ ${identityBg} ${glasses}
 Използвай ${color.bg} (${color.hex}, ${color.rgb}) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.
 
 Приложи избрания цвят според следните правила:
-- Риза: ${legacyClothing?'възпроизведи точно избрания основен цвят.':'избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.'}
+- Риза: ${legacyClothing?'възпроизведи точно избрания основен цвят.':'избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.'}${illustrated&&!legacyClothing&&!legacyShirt?' За основния плат на ризата това оцветяване е задължително и има приоритет над всички инструкции за запазване на шаблона и носията. Запази кройката и шевиците, но замени оригиналния цвят на целия основен плат — предницата и двата ръкава — с избрания HEX/RGB цвят. Не оцветявай шевиците.':''}
 - Панталон: използвай същия нюанс като ризата, но малко по-тъмен.
 - Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.
 - Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.
@@ -535,7 +535,7 @@ Faithfully reproduce the costume from the second reference image, including:
 Use ${color.en} (${color.hex}, ${color.rgb}) as the primary costume color. Maintain the selected ${color.hueEn} hue; do not shift it to another color family.
 
 Apply the selected color according to these rules:
-- Shirt: ${legacyClothing?'reproduce the exact selected base color.':'the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.'}
+- Shirt: ${legacyClothing?'reproduce the exact selected base color.':'the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.'}${illustrated&&!legacyClothing&&!legacyShirt?' For the shirt base fabric, this recoloring is mandatory and takes priority over all instructions to preserve the template and costume. Preserve the cut and embroidery, but replace the original color of the entire base fabric — the front and both sleeves — with the selected HEX/RGB color. Do not recolor the embroidery.':''}
 - Trousers: use the same hue as the shirt, but in a slightly darker shade.
 - Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.
 - Preserve the original red embroidery and decorative patterns on both garments.
