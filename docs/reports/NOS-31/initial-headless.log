@@ -1,0 +1,63 @@
+{
+  "pass": false,
+  "checks": [
+    {
+      "name": "V01 exact BG/EN/mixed/repeated/punctuation ranges and green/red/yellow",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:20:7\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:18:3"
+    },
+    {
+      "name": "V02 reasons and supported explicit local correction; repeated source stays exact",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:29:55\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:28:3"
+    },
+    {
+      "name": "V03 no unreliable corrections; conflict/missing/unknown reasons BG and EN",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:43:7\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:41:3"
+    },
+    {
+      "name": "V04 edits discard stale correction and highlight before debounce; no injected HTML",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:53:5\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:52:3"
+    },
+    {
+      "name": "V05 native cursor/selection/bulk paste-style input and keyboard Undo",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:64:5\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:63:3"
+    },
+    {
+      "name": "V06 long text scroll synchronization and wide/narrow layout; keyboard fragment selection",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:77:5\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:76:3"
+    },
+    {
+      "name": "V07 punctuation-only fallback and language switches retain source/proposal",
+      "status": "FAIL",
+      "error": "Error: Timed out: analysis\n    at until (<workspace>/scripts/headless-session.mjs:18:164)\n    at async command (<workspace>/scripts/command-analysis.headless.mjs:11:69)\n    at async <workspace>/scripts/command-analysis.headless.mjs:91:5\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:14:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:90:3"
+    }
+  ],
+  "externalRequestsBlocked": true,
+  "clipboard": "bulk browser insertion; OS clipboard untouched"
+}
+node : node:internal/modules/run_main:107
+At line:2 char:1
++ node scripts/command-analysis.headless.mjs *> .nos30-nos31-headless-p ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:internal/modules/run_main:107:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: NOS-31 E2E failed
+    at <workspace>/scripts/command-analysis.headless.mjs:96:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.14.0

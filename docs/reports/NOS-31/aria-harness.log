@@ -1,0 +1,57 @@
+{
+  "pass": false,
+  "checks": [
+    {
+      "name": "V01 exact BG/EN/mixed/repeated/punctuation ranges and green/red/yellow",
+      "status": "FAIL",
+      "error": "Error: {\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":0,\"scriptId\":\"11\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"SyntaxError\",\"description\":\"SyntaxError: Invalid or unexpected token\",\"objectId\":\"-8166205934890223860.2.2\"}}\n    at evaluate (<workspace>/scripts/headless-session.mjs:38:184)\n    at async <workspace>/scripts/command-analysis.headless.mjs:32:17\n    at async run (<workspace>/scripts/command-analysis.headless.mjs:20:32)\n    at async <workspace>/scripts/command-analysis.headless.mjs:26:3"
+    },
+    {
+      "name": "V02 reasons and supported explicit local correction; repeated source stays exact",
+      "status": "PASS"
+    },
+    {
+      "name": "V03 no unreliable corrections; conflict/missing/unknown reasons BG and EN",
+      "status": "PASS"
+    },
+    {
+      "name": "V04 edits discard stale correction and highlight before debounce; no injected HTML",
+      "status": "PASS"
+    },
+    {
+      "name": "V05 native cursor/selection/bulk paste-style input and keyboard Undo",
+      "status": "PASS"
+    },
+    {
+      "name": "V06 long text scroll synchronization and wide/narrow layout; keyboard fragment selection",
+      "status": "PASS"
+    },
+    {
+      "name": "V07 punctuation-only fallback and language switches retain source/proposal",
+      "status": "PASS"
+    }
+  ],
+  "externalRequestsBlocked": true,
+  "clipboard": "bulk browser insertion; OS clipboard untouched"
+}
+node : node:internal/modules/run_main:107
+At line:2 char:1
++ node scripts/command-analysis.headless.mjs docs/reports/NOS-31 *> .no ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:internal/modules/run_main:107:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: NOS-31 E2E failed
+    at <workspace>/scripts/command-analysis.headless.mjs:106:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.14.0

@@ -81,6 +81,11 @@ try {
     assert.equal(value.title, 'Nosia – v' + expected, site.name + ': title');
     assert(value.header.includes('v' + expected + ' · ПРЕГЛЕД'), site.name + ': header');
     site.browser = { title: value.title, headerVersion: expected, url: value.url };
+    // DOM version checks can finish before fonts/images have painted.
+    await send('Runtime.evaluate', {
+      expression: 'Promise.all([document.fonts.ready, ...[...document.images].map(i=>i.decode().catch(()=>{}))]).then(()=>new Promise(r=>setTimeout(r,500)))',
+      awaitPromise: true,
+    });
     const screenshot = await send('Page.captureScreenshot', { format: 'webp', quality: 90 });
     await fs.writeFile(path.join(report, site.name + '.webp'), Buffer.from(screenshot.data, 'base64'));
   }

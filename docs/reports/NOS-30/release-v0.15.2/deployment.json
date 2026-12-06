@@ -1,0 +1,22 @@
+{
+  "version": "0.15.2",
+  "approvedDevelopCommit": "780604c1c9c882f34a15de4a29963a96a0569151",
+  "mainCommit": "73c5d0251308ed51f822dac5c78cd313f1068340",
+  "githubPages": {
+    "runId": 47695929283,
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/dbzahariev/Nosia/actions/runs/47695929283"
+  },
+  "cloudflareFrontend": {
+    "name": "nosia",
+    "versionId": "350d841c-fbd5-45a6-a8a8-1de45311c8ae",
+    "assetsOnly": true
+  },
+  "jiraRelease": {
+    "id": "10039",
+    "name": "v0.15.2",
+    "released": true,
+    "releaseDate": "2026-12-06"
+  }
+}
