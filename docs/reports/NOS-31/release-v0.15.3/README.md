@@ -56,20 +56,27 @@ Manifests: [GitHub](github-assets.json), [Cloudflare](cloudflare-assets.json),
 Единственото изключение е точният `templates/.gitkeep`: служебен Git placeholder,
 неизползван от приложението. Други ресурси не са изключвани.
 [Пълен машинен отчет](public-sites.json), [лог](public.log),
-[GitHub screenshot](github.webp), [Cloudflare screenshot](cloudflare.webp).
+[Общ screenshot на двата сайта](github.webp).
 
 Първоначалната HTTP/hash и DOM версия проверка беше успешна
-([initial log](initial-public.log)), но [Cloudflare screenshot](cloudflare-before-readiness.webp)
-показа непълно визуализиране при навигация между сайтовете в общ браузър.
-Само `scripts/verify-public-release.mjs` е укрепен след deployment-а:
+([initial log](initial-public.log)). Preview инструментът първоначално показа
+непълно визуализиране, но проверката на файловете установи, че началният и
+финалните screenshots на двата сайта са **идентични** по SHA-256:
+`a34ab2c17852fa4cd56493b83859e312b31c9a8d9e49645c94323ba95461940c`.
+Следователно няма потвърден screenshot или deployment дефект. В Git е запазено
+едно канонично копие; двете дублирани локални копия са запазени непокътнати
+и изключени по точни пътища в .gitignore. Публичният JSON пази отделните
+HTTP/hash и browser резултати за всеки сайт.
+
+За по-строга изолация само `scripts/verify-public-release.mjs` е укрепен след deployment-а:
 
 - точният текущ URL и `document.readyState=complete` са задължителни;
 - версията се чете от действителния `header`, не от целия app-root;
 - всеки сайт се проверява в отделен чист headless браузър/profile;
 - запазено е изчакването на fonts/images преди screenshot и cleanup в finally.
 
-Повторната публична проверка и визуалният преглед на финалните screenshots
-са PASS. Това е корекция на проверяващия инструмент; няма промяна на публичния
+Повторната публична проверка и прегледът на каноничния screenshot са PASS.
+Това е подобрение на проверяващия инструмент; няма промяна на публичния
 код или повторен deployment. AI endpoints/model downloads са блокирани;
 няма реални AI заявки или управление на потребителски браузър/сървър.
 

@@ -15,3 +15,6 @@ public/templates/Портрет на мъж с очила.png
 **/__pycache__/
 # Temporary NOS-30 working logs; permanent checked reports live in docs/reports/NOS-30/.
 .nos30-*.log
+# Identical local release captures; canonical image is github.webp in the same report.
+docs/reports/NOS-31/release-v0.15.3/cloudflare.webp
+docs/reports/NOS-31/release-v0.15.3/cloudflare-before-readiness.webp
