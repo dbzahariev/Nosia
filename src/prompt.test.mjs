@@ -6,15 +6,17 @@ import ts from 'typescript';
 import { loadTypeScript } from '../scripts/load-typescript.mjs';
 import { fileURLToPath } from 'node:url';
 const { describeColor } = loadTypeScript(fileURLToPath(new URL('./color-description.ts', import.meta.url)));
+const editorEngine = loadTypeScript(fileURLToPath(new URL('./prompt-editor/editor.ts', import.meta.url)));
 
 const source = await readFile(new URL('./main.ts', import.meta.url), 'utf8');
+const editorComponentSource = await readFile(new URL('./prompt-editor/prompt-editor.component.ts', import.meta.url), 'utf8');
 const tree = ts.createSourceFile('main.ts', source, ts.ScriptTarget.Latest, true);
 const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'App');
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses'].includes(node.name.getText(tree))) ||
-  (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt'].includes(node.name.getText(tree))) ||
+  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorDocument'].includes(node.name.getText(tree))));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -26,7 +28,7 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto, queueMicrotask, performance, describeColor,
+    FormData, Blob, Date, Error, crypto, queueMicrotask, performance, describeColor, signal, computed: fn => fn, ...editorEngine,
     document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals
@@ -205,13 +207,37 @@ test('prompt preview language is wired only to editor content, language tabs and
   const uses = source.split('\n').filter(line => line.includes('promptLang'));
   for (const line of uses) assert.ok(
     line.includes('@for(lang of') || line.includes('<textarea') ||
+    (line.includes('<nosia-prompt-editor ') && line.includes('[promptLanguage]="promptLang()') && !line.includes('[uiLanguage]')) ||
     line.includes("promptLang=signal('bg')") || line.includes('async copyPrompt()'),
     'Unexpected coupling of prompt language: ' + line);
   assert.ok(source.includes('[language]="interfaceLanguage"'));
+  const editorSource = editorComponentSource;
+  assert.ok(editorSource.includes("readonly uiLanguage=signal<Language>('bg')"));
+  assert.ok(!editorSource.includes('uiLanguage.set(this.promptLanguage'));
   const warning = source.split('\n').find(line => line.includes('@if(reuseWarning())'));
   const saveError = source.split('\n').find(line => line.includes('@if(albumSaveFailed()'));
   assert.match(warning, /Цветовите инструкции не могат да се обновят безопасно/);
   assert.match(saveError, /Изображението е готово, но не беше запазено/);
+});
+
+for (const language of ['bg','en']) test(`NOS-30 application, copy, album restore and EN generation remain independent (${language})`, async () => {
+  const copied=[],sent=[];
+  const a=fixture({navigator:{clipboard:{writeText:async text=>copied.push(text)}},window:{setInterval:()=>1,clearInterval(){}},fetch:async(url,options)=>{sent.push(options.body.get('prompt'));return Response.json({error:'Mocked; no AI request'},{status:400});}});
+  a.promptLang.set(language);const record=savedSettings(a),before=a.editorDocument();
+  const proposal=editorEngine.proposeEdit(before,'Make shirt #123456. Remove glasses.');assert.deepEqual(proposal.issues,[]);
+  let accepted=false;a.commitEditor({base:editorEngine.documentKey(before),next:editorEngine.applyEdit(before,proposal),accept:()=>accepted=true});
+  assert.ok(accepted);assert.equal(a.promptLang(),language);assert.ok(a.bgPrompt().includes('#123456'));assert.ok(a.englishPrompt().includes('#123456'));
+  await a.copyPrompt();assert.equal(copied[0],language==='bg'?a.bgPrompt():a.englishPrompt());assert.equal(a.promptStatus(),'Копирано');
+  const en=a.englishPrompt();a.cloudReference=async()=>new Blob(['mock reference'],{type:'image/png'});await a.generateCloud();assert.deepEqual(sent,[en]);
+  assert.equal(a.reuseAlbumSettings(record),true);assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),a.defaultPrompt('bg'));assert.equal(a.promptLang(),language);assert.equal(a.interfaceLanguage,'bg');
+});
+
+test('NOS-30 parent refuses stale/invalid transactions before any mutation',()=>{
+  const a=fixture(),before=a.editorDocument(),proposal=editorEngine.proposeEdit(before,'Make shirt green');
+  const next=editorEngine.applyEdit(before,proposal),original={bg:a.bgPrompt(),en:a.englishPrompt(),color:a.color()};
+  let accepted=false;next.controls.colors.shirt='invalid';a.commitEditor({base:editorEngine.documentKey(before),next,accept:()=>accepted=true});
+  assert.equal(accepted,false);assert.deepEqual({bg:a.bgPrompt(),en:a.englishPrompt(),color:a.color()},original);
+  next.controls.colors.shirt='#008000';a.commitEditor({base:'stale',next,accept:()=>accepted=true});assert.equal(accepted,false);assert.equal(a.englishPrompt(),original.en);
 });
 
 const colors = [['#273731', 'green', 'зелено'], ['#2457A6', 'blue', 'синьо'],

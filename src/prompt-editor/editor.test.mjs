@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { loadTypeScript } from '../../scripts/load-typescript.mjs';
+
+const {createDocument,proposeEdit,applyEdit,documentKey,reconcileDocument}=loadTypeScript('src/prompt-editor/editor.ts');
+const {describeColor}=loadTypeScript('src/color-description.ts');
+const source=fs.readFileSync('src/main.ts','utf8'),tree=ts.createSourceFile('main.ts',source,99,true);
+const app=tree.statements.find(node=>ts.isClassDeclaration(node)&&node.name.text==='App');
+const methods=app.members.filter(node=>ts.isMethodDeclaration(node)&&['defaultPrompt','colorInfo','glassesInstruction'].includes(node.name.getText(tree)));
+const js=ts.transpileModule(`class Fixture{${methods.map(node=>node.getText(tree)).join('\n')}}`,{compilerOptions:{target:9}}).outputText;
+const Fixture=vm.runInNewContext(js+';Fixture',{describeColor});
+function fixture(style='preserve',hex='#FFFF00',glasses='yes'){
+  const a=Object.assign(new Fixture(),{color:()=>hex,renderMode:()=>style,glassesMode:()=>glasses,glassesStatus:()=>'uncertain'});
+  const prompt={bg:a.defaultPrompt('bg'),en:a.defaultPrompt('en')};
+  const pair=mode=>{a.glassesMode=()=>mode;return{bg:a.glassesInstruction('bg'),en:a.glassesInstruction('en')};};
+  const catalog={prompt,colorBlock:Object.fromEntries(['bg','en'].map(lang=>[lang,prompt[lang].split('\n\n').slice(4,6).join('\n\n')])),glasses:{auto:pair('auto'),yes:pair('yes'),no:pair('no')},baseColor:hex};
+  return createDocument(prompt,catalog,{colors:{shirt:hex,trousers:hex},glassesMode:glasses});
+}
+const apply=(doc,text,options)=>{const p=proposeEdit(doc,text,options);assert.deepEqual(p.issues,[],JSON.stringify(p.issues));return applyEdit(doc,p);};
+for(const style of ['preserve','illustrated'])for(const command of ['Промени жълтата риза да стане зелена. Премахни очилата.','Change yellow shirt to green. Remove glasses.','Промени жълтата риза да стане green. Remove очилата.']){
+  test(`preview/apply atomic paired templates ${style}: ${command}`,()=>{
+    const doc=fixture(style),original=structuredClone(doc),p=proposeEdit(doc,command);
+    assert.deepEqual(doc,original);assert.deepEqual(p.issues,[]);
+    const next=applyEdit(doc,p);assert.equal(next.controls.colors.shirt,'#008000');assert.equal(next.controls.colors.trousers,'#FFFF00');assert.equal(next.controls.glassesMode,'no');
+    for(const lang of ['bg','en']){
+      assert.ok(next.texts[lang].includes('#008000'));assert.ok(next.texts[lang].includes('RGB (0, 128, 0)'));
+      // Only the two identified blocks may change.
+      let before=doc.texts[lang],after=next.texts[lang];
+      for(const binding of doc.bindings){before=before.replace(binding.text[lang],'');after=after.replace(next.bindings.find(b=>b.id===binding.id).text[lang],'');}
+      assert.equal(after,before);
+    }
+    assert.deepEqual(apply(next,command),next,'repeated command is idempotent');
+  });
+}
+test('preserves unrelated manual text through multiple applications',()=>{
+  let doc=fixture();doc=reconcileDocument(doc,{bg:doc.texts.bg+'\n\nПази усмивката.',en:doc.texts.en+'\n\nKeep the smile.'});
+  doc=apply(doc,'Make shirt #123456');doc=reconcileDocument(doc,{bg:doc.texts.bg,en:doc.texts.en+'\n\nKeep the light soft.'});
+  doc=apply(doc,'Make trousers #212A18');assert.ok(doc.texts.en.endsWith('Keep the light soft.'));assert.ok(doc.texts.en.includes('Keep the smile.'));assert.ok(doc.texts.bg.endsWith('Пази усмивката.'));
+  assert.ok(doc.texts.en.includes('very dark olive green, almost black'));assert.equal(doc.controls.colors.shirt,'#123456');
+});
+for(const color of ['#ff0000','#212A18','#123456'])test(`exact HEX in both texts and controls: ${color}`,()=>{
+  const doc=apply(fixture(),`Make shirt ${color}`);const hex=color.toUpperCase();assert.equal(doc.controls.colors.shirt,hex);
+  for(const lang of ['bg','en'])assert.ok(doc.texts[lang].includes(hex));
+});
+test('bright shade uses shared analyzer/color descriptions',()=>{const doc=apply(fixture(),'Make shirt bright green');assert.equal(doc.controls.colors.shirt,'#00FF00');assert.ok(doc.texts.en.includes('RGB (0, 255, 0)'));});
+test('conflicts block everything without touching original',()=>{const doc=fixture(),before=documentKey(doc),p=proposeEdit(doc,'Add glasses. Remove glasses. Make shirt blue.');assert.equal(p.next,undefined);assert.equal(p.issues[0].code,'conflict');assert.throws(()=>applyEdit(doc,p));assert.equal(documentKey(doc),before);});
+test('partial recognition requires explicit confirmation',()=>{
+  const doc=fixture(),source='Make shirt blue. Fly to Mars.';const p=proposeEdit(doc,source);assert.equal(p.issues[0].code,'partial');assert.equal(p.next,undefined);
+  const next=apply(doc,source,{confirmPartial:true,missing:{}});assert.equal(next.controls.colors.shirt,'#0000FF');assert.ok(!next.texts.en.includes('Mars'));
+});
+test('missing object requires add/skip and does not invent an object silently',()=>{
+  const doc=fixture(),source='Make kalpak blue',p=proposeEdit(doc,source);assert.equal(p.issues[0].code,'missing');
+  const added=apply(doc,source,{confirmPartial:false,missing:{kalpak:'add'}});assert.equal(added.controls.colors.kalpak,'#0000FF');assert.ok(added.texts.en.includes('kalpak'));
+  assert.deepEqual(apply(doc,source,{confirmPartial:false,missing:{kalpak:'skip'}}),doc);assert.deepEqual(apply(added,source),added);
+});
+test('missing glasses in no mode also requires explicit add or skip',()=>{
+  const doc=fixture('preserve','#FFFF00','no'),p=proposeEdit(doc,'Make glasses blue');assert.equal(p.issues[0].code,'missing');
+  const next=apply(doc,'Make glasses blue',{confirmPartial:false,missing:{glasses:'add'}});assert.equal(next.controls.glassesMode,'yes');assert.equal(next.controls.colors.glasses,'#0000FF');
+});
+test('negations remain explicit and block a subsequent incompatible command',()=>{
+  const doc=apply(fixture(),'Do not add boots');assert.deepEqual(apply(doc,'Не добавяй ботуши'),doc);
+  const p=proposeEdit(doc,'Add boots');assert.equal(p.issues[0].code,'conflict');assert.equal(p.next,undefined);
+});
+test('all-or-nothing if a later command is unsafe',()=>{
+  const doc=fixture();doc.texts.en+='\nUse a different blue shirt.';const before=documentKey(doc),p=proposeEdit(doc,'Remove glasses. Make shirt green');
+  assert.equal(p.next,undefined);assert.ok(p.issues.some(issue=>issue.code==='ambiguous'));assert.equal(documentKey(doc),before);
+});
+test('stale state, source and tampered proposal are rejected/revalidated',()=>{
+  const doc=fixture(),p=proposeEdit(doc,'Make shirt green');assert.throws(()=>applyEdit(doc,p,'Make shirt blue'),/stale/);
+  const changed=structuredClone(doc);changed.texts.en+='manual';assert.throws(()=>applyEdit(changed,p),/stale/);
+  p.next.texts.en='tampered';assert.notEqual(applyEdit(doc,p).texts.en,'tampered');
+});
+test('manual/legacy paired commands can be edited; unknown unpaired or duplicated spans cannot',()=>{
+  const original=fixture(),catalog=original.catalog;
+  const paired=createDocument({bg:'Промени ризата в жълта.\nПази усмивката.',en:'Make shirt yellow.\nKeep the smile.'},catalog,original.controls);
+  const next=apply(paired,'Make shirt green');assert.equal(next.controls.colors.shirt,'#008000');assert.ok(next.texts.en.endsWith('Keep the smile.'));
+  for(const text of ['An old yellow shirt is visible.','Make shirt yellow. Make shirt yellow.']){
+    const doc=createDocument({bg:'Ризата е жълта.',en:text},catalog,original.controls),p=proposeEdit(doc,'Make shirt green',{confirmPartial:false,missing:{shirt:'add'}});
+    assert.equal(p.next,undefined);assert.ok(p.issues.some(issue=>issue.code==='ambiguous'));
+  }
+});
+test('modified bound block is invalidated rather than guessed',()=>{
+  const doc=fixture(),changed=reconcileDocument(doc,{bg:doc.texts.bg,en:doc.texts.en.replace('primary costume color','custom color')});
+  assert.equal(proposeEdit(changed,'Make shirt green',{confirmPartial:false,missing:{shirt:'add'}}).next,undefined);
+});
+test('large saved prompts do not crash the editor document adapter',()=>{const doc=fixture();const text={bg:'x'.repeat(21000),en:'y'.repeat(21000)};assert.deepEqual(createDocument(text,doc.catalog,doc.controls).texts,text);});
+test('removing a managed object removes its color control; changing it again requires add/skip',()=>{
+  let doc=apply(fixture(),'Add blue kalpak');doc=apply(doc,'Remove kalpak');assert.equal(doc.controls.colors.kalpak,undefined);
+  assert.equal(proposeEdit(doc,'Make kalpak green').issues[0].code,'missing');assert.deepEqual(apply(doc,'Make kalpak green',{confirmPartial:false,missing:{kalpak:'skip'}}),doc);
+  const next=apply(doc,'Make kalpak green',{confirmPartial:false,missing:{kalpak:'add'}});assert.equal(next.controls.colors.kalpak,'#008000');assert.ok(!next.texts.en.endsWith('Remove the kalpak (traditional Bulgarian fur hat).'));
+});
+test('an existing manual prohibition cannot silently be overridden',()=>{
+  const base=fixture(),doc=createDocument({bg:'Не добавяй очила.',en:'Do not add glasses.'},base.catalog,base.controls);
+  const p=proposeEdit(doc,'Add glasses');assert.equal(p.next,undefined);assert.equal(p.issues[0].code,'conflict');
+});
+test('a filtered removal with a different color cannot remove the current object',()=>{
+  const doc=apply(fixture(),'Add blue kalpak');assert.equal(proposeEdit(doc,'Remove green kalpak').issues[0].code,'ambiguous');
+});

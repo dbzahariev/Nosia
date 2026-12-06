@@ -1,10 +1,13 @@
 import { describeColor } from './color-description';
 import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { Component, signal, OnDestroy, isDevMode, inject } from '@angular/core';
+import { Component, computed, signal, OnDestroy, isDevMode, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
 import { AlbumComponent, OriginalReuseRequest } from './album.component';
 import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
+import { PromptEditorComponent } from './prompt-editor/prompt-editor.component';
+import { applyEdit, createDocument, documentKey, proposeEdit, reconcileDocument } from './prompt-editor/editor';
+import type { EditorTransaction, PromptDocument, TemplateCatalog, TextPair } from './prompt-editor/models';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
 type TestUser = 'test_user_dev'|'test_user_prod';
 type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
@@ -38,7 +41,7 @@ document.title = 'Nosia – v' + version;
 
 @Component({
  selector: 'app-root',
- imports: [AlbumComponent],
+ imports: [AlbumComponent,PromptEditorComponent],
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
@@ -97,9 +100,9 @@ document.title = 'Nosia – v' + version;
   @if(glassesStatus()==='yes'||glassesStatus()==='no'){<p class="text-xs text-green-300 mt-2">Предварителна оценка: {{glassesConfidence()}}% увереност. Анализът се изпълнява на устройството.</p>}
   @if(glassesStatus()==='uncertain'){<p class="text-xs text-amber-200 mt-2">{{glassesMessage()}}</p>}
   <div class="flex flex-wrap gap-2 mt-3" role="group" aria-label="Потвърди наличие на очила">
-   <button type="button" (click)="glassesMode.set('auto')" [attr.aria-pressed]="glassesMode()==='auto'" [style.background]="glassesMode()==='auto'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Автоматично</button>
-   <button type="button" (click)="glassesMode.set('yes')" [attr.aria-pressed]="glassesMode()==='yes'" [style.background]="glassesMode()==='yes'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Има очила</button>
-   <button type="button" (click)="glassesMode.set('no')" [attr.aria-pressed]="glassesMode()==='no'" [style.background]="glassesMode()==='no'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Няма очила</button>
+   <button type="button" (click)="setGlassesMode('auto')" [attr.aria-pressed]="glassesMode()==='auto'" [style.background]="glassesMode()==='auto'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Автоматично</button>
+   <button type="button" (click)="setGlassesMode('yes')" [attr.aria-pressed]="glassesMode()==='yes'" [style.background]="glassesMode()==='yes'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Има очила</button>
+   <button type="button" (click)="setGlassesMode('no')" [attr.aria-pressed]="glassesMode()==='no'" [style.background]="glassesMode()==='no'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Няма очила</button>
   </div>
  </div>
  } 
@@ -129,13 +132,14 @@ document.title = 'Nosia – v' + version;
  </div>
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
+ <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?bgPrompt():englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
  <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.</p>}
  @for(warning of albumPromptWarnings(); track warning){<p role="alert" class="text-amber-300 mt-3">{{warning}}</p>}
+ <nosia-prompt-editor [document]="editorDocument()" [busy]="processing()" [promptLanguage]="promptLang()==='en'?'en':'bg'" (languageChange)="promptLang.set($event)" (change)="commitEditor($event)" />
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
@@ -292,12 +296,51 @@ class App implements OnDestroy {
  readonly interfaceLanguage='bg' as const;
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
+ private promptBgEdit=signal<string|null>(null);
+ private editorOwned=signal<PromptDocument|null>(null);
+ private editorStyle='';
+ readonly editorDocument=computed(()=>{
+  const texts={bg:this.bgPrompt(),en:this.englishPrompt()},owned=this.editorOwned();
+  if(owned&&owned.controls.colors.shirt===this.color()&&owned.controls.glassesMode===this.glassesMode()&&this.editorStyle===this.renderMode())
+   return owned.texts.bg===texts.bg&&owned.texts.en===texts.en?owned:reconcileDocument(owned,texts);
+  const prompt={bg:this.defaultPrompt('bg'),en:this.defaultPrompt('en')};
+  const pair=(mode:'auto'|'yes'|'no'):TextPair=>{
+    const model:App=Object.create(this);Object.assign(model,{glassesMode:()=>mode});
+    return {bg:model.glassesInstruction('bg'),en:model.glassesInstruction('en')};
+  };
+  const catalog:TemplateCatalog={prompt,colorBlock:{bg:prompt.bg.split('\n\n').slice(4,6).join('\n\n'),en:prompt.en.split('\n\n').slice(4,6).join('\n\n')},
+    glasses:{auto:pair('auto'),yes:pair('yes'),no:pair('no')},baseColor:this.color()};
+  return createDocument(texts,catalog,{colors:{shirt:this.color(),trousers:this.color()},glassesMode:this.glassesMode()});
+ });
+ bgPrompt(){return this.promptBgEdit()??this.defaultPrompt('bg');}
+ commitEditor(transaction:EditorTransaction):void {
+  if(this.processing()||transaction.base!==documentKey(this.editorDocument()))return;
+  const next=transaction.next;
+  // Validate all payload fields before the synchronous commit. No observer sees an async half-apply.
+  if(!next.texts.bg||!next.texts.en||!['auto','yes','no'].includes(next.controls.glassesMode)||
+    Object.values(next.controls.colors).some(hex=>!/^#[0-9a-f]{6}$/i.test(hex)))return;
+  this.promptBgEdit.set(next.texts.bg);this.promptEdit.set(next.texts.en);
+  this.color.set(next.controls.colors.shirt??this.color());this.glassesMode.set(next.controls.glassesMode);
+  this.editorStyle=this.renderMode();this.editorOwned.set(next);
+  this.reusingSettings.set(true);this.reuseBaseline=next.texts.en;
+  this.reuseWarning.set(false);this.albumPromptWarnings.set([]);transaction.accept();
+ }
+ private editorControl(source:string):boolean {
+  const before=this.editorDocument(),proposal=proposeEdit(before,source);
+  if(!proposal.next){this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');return false;}
+  const next=applyEdit(before,proposal);let accepted=false;
+  this.commitEditor({base:documentKey(before),next,accept:()=>{accepted=true;}});return accepted;
+ }
+ setGlassesMode(mode:'auto'|'yes'|'no'){
+  if(this.editorOwned()){this.editorControl(mode==='auto'?'Preserve glasses':mode==='yes'?'Add glasses':'Remove glasses');return;}
+  this.glassesMode.set(mode);
+ }
  promptStatus=signal('');
  reusingSettings=signal(false);
  reuseWarning=signal(false);
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
- resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);this.promptBgEdit?.set(null);this.editorOwned?.set(null);}
  private albumPromptTemplate(record:AlbumRecord, legacyColor:boolean|'kiwi'=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
@@ -346,6 +389,7 @@ class App implements OnDestroy {
    // All-or-nothing: a partial adaptation must never look like a completed one.
    if(!warnings.length)for(const block of blocks)next=next.replace(before[block.index],after[block.index]);
   }
+  this.promptBgEdit?.set(null);this.editorOwned?.set(null);
   this.promptEdit.set(next);this.reuseBaseline=next;this.reusingSettings.set(true);
   this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
   this.promptStatus.set(warnings.length?'Промптът е зареден без адаптация. Нужна е ръчна проверка в EN.':'Промптът е адаптиран към текущите настройки.');
@@ -364,6 +408,7 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
    !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
+  this.promptBgEdit?.set(null);this.editorOwned?.set(null);
   this.color.set(record.colorHex);
   this.albumPromptWarnings.set([]);
   this.renderMode.set(record.style);
@@ -384,6 +429,7 @@ class App implements OnDestroy {
  }
  setColor(hex:string){
   if(this.color().toLowerCase()===hex.toLowerCase())return;
+  if(this.editorOwned?.()){this.editorControl(`Make shirt ${hex}. Make trousers ${hex}.`);return;}
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
   let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
@@ -554,7 +600,7 @@ Show the entire character, including the complete flag and traditional footwear,
  }
  englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
 
- async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
+ async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.bgPrompt():this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
 
  templateUrl = signal('');
  resultUrl = signal('');

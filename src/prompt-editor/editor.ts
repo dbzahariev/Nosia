@@ -1,0 +1,169 @@
+import { analyzeCommands } from '../command-analysis/parser';
+import { DictionaryIndex, fallbackDictionary } from '../command-analysis/dictionary';
+import { detectConflicts } from '../command-analysis/conflict-detector';
+import { tokenize } from '../command-analysis/normalizer';
+import type { StructuredCommand } from '../command-analysis/models';
+import { renderGarmentColors } from './template-adapter';
+import type { EditOptions, EditorControls, Language, PromptBinding, PromptDocument, PromptProposal, TemplateCatalog, TextPair } from './models';
+
+const languages:Language[]=['bg','en'];
+const index=new DictionaryIndex(fallbackDictionary);
+const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value));
+export const documentKey=(document:PromptDocument):string=>JSON.stringify(document);
+const unique=(text:string,part:string)=>!!part&&text.split(part).length===2;
+const semantics=(c:StructuredCommand)=>[c.target,c.action,c.value.negated,c.value.color?.hex,c.value.previousColor?.hex,[...c.value.modifiers].sort(),c.value.relatedTarget];
+const sameValue=(a:StructuredCommand,b:StructuredCommand)=>JSON.stringify(semantics(a))===JSON.stringify(semantics(b));
+const colorCommand=(target:string,hex:string)=>analyzeCommands(`Make ${target} ${hex}`).commands[0];
+
+/** Preserve known spans after manual edits; never re-identify a changed span by guessing. */
+export function reconcileDocument(document:PromptDocument,texts:TextPair):PromptDocument {
+  const next=clone(document);next.texts=clone(texts);
+  next.bindings=next.bindings.filter(binding=>languages.every(lang=>unique(texts[lang],binding.text[lang])));
+  return next;
+}
+
+export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:EditorControls):PromptDocument {
+  const doc:PromptDocument={texts:clone(texts),catalog:clone(catalog),controls:clone(controls),bindings:[]};
+  if(languages.every(lang=>unique(texts[lang],catalog.colorBlock[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:clone(catalog.colorBlock),kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target])))});
+  for(const mode of ['auto','yes','no'] as const)if(languages.every(lang=>unique(texts[lang],catalog.glasses[mode][lang]))&&!doc.bindings.some(binding=>binding.id==='glasses')) {
+    doc.bindings.push({id:'glasses',targets:['glasses'],text:clone(catalog.glasses[mode]),kind:'glasses',commands:clone(analyzeCommands(mode==='no'?'Remove glasses':'Preserve glasses').commands)});
+  }
+  // A manual prompt is editable only through unambiguous corresponding BG/EN commands.
+  if(texts.bg.length>20000||texts.en.length>20000)return doc;
+  const bg=analyzeCommands(texts.bg),en=analyzeCommands(texts.en);
+  for(const command of en.commands.filter(command=>command.status==='recognized')) {
+    if(doc.bindings.some(binding=>binding.targets.includes(command.target!)))continue;
+    const peers=bg.commands.filter(other=>other.status==='recognized'&&sameValue(other,command));
+    if(peers.length!==1||en.commands.filter(other=>other.target===command.target).length!==1)continue;
+    const pair={bg:peers[0].originalText,en:command.originalText};
+    for(const lang of languages) {
+      const source=lang==='bg'?peers[0]:command;
+      if(texts[lang][source.endIndex]==='.')pair[lang]+='.';
+    }
+    if(languages.every(lang=>unique(texts[lang],pair[lang]))) {
+      doc.bindings.push({id:'command:'+command.target,targets:[command.target!],text:pair,kind:command.value.negated?'prohibition':'command',commands:[clone(command)]});
+      if(command.value.color&&!command.value.negated&&command.action!=='remove')doc.controls.colors[command.target!]=command.value.color.hex;
+    }
+  }
+  return doc;
+}
+
+function safeBinding(doc:PromptDocument,binding:PromptBinding,target:string):boolean {
+  for(const lang of languages) {
+    if(!unique(doc.texts[lang],binding.text[lang]))return false;
+    let residual=doc.texts[lang],baseline=doc.catalog.prompt[lang];
+    for(const known of doc.bindings) {
+      residual=residual.replace(known.text[lang],'');baseline=baseline.replace(known.text[lang],'');
+    }
+    baseline=baseline.replace(doc.catalog.colorBlock[lang],'');
+    for(const mode of ['auto','yes','no'] as const)baseline=baseline.replace(doc.catalog.glasses[mode][lang],'');
+    const addedLines=residual.split('\n').filter(line=>line.trim()&&!baseline.split('\n').includes(line));
+    if(addedLines.some(line=>index.match(tokenize(line)).some(match=>match.entry.id===target)))return false;
+  }
+  return true;
+}
+function replaceBinding(doc:PromptDocument,binding:PromptBinding,text:TextPair):void {
+  for(const lang of languages) {
+    if(!unique(doc.texts[lang],binding.text[lang]))throw Error('ambiguous');
+    doc.texts[lang]=doc.texts[lang].replace(binding.text[lang],text[lang]);
+  }
+  binding.text=clone(text);
+}
+function appendBinding(doc:PromptDocument,command:StructuredCommand,kind:'command'|'prohibition'):void {
+  const id=(kind==='prohibition'?'prohibition:':'command:')+JSON.stringify(semantics(command));
+  if(doc.bindings.some(binding=>binding.id===id))return;
+  const text={bg:command.textBg,en:command.textEn};
+  for(const lang of languages)doc.texts[lang]+=(doc.texts[lang]?'\n\n':'')+text[lang];
+  doc.bindings.push({id,targets:[command.target!],kind,text,commands:[clone(command)]});
+}
+function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditOptions):void {
+  const target=command.target!;
+  const binding=doc.bindings.find(binding=>binding.kind!=='prohibition'&&binding.targets.includes(target));
+  if(binding&&!safeBinding(doc,binding,target))throw Error('ambiguous');
+  // Existing prohibitions must remain compatible; a new prohibition cannot contradict current state.
+  const comparisons=doc.bindings.filter(other=>command.value.negated||other.kind==='prohibition').flatMap(other=>other.commands);
+  if(detectConflicts(clone([...comparisons,command])).length)throw Error('conflict');
+  if(command.value.negated){appendBinding(doc,command,'prohibition');return;}
+  if(!binding&&command.action==='change') {
+    if(!options.missing[target])throw Error('missing');
+    if(options.missing[target]==='skip')return;
+  }
+  if(!binding) {
+    // Unknown manual references are not an absent object and cannot be overwritten by adding.
+    if(languages.some(lang=>index.match(tokenize(doc.texts[lang])).some(match=>match.entry.id===target)))throw Error('ambiguous');
+    let addition=command;
+    if(command.action==='change') {
+      const entry=index.byId.get(target)!;
+      const words=command.value.modifiers.map(id=>index.byId.get(id)!.en).join(' ');
+      addition=analyzeCommands(`Add ${words} ${command.value.color?.hex??''} ${entry.aliases.en[0]}`).commands[0];
+      if(addition.status!=='recognized')throw Error('unsupported');
+    }
+    appendBinding(doc,addition,'command');if(command.value.color)doc.controls.colors[target]=command.value.color.hex;return;
+  }
+  const current=binding.commands.find(other=>other.target===target);
+  if(command.value.previousColor&&current?.value.color?.hex!==command.value.previousColor.hex&&current?.value.color?.hex!==command.value.color?.hex)throw Error('ambiguous');
+  if(command.action==='remove'&&command.value.color&&current?.value.color?.hex!==command.value.color.hex)throw Error('ambiguous');
+  if(binding.kind==='colors') {
+    if(command.action==='preserve')return;
+    if(!command.value.color||!(command.action==='add'||command.action==='change')||command.value.modifiers.some(modifier=>modifier!=='bright'))throw Error('unsupported');
+    if(doc.controls.colors[target]===command.value.color.hex)return;
+    doc.controls.colors[target]=command.value.color.hex;
+    replaceBinding(doc,binding,renderGarmentColors(doc));
+    binding.commands=clone(['shirt','trousers'].map(id=>colorCommand(id,doc.controls.colors[id])));return;
+  }
+  if(binding.kind==='glasses') {
+    if(command.value.modifiers.some(modifier=>modifier!=='bright'))throw Error('unsupported');
+    if(command.action==='change'&&doc.controls.glassesMode==='no') {
+      if(!options.missing[target])throw Error('missing');
+      if(options.missing[target]==='skip')return;
+    }
+    if(command.action==='remove'&&command.value.color&&doc.controls.colors.glasses!==command.value.color.hex)throw Error('ambiguous');
+    const mode=command.action==='remove'?'no':command.action==='add'||command.action==='change'?'yes':command.action==='preserve'?'auto':null;
+    if(!mode)throw Error('unsupported');
+    const text=clone(doc.catalog.glasses[mode]);
+    if(command.value.color&&mode!=='no') {
+      text.bg+=` Използвай точно ${command.value.color.hex} (${command.value.color.rgb}) за рамките на очилата.`;
+      text.en+=` Use exactly ${command.value.color.hex} (${command.value.color.rgb}) for the glasses frames.`;
+      doc.controls.colors.glasses=command.value.color.hex;
+    }else delete doc.controls.colors.glasses;
+    replaceBinding(doc,binding,text);doc.controls.glassesMode=mode;binding.commands=[clone(command)];return;
+  }
+  if(command.action==='preserve')return;
+  if(current?.action==='remove'&&command.action==='change') {
+    if(!options.missing[target])throw Error('missing');
+    if(options.missing[target]==='skip')return;
+  }
+  if(current&&['add','change'].includes(current.action??'')&&['add','change'].includes(command.action??'')&&
+    current.value.color&&current.value.color.hex===command.value.color?.hex&&
+    JSON.stringify([...current.value.modifiers].sort())===JSON.stringify([...command.value.modifiers].sort())&&
+    current.value.relatedTarget===command.value.relatedTarget)return;
+  const normalized=clone(command);delete normalized.value.previousColor;
+  // Render the state without repeating the old-color precondition in the applied instruction.
+  if(command.value.previousColor) {
+    const clean=analyzeCommands(`Make ${target} ${command.value.color!.hex}`).commands[0];
+    normalized.textBg=clean.textBg;normalized.textEn=clean.textEn;
+  }
+  replaceBinding(doc,binding,{bg:normalized.textBg,en:normalized.textEn});binding.commands=[normalized];
+  if(command.action==='remove')delete doc.controls.colors[target];
+  else if(command.value.color)doc.controls.colors[target]=command.value.color.hex;
+}
+
+export function proposeEdit(document:PromptDocument,source:string,options:EditOptions={confirmPartial:false,missing:{}}):PromptProposal {
+  const analysis=analyzeCommands(source),proposal:PromptProposal={source,analysis,base:documentKey(document),options:clone(options),issues:[]};
+  if(analysis.conflicts.length){proposal.issues.push({code:'conflict'});return proposal;}
+  if(!analysis.commands.some(command=>command.status==='recognized')){proposal.issues.push({code:'unsupported'});return proposal;}
+  if(analysis.requiresConfirmation&&!options.confirmPartial){proposal.issues.push({code:'partial'});return proposal;}
+  const next=clone(document);
+  for(const command of analysis.commands.filter(command=>command.status==='recognized')) {
+    try { applyCommand(next,command,options); }
+    catch(error) { proposal.issues.push({code:(error as Error).message as 'ambiguous',target:command.target!}); }
+  }
+  if(!proposal.issues.length)proposal.next=next;
+  return proposal;
+}
+export function applyEdit(document:PromptDocument,proposal:PromptProposal,currentSource=proposal.source):PromptDocument {
+  if(proposal.base!==documentKey(document)||currentSource!==proposal.source)throw Error('stale');
+  const checked=proposeEdit(document,proposal.source,proposal.options);
+  if(!checked.next||checked.issues.length)throw Error(checked.issues[0]?.code??'unsupported');
+  return checked.next;
+}
