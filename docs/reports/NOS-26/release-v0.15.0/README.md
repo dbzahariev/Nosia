@@ -35,6 +35,38 @@ profile път. Не се публикуват ключове, лични ори
 credentials. GitHub API използва наличната Git автентикация само в паметта.
 Cloudflare CLI използва съществуващата локална OAuth сесия.
 
-Резултатите от deployment-а и точните commit/tag/Release/workflow IDs се
-добавят след публикуването. Няма промяна на AI Worker, реални AI генерации
-или започване на NOS-27/NOS-28/v0.15.1.
+## Публикуване и спиране при неуспешна проверка
+
+- Успешен merge/push в main: `cb923268709d46609f911a51b33e3e42a9322fc2`.
+  Merge tree е идентичен с проверения develop; preflight архивът е в `b453b6c`.
+- Annotated tag `v0.15.0` е публикуван за този release commit.
+- [GitHub Release v0.15.0](https://github.com/dbzahariev/Nosia/releases/tag/v0.15.0)
+  е публикуван, ID `471215293`, без draft/prerelease.
+  [Release metadata](github-release.json), [release notes](release-notes.md).
+- [GitHub Pages workflow](https://github.com/dbzahariev/Nosia/actions/runs/47655895364)
+  за release SHA е `completed / success`.
+- [Cloudflare frontend deployment](cloudflare-deploy.log) е успешен,
+  frontend `nosia`, version ID `39dcc352-a970-4fc5-ac97-adbdf8179bc5`.
+  Използвана е съществуващата assets-only конфигурация; AI Worker-ът
+  не е публикуван или променян.
+- Read-only проверката чрез `scripts/verify-public-release.mjs` прекрати
+  с exit 1: GitHub Pages върна **HTTP 404** за `templates/.gitkeep`,
+  докато локалният build manifest включва този файл и проверката очаква 200.
+  [Точен резултат](public-check-failure.json).
+- След този неуспех работата по публикуване/проверки е спряна съгласно
+  изричното условие на Product Owner. Няма повторен deployment, промяна
+  на кода или заобикаляне на проверката. Причината за HTTP 404 не е
+  доизследвана в този ход; това е placeholder файл, но проверката е неуспешна.
+- Header/title на двата публични сайта **не са потвърдени**: скриптът
+  прекрати преди стартиране на headless браузър. Пълната проверка на
+  ресурсите също не е завършена. Не се твърди пълен deployment PASS.
+
+Публични адреси: https://dbzahariev.github.io/Nosia/ и
+https://nosia.dbzahariev.workers.dev/.
+
+Проверяващият инструмент се запазва в `scripts/` за възпроизводимост.
+Той изпълнява само GET и headless DOM проверки, без потребителски кликове
+или AI заявки; при тази грешка браузър не е стартиран.
+Окончателното приключване на задачите и маркирането на Jira Release
+остава за Еди. Няма реални AI генерации или започване на
+NOS-27/NOS-28/v0.15.1. Следва само архивиране и докладване на този неуспех.
