@@ -1,0 +1,33 @@
+✔ QA 10117 QA-01: coordinated Bulgarian color changes share one explicit verb (6.3991ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Make the shirt red and the trousers blue (6.1194ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Направи ризата red и trousers сини (1.9492ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: MAKE shirt RED AND trousers BLUE (1.8949ms)
+✔ QA 10117 QA-01: complete shared-verb clauses:   Направи ризата #ff0000 и панталона #0000ff   (1.9559ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Make red shirt and blue trousers (1.722ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Make shirt red and trousers bright green (1.7931ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Make shirt shorter and red and trousers blue (1.7671ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Make shirt red and trousers blue and boots yellow (1.8606ms)
+✔ QA 10117 QA-01: complete shared-verb clauses: Change yellow shirt to green and blue trousers to red (2.021ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt red and trousers (4.6739ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt and trousers red (1.6548ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt red and blue (1.3278ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Do not make shirt red and trousers blue (1.4404ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt red and it blue (1.4064ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt red and not trousers blue (1.3868ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt red and fly trousers blue (3.7515ms)
+✔ QA 10117 QA-01: unsafe shared-verb scope stays blocked: Make shirt red and trousers blue and green (1.488ms)
+✔ QA 10117 QA-01: inherited changes still conflict and do not leak across sentences (2.7417ms)
+✔ QA 10117 QA-01: a following pronoun cannot guess an object from a coordinated group (1.5004ms)
+✔ QA 10117 QA-06: the selected color stays visible and agrees with the proposal before Apply (134.3335ms)
+✔ QA 10117 QA-06: consecutive color selections retain both draft colors until Apply and Undo (123.3167ms)
+✔ QA 10117 QA-06: manual, invalid and external edits discard draft color displays (93.8785ms)
+✔ QA 10117 QA-01/02: shared-verb changes apply together without touching the original (preserve) (496.984ms)
+✔ QA 10117 QA-01/02: shared-verb changes apply together without touching the original (illustrated) (857.2229ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2064.0593

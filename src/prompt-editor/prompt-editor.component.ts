@@ -25,7 +25,7 @@ import type { EditOptions, EditorTransaction, Language, PromptDocument, PromptPr
       @for(target of missingTargets();track target){<label class="block">{{targetLabel(target)}} <select [attr.data-missing-target]="target" [disabled]="busy()" [value]="options().missing[target]||''" (change)="chooseMissing(target,$any($event.target).value)" class="bg-green-950 border rounded"><option value="">{{t().choose}}</option><option value="add">{{t().add}}</option><option value="skip">{{t().skip}}</option></select></label>}
       <div class="grid md:grid-cols-2 gap-2 mt-3"><label>BG<textarea data-testid="proposal-bg" rows="5" readonly [value]="preview('bg')" class="w-full bg-green-950 border rounded p-2"></textarea></label><label>EN<textarea data-testid="proposal-en" rows="5" readonly [value]="preview('en')" class="w-full bg-green-950 border rounded p-2"></textarea></label></div>
     }
-    <fieldset class="mt-3"><legend>{{t().colors}}</legend><p class="text-xs">{{t().staged}}</p>@for(target of colorTargets();track target){<label class="inline-flex gap-2 mr-4">{{targetLabel(target)}}<input type="color" [attr.data-color-target]="target" [attr.aria-label]="targetLabel(target)" [value]="document().controls.colors[target]" [disabled]="busy()" (input)="colorInput(target,$any($event.target))"><span>{{document().controls.colors[target]}}</span></label>}</fieldset>
+    <fieldset class="mt-3"><legend>{{t().colors}}</legend><p id="color-proposal-help" class="text-xs">{{t().staged}}</p>@for(target of colorTargets();track target){<label class="inline-flex flex-wrap gap-2 mr-4">{{targetLabel(target)}}<input type="color" [attr.data-color-target]="target" [attr.aria-label]="targetLabel(target)" aria-describedby="color-proposal-help" [value]="colorValue(target)" [disabled]="busy()" (input)="colorInput(target,$any($event.target))"><span [attr.data-color-hex]="target">{{colorValue(target)}}</span>@if(colorValue(target)!==document().controls.colors[target]){<small [attr.data-current-color]="target">{{t().current}}: {{document().controls.colors[target]}}</small>}</label>}</fieldset>
     <div class="flex flex-wrap gap-3 mt-3"><button data-testid="apply-local-edit" type="button" class="border rounded p-2 disabled:opacity-40" [disabled]="busy()||waiting()||!proposal()?.next" (click)="apply()">{{t().apply}}</button><button data-testid="undo-local-edit" type="button" class="border rounded p-2 disabled:opacity-40" [disabled]="busy()||!canUndo()" (click)="undo()">{{t().undo}}</button></div>
     @if(message()){<p role="status">{{issueLabel(message())}}</p>}
   </section>`,
@@ -44,6 +44,7 @@ export class PromptEditorComponent implements OnDestroy {
   readonly missingTargets=signal<string[]>([]);
   readonly message=signal('');
   readonly canUndo=signal(false);
+  private readonly pendingColors=signal<Record<string,string>>({});
   private readonly analyzer=new CommandAnalysisService();
   private knownKey='';
   private previous:PromptDocument|null=null;
@@ -56,7 +57,7 @@ export class PromptEditorComponent implements OnDestroy {
   statusLabel(key:string){return this.issueLabel(key);}
   targetLabel(id:string){return fallbackDictionary.entries.find(entry=>entry.id===id)?.[this.uiLanguage()]??id;}
   colorTargets(){return Object.keys(this.document().controls.colors);}
-  private invalidate(){this.analyzer.cancel();this.proposal.set(null);this.waiting.set(false);this.missingTargets.set([]);this.options.set({confirmPartial:false,missing:{}});this.message.set('');}
+  private invalidate(){this.analyzer.cancel();this.proposal.set(null);this.waiting.set(false);this.pendingColors.set({});this.missingTargets.set([]);this.options.set({confirmPartial:false,missing:{}});this.message.set('');}
   edit(text:string){
     this.invalidate();this.source.set(text);if(!text.trim()||this.busy())return;
     if(text.length>20000){this.message.set('unsupported');return;}
@@ -72,8 +73,12 @@ export class PromptEditorComponent implements OnDestroy {
   chooseMissing(target:string,value:'add'|'skip'|''){this.options.update(options=>({...options,missing:{...options.missing,[target]:value}} as EditOptions));this.recompute();}
   correct(suggestion:Suggestion,candidate:number){const p=this.proposal();if(p)this.edit(this.analyzer.selectSuggestion(p.analysis,suggestion,candidate));}
   preview(language:Language){const p=this.proposal();return p?.next?.texts[language]??p?.analysis.commands.filter(command=>command.status==='recognized').map(command=>language==='bg'?command.textBg:command.textEn).join(' ')??'';}
-  stageColor(target:string,hex:string){this.edit(`Make ${target} ${hex}`);}
-  colorInput(target:string,input:HTMLInputElement){const hex=input.value;input.value=this.document().controls.colors[target];this.stageColor(target,hex);}
+  colorValue(target:string){return this.proposal()?.next?.controls.colors[target]??(this.waiting()?this.pendingColors()[target]:undefined)??this.document().controls.colors[target];}
+  stageColor(target:string,hex:string){
+    const colors={...this.pendingColors(),[target]:hex.toUpperCase()};
+    this.edit(Object.entries(colors).map(([id,value])=>`Make ${id} ${value}`).join('. '));this.pendingColors.set(colors);
+  }
+  colorInput(target:string,input:HTMLInputElement){this.stageColor(target,input.value);}
   apply(){
     const p=this.proposal();if(!p||this.busy())return;
     try {

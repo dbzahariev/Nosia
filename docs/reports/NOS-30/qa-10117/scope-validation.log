@@ -1,0 +1,19 @@
+{
+  "pass": true,
+  "version": "0.15.2",
+  "lockSynchronized": true,
+  "unchangedGenerationMethods": [
+    "defaultPrompt",
+    "englishPrompt",
+    "generateCloud",
+    "cloudReference"
+  ],
+  "privateOriginalsChecked": 1,
+  "privateOriginalAbsentFromRootBuild": true,
+  "buildFiles": 18,
+  "reportLocalLinksChecked": 16,
+  "reportSecretAndEmbeddedImageScan": "pass",
+  "qaChecks": 20,
+  "qaRootChecks": 20,
+  "remainingOwnedHeadlessBrowserProcesses": 0
+}

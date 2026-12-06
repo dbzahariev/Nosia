@@ -16,6 +16,30 @@ const {colorFromControl,colorChangesForControls}=load('color-adapter');
 const service=()=>new CommandAnalysisService();
 const one=text=>{const r=analyzeCommands(text);assert.equal(r.commands.length,1);return r.commands[0];};
 
+test('QA 10117 QA-01: coordinated Bulgarian color changes share one explicit verb',()=>{
+  const text='Направи ризата червена и панталона син',result=analyzeCommands(text);
+  assert.equal(result.status,'recognized');assert.deepEqual(result.commands.map(command=>[command.action,command.target,command.value.color?.hex]),[['change','shirt','#FF0000'],['change','trousers','#0000FF']]);
+  assert.equal(result.requiresConfirmation,false);for(const command of result.commands)assert.equal(text.slice(command.startIndex,command.endIndex),command.originalText);
+});
+for(const text of ['Make the shirt red and the trousers blue','Направи ризата red и trousers сини','MAKE shirt RED AND trousers BLUE','  Направи ризата #ff0000 и панталона #0000ff  ',
+  'Make red shirt and blue trousers','Make shirt red and trousers bright green','Make shirt shorter and red and trousers blue','Make shirt red and trousers blue and boots yellow',
+  'Change yellow shirt to green and blue trousers to red'])test('QA 10117 QA-01: complete shared-verb clauses: '+text,()=>{
+  const result=analyzeCommands(text);assert.equal(result.status,'recognized');assert.ok(result.commands.length>=2);assert.ok(result.commands.every(command=>command.action==='change'));
+  assert.equal(result.requiresConfirmation,false);for(const command of result.commands)assert.equal(text.slice(command.startIndex,command.endIndex),command.originalText);
+});
+for(const text of ['Make shirt red and trousers','Make shirt and trousers red','Make shirt red and blue','Do not make shirt red and trousers blue',
+  'Make shirt red and it blue','Make shirt red and not trousers blue','Make shirt red and fly trousers blue','Make shirt red and trousers blue and green'])test('QA 10117 QA-01: unsafe shared-verb scope stays blocked: '+text,()=>{
+  const result=analyzeCommands(text);assert.notEqual(result.status,'recognized');assert.ok(!result.commands.some(command=>command.status==='recognized'));
+});
+test('QA 10117 QA-01: inherited changes still conflict and do not leak across sentences',()=>{
+  const conflict=analyzeCommands('Make shirt red and shirt blue');assert.equal(conflict.conflicts.length,1);assert.ok(conflict.commands.every(command=>command.status==='ambiguous'));
+  const separate=analyzeCommands('Make shirt red. Trousers blue.');assert.equal(separate.commands[1].action,null);assert.equal(separate.requiresConfirmation,true);
+});
+test('QA 10117 QA-01: a following pronoun cannot guess an object from a coordinated group',()=>{
+  const result=analyzeCommands('Make shirt red and trousers blue. Add ornaments on it.');
+  assert.deepEqual(result.commands.slice(0,2).map(command=>command.status),['recognized','recognized']);assert.equal(result.commands[2].status,'ambiguous');assert.equal(result.commands[2].value.relatedTarget,undefined);
+});
+
 test('NOS-29 exact four-command BG acceptance and explicit partial confirmation',()=>{
   const text='Добави зелени очила, Промени жълтата риза да стане зелена и добави дракон на рамото, добави ярко зелен калпак.';
   const s=service(),result=s.analyze(text);

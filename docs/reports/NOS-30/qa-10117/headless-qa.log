@@ -1,0 +1,182 @@
+{
+  "pass": true,
+  "checks": [
+    {
+      "name": "QA-01 shared-verb Apply enabled",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-01 original unchanged before Apply",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-01 draft fields before Apply",
+      "pass": true,
+      "actual": [
+        "#ff0000",
+        "#0000ff"
+      ],
+      "expected": [
+        "#ff0000",
+        "#0000ff"
+      ]
+    },
+    {
+      "name": "QA-01 actual color fields",
+      "pass": true,
+      "actual": [
+        "#ff0000",
+        "#0000ff"
+      ],
+      "expected": [
+        "#ff0000",
+        "#0000ff"
+      ]
+    },
+    {
+      "name": "QA-01 actual HEX labels",
+      "pass": true,
+      "actual": [
+        "#FF0000",
+        "#0000FF"
+      ],
+      "expected": [
+        "#FF0000",
+        "#0000FF"
+      ]
+    },
+    {
+      "name": "QA-02 Undo enabled",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-02 original and automatic state restored",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-06 selected input matches proposal",
+      "pass": true,
+      "actual": "#123456",
+      "expected": "#123456"
+    },
+    {
+      "name": "QA-06 displayed HEX matches proposal",
+      "pass": true,
+      "actual": "#123456",
+      "expected": "#123456"
+    },
+    {
+      "name": "QA-06 proposal changed but original untouched",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-06 applied individual field/HEX",
+      "pass": true,
+      "actual": [
+        "#123456",
+        "#123456"
+      ],
+      "expected": [
+        "#123456",
+        "#123456"
+      ]
+    },
+    {
+      "name": "QA-06 shared control synchronizes fields/labels",
+      "pass": true,
+      "actual": [
+        "#654321",
+        "#654321",
+        "#654321",
+        "#654321"
+      ],
+      "expected": [
+        "#654321",
+        "#654321",
+        "#654321",
+        "#654321"
+      ]
+    },
+    {
+      "name": "QA-06 shared prompt matches fields",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-06 multiple draft controls/HEX",
+      "pass": true,
+      "actual": [
+        "#123456",
+        "#abcdef",
+        "#123456",
+        "#ABCDEF"
+      ],
+      "expected": [
+        "#123456",
+        "#abcdef",
+        "#123456",
+        "#ABCDEF"
+      ]
+    },
+    {
+      "name": "QA-06 multiple draft proposal and committed state",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-06 multiple colors Undo restores fields",
+      "pass": true,
+      "actual": [
+        "#654321",
+        "#654321"
+      ],
+      "expected": [
+        "#654321",
+        "#654321"
+      ]
+    },
+    {
+      "name": "QA-06 invalid edit resets draft input/HEX",
+      "pass": true,
+      "actual": [
+        "#654321",
+        "#654321"
+      ],
+      "expected": [
+        "#654321",
+        "#654321"
+      ]
+    },
+    {
+      "name": "QA-06 Undo restores fields/label",
+      "pass": true,
+      "actual": "#059669",
+      "expected": "#059669"
+    },
+    {
+      "name": "layout 1280",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "layout 360",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "externalRequestsBlocked": true
+}

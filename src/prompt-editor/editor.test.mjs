@@ -20,6 +20,13 @@ function fixture(style='preserve',hex='#FFFF00',glasses='yes',detected='uncertai
   return createDocument(prompt,catalog,{colors:{shirt:hex,trousers:hex},glassesMode:glasses});
 }
 const apply=(doc,text,options)=>{const p=proposeEdit(doc,text,options);assert.deepEqual(p.issues,[],JSON.stringify(p.issues));return applyEdit(doc,p);};
+for(const style of ['preserve','illustrated'])test(`QA 10117 QA-01/02: shared-verb changes apply together without touching the original (${style})`,()=>{
+  const doc=fixture(style),before=documentKey(doc),source='Направи ризата червена и панталона син',proposal=proposeEdit(doc,source);
+  assert.deepEqual(proposal.issues,[]);assert.equal(documentKey(doc),before);const next=applyEdit(doc,proposal);
+  assert.equal(next.controls.colors.shirt,'#FF0000');assert.equal(next.controls.colors.trousers,'#0000FF');
+  for(const lang of ['bg','en']){assert.ok(next.texts[lang].includes('#FF0000'));assert.ok(next.texts[lang].includes('#0000FF'));}
+  assert.deepEqual(apply(next,source),next);
+});
 for(const style of ['preserve','illustrated'])for(const command of ['Промени жълтата риза да стане зелена. Премахни очилата.','Change yellow shirt to green. Remove glasses.','Промени жълтата риза да стане green. Remove очилата.']){
   test(`preview/apply atomic paired templates ${style}: ${command}`,()=>{
     const doc=fixture(style),original=structuredClone(doc),p=proposeEdit(doc,command);

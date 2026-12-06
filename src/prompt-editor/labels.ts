@@ -9,8 +9,8 @@ export const editorLabels = {
     add:'Добави изрично', skip:'Пропусни', choose:'Избери действие',
     stale:'Предложението е остаряло. Анализирай актуалния текст отново.',
     applied:'Промените са приложени.', unchanged:'Няма нова промяна за прилагане.', undone:'Последното прилагане е отменено.',
-    suggestion:'Избери правописна поправка', colors:'Цветове по обекти',
-    staged:'Промяната на цвят тук подготвя предложение; прилага се с бутона.',
+    suggestion:'Избери правописна поправка', colors:'Предложени цветове по обекти', current:'Текущ цвят',
+    staged:'Показаните цветове следват предложението. Текущият промпт и настройки се променят само с „Приложи промените“.',
     hint:'Без AI. Текущият промпт не се променя преди прилагане.',
   },
   en: {
@@ -23,8 +23,8 @@ export const editorLabels = {
     add:'Explicitly add', skip:'Skip', choose:'Choose an action',
     stale:'The proposal is stale. Analyze the current text again.',
     applied:'Changes applied.', unchanged:'No new change to apply.', undone:'Last application undone.',
-    suggestion:'Choose a spelling correction', colors:'Colors by object',
-    staged:'Changing a color here prepares a proposal; use Apply to commit it.',
+    suggestion:'Choose a spelling correction', colors:'Proposed colors by object', current:'Current color',
+    staged:'The displayed colors follow the proposal. The current prompt and settings change only with Apply changes.',
     hint:'No AI. The current prompt stays unchanged until you apply.',
   },
 };

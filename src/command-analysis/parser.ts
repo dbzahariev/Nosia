@@ -1,4 +1,4 @@
-import type { AnalysisResult, StructuredCommand } from './models';
+import type { AnalysisResult, Lexeme, StructuredCommand } from './models';
 import { DictionaryIndex, fallbackDictionary } from './dictionary';
 import { tokenize } from './normalizer';
 import { suggestSpelling } from './spell-checker';
@@ -7,7 +7,9 @@ import { applyColorModifiers, commandColor } from './color-adapter';
 import { detectConflicts } from './conflict-detector';
 
 const targetCategories = ['accessory','clothing','appearance','pose'];
-function segments(text: string, index: DictionaryIndex): { text: string; start: number }[] {
+type SharedVerb={entry:Lexeme;normalized:string};
+type Segment={text:string;start:number;sharedVerb?:SharedVerb};
+function segments(text: string, index: DictionaryIndex): Segment[] {
   const result: {text:string;start:number}[]=[];
   for(const sentence of text.matchAll(/[^,;.!?\n]+/gu)) {
     const tokens=tokenize(sentence[0],sentence.index),matches=index.match(tokens);
@@ -26,7 +28,30 @@ function segments(text: string, index: DictionaryIndex): { text: string; start: 
       raw=raw.trim(); if(raw)result.push({text:raw,start:cuts[i]+leading});
     }
   }
-  return result;
+  return result.flatMap(segment=>coordinatedSegments(segment,index));
+}
+
+/** Inherit only one explicit positive change verb across complete, independently valid clauses. */
+function coordinatedSegments(segment:Segment,index:DictionaryIndex):Segment[] {
+  const tokens=tokenize(segment.text),matches=index.match(tokens),actions=matches.filter(match=>match.entry.category==='action');
+  if(actions.length!==1||actions[0].entry.action!=='change'||matches.some(match=>['negation','reference'].includes(match.entry.category)))return [segment];
+  const boundaries=tokens.filter(token=>['и','а','and'].includes(token.normalized));
+  const cuts:number[]=[];
+  for(let i=0;i<boundaries.length;i++) {
+    const following=segment.text.slice(boundaries[i].endIndex,boundaries[i+1]?.startIndex??segment.text.length);
+    if(index.match(tokenize(following)).some(match=>targetCategories.includes(match.entry.category)))cuts.push(boundaries[i].startIndex);
+  }
+  if(!cuts.length)return [segment];
+  const verb:SharedVerb={entry:actions[0].entry,normalized:tokens[actions[0].first].normalized};
+  const parts:Segment[]=[];let offset=0;
+  for(const end of [...cuts,segment.text.length]) {
+    const raw=segment.text.slice(offset,end),leading=raw.length-raw.trimStart().length;
+    parts.push({text:raw.trim(),start:segment.start+offset+leading,...(parts.length?{sharedVerb:verb}:{})});
+    offset=boundaries.find(token=>token.startIndex===end)?.endIndex??end;
+  }
+  // An incomplete tail, mixed scope or unsupported word invalidates inheritance for the whole group.
+  if(parts.some(part=>parseSegment(part.text,part.start,index,new CommandContext(),part.sharedVerb).status!=='recognized'))return [segment];
+  return parts;
 }
 
 export function renderCommand(command: StructuredCommand, index: DictionaryIndex): void {
@@ -58,9 +83,10 @@ export function renderCommand(command: StructuredCommand, index: DictionaryIndex
     (related?' върху '+related.bg:'')+'.';
 }
 
-function parseSegment(raw: string, start: number, index: DictionaryIndex, context: CommandContext): StructuredCommand {
+function parseSegment(raw: string, start: number, index: DictionaryIndex, context: CommandContext, sharedVerb?:SharedVerb): StructuredCommand {
   const tokens=tokenize(raw,start),matches=index.match(tokens);
   const actions=matches.filter(match=>match.entry.category==='action');
+  if(!actions.length&&sharedVerb)actions.push({entry:sharedVerb.entry,first:-1,last:-1,startIndex:start,endIndex:start});
   const targets=matches.filter(match=>targetCategories.includes(match.entry.category));
   const hasReference=matches.some(match=>match.entry.category==='reference');
   const resolution=context.resolve(targets,hasReference);
@@ -104,7 +130,7 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
     catch(error) { command.warnings.push((error as Error).message); }
   }
   if(colors.length===1 && command.action==='change' && targets.length===1 &&
-      (colors[0].last<targets[0].first && !['make','направи','оцвети'].includes(tokens[actions[0].first].normalized) ||
+      (colors[0].last<targets[0].first && !['make','направи','оцвети'].includes(sharedVerb?.normalized??tokens[actions[0].first].normalized) ||
        tokens.some(token=>['from','от'].includes(token.normalized)))) {
     command.value.previousColor=colors[0].value;delete command.value.color;
     command.warnings.push('Посочен е стар цвят, но липсва новият цвят.');
@@ -127,13 +153,15 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
   if(resolution.warning?.startsWith('Неясна') || targets.length>1)command.status='ambiguous';
   renderCommand(command,index);
   context.remember(command.target?[command.target]:[],command.status==='recognized');
+  // The shared-verb group named several objects; a later pronoun must not silently choose the last one.
+  if(sharedVerb)context.remember([],false);
   return command;
 }
 
 export function analyzeCommands(text: string, index=new DictionaryIndex(fallbackDictionary)): AnalysisResult {
   if(text.length>20000)throw new Error('Текстът е твърде дълъг. Максимум 20000 знака.');
   const context=new CommandContext();
-  const commands=segments(text,index).map(segment=>parseSegment(segment.text,segment.start,index,context));
+  const commands=segments(text,index).map(segment=>parseSegment(segment.text,segment.start,index,context,segment.sharedVerb));
   const conflicts=detectConflicts(commands);
   const all=commands.length>0 && commands.every(command=>command.status==='recognized');
   return {originalText:text,status:all?'recognized':commands.some(command=>command.status!=='unsupported')?'ambiguous':'unsupported',

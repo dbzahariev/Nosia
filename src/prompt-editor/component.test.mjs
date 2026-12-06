@@ -53,3 +53,20 @@ test('rejected transaction leaves original and Undo untouched',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.change.emit=()=>{};f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.deepEqual(f.doc(),before);assert.equal(f.c.message(),'stale');assert.equal(f.c.canUndo(),false);f.c.ngOnDestroy();
 });
 test('destroy cancels owned debounce timer',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,1);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
+test('QA 10117 QA-06: the selected color stays visible and agrees with the proposal before Apply',()=>{
+  const f=fixture(),before=structuredClone(f.doc()),input={value:'#123456'};f.c.colorInput('shirt',input);
+  assert.equal(input.value,'#123456');f.tick(500);assert.ok(f.c.proposal().next.texts.en);assert.deepEqual(f.doc(),before);
+  assert.equal(f.c.colorValue('shirt'),'#123456');f.c.apply();assert.equal(f.c.colorValue('shirt'),'#123456');f.c.undo();assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.c.ngOnDestroy();
+});
+test('QA 10117 QA-06: consecutive color selections retain both draft colors until Apply and Undo',()=>{
+  const f=fixture(),base=f.doc();f.replace(createDocument({bg:base.texts.bg+'\nПромени панталона в жълт.',en:base.texts.en+'\nMake trousers yellow.'},base.catalog,{colors:{shirt:'#FFFF00',trousers:'#FFFF00'},glassesMode:'auto'}));
+  const original=structuredClone(f.doc());f.c.stageColor('shirt','#123456');f.tick(500);f.c.stageColor('trousers','#654321');f.tick(500);
+  assert.deepEqual(f.doc(),original);assert.equal(f.c.colorValue('shirt'),'#123456');assert.equal(f.c.colorValue('trousers'),'#654321');assert.ok(f.c.proposal().next);
+  f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#123456');assert.equal(f.doc().controls.colors.trousers,'#654321');
+  f.c.undo();assert.deepEqual(f.doc(),original);assert.equal(f.c.colorValue('shirt'),'#FFFF00');assert.equal(f.c.colorValue('trousers'),'#FFFF00');f.c.ngOnDestroy();
+});
+test('QA 10117 QA-06: manual, invalid and external edits discard draft color displays',()=>{
+  const f=fixture();f.c.stageColor('shirt','#123456');f.tick(500);assert.equal(f.c.colorValue('shirt'),'#123456');
+  f.c.edit('Make shirt red and blue');assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.tick(500);assert.equal(f.c.proposal().next,undefined);assert.equal(f.c.colorValue('shirt'),'#FFFF00');
+  f.c.stageColor('shirt','#654321');const external=structuredClone(f.doc());external.texts.en+=' Manual note.';f.replace(external);f.tick(500);assert.equal(f.c.proposal(),null);assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.c.ngOnDestroy();
+});
