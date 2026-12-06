@@ -1,0 +1,206 @@
+[
+  {
+    "analysis": {
+      "originalText": "Добави зелени очила, Промени жълтата риза да стане зелена и добави дракон на рамото, добави ярко зелен калпак.",
+      "status": "ambiguous",
+      "commands": [
+        {
+          "originalText": "Добави зелени очила",
+          "startIndex": 0,
+          "endIndex": 19,
+          "status": "recognized",
+          "action": "add",
+          "target": "glasses",
+          "value": {
+            "modifiers": [],
+            "negated": false,
+            "color": {
+              "hex": "#008000",
+              "rgb": "RGB (0, 128, 0)",
+              "nameBg": "зелено",
+              "nameEn": "green",
+              "descriptionBg": "тъмно силно наситено зелено",
+              "descriptionEn": "dark highly saturated green"
+            }
+          },
+          "textBg": "Добави очила — зелено.",
+          "textEn": "Add green glasses.",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": []
+        },
+        {
+          "originalText": "Промени жълтата риза да стане зелена",
+          "startIndex": 21,
+          "endIndex": 57,
+          "status": "recognized",
+          "action": "change",
+          "target": "shirt",
+          "value": {
+            "modifiers": [],
+            "negated": false,
+            "previousColor": {
+              "hex": "#FFFF00",
+              "rgb": "RGB (255, 255, 0)",
+              "nameBg": "жълто",
+              "nameEn": "yellow",
+              "descriptionBg": "ярко силно наситено жълто",
+              "descriptionEn": "bright highly saturated yellow"
+            },
+            "color": {
+              "hex": "#008000",
+              "rgb": "RGB (0, 128, 0)",
+              "nameBg": "зелено",
+              "nameEn": "green",
+              "descriptionBg": "тъмно силно наситено зелено",
+              "descriptionEn": "dark highly saturated green"
+            }
+          },
+          "textBg": "Промени риза от жълто — зелено.",
+          "textEn": "Change the yellow shirt to green.",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": []
+        },
+        {
+          "originalText": "добави дракон на рамото",
+          "startIndex": 60,
+          "endIndex": 83,
+          "status": "unsupported",
+          "action": "add",
+          "target": null,
+          "value": {
+            "modifiers": [],
+            "negated": false
+          },
+          "textBg": "",
+          "textEn": "",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": [
+            "Липсва поддържан обект.",
+            "Неразпознат текст: дракон",
+            "Неразпознат текст: рамото"
+          ]
+        },
+        {
+          "originalText": "добави ярко зелен калпак",
+          "startIndex": 85,
+          "endIndex": 109,
+          "status": "recognized",
+          "action": "add",
+          "target": "kalpak",
+          "value": {
+            "modifiers": [
+              "bright"
+            ],
+            "negated": false,
+            "color": {
+              "hex": "#008000",
+              "rgb": "RGB (0, 128, 0)",
+              "nameBg": "зелено",
+              "nameEn": "green",
+              "descriptionBg": "тъмно силно наситено зелено",
+              "descriptionEn": "dark highly saturated green"
+            }
+          },
+          "textBg": "Добави калпак — ярко зелено.",
+          "textEn": "Add a bright green kalpak (traditional Bulgarian fur hat).",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": []
+        }
+      ],
+      "conflicts": [],
+      "requiresConfirmation": true
+    },
+    "proposal": {
+      "textBg": "Добави очила — зелено. Промени риза от жълто — зелено. Добави калпак — ярко зелено.",
+      "textEn": "Add green glasses. Change the yellow shirt to green. Add a bright green kalpak (traditional Bulgarian fur hat)."
+    }
+  },
+  {
+    "analysis": {
+      "originalText": "Направи ризата зелена, добави ѝ златни орнаменти, а ръкавите направи по-къси.",
+      "status": "recognized",
+      "commands": [
+        {
+          "originalText": "Направи ризата зелена",
+          "startIndex": 0,
+          "endIndex": 21,
+          "status": "recognized",
+          "action": "change",
+          "target": "shirt",
+          "value": {
+            "modifiers": [],
+            "negated": false,
+            "color": {
+              "hex": "#008000",
+              "rgb": "RGB (0, 128, 0)",
+              "nameBg": "зелено",
+              "nameEn": "green",
+              "descriptionBg": "тъмно силно наситено зелено",
+              "descriptionEn": "dark highly saturated green"
+            }
+          },
+          "textBg": "Промени риза — зелено.",
+          "textEn": "Change the shirt to green.",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": []
+        },
+        {
+          "originalText": "добави ѝ златни орнаменти",
+          "startIndex": 23,
+          "endIndex": 48,
+          "status": "recognized",
+          "action": "add",
+          "target": "ornaments",
+          "value": {
+            "modifiers": [],
+            "negated": false,
+            "relatedTarget": "shirt",
+            "color": {
+              "hex": "#FFD700",
+              "rgb": "RGB (255, 215, 0)",
+              "nameBg": "златно",
+              "nameEn": "gold",
+              "descriptionBg": "ярко силно наситено жълто",
+              "descriptionEn": "bright highly saturated yellow"
+            }
+          },
+          "textBg": "Добави орнаменти — златно върху риза.",
+          "textEn": "Add gold ornaments on the shirt.",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": []
+        },
+        {
+          "originalText": "а ръкавите направи по-къси",
+          "startIndex": 50,
+          "endIndex": 76,
+          "status": "recognized",
+          "action": "change",
+          "target": "sleeves",
+          "value": {
+            "modifiers": [
+              "shorter"
+            ],
+            "negated": false
+          },
+          "textBg": "Промени ръкави — по-къси.",
+          "textEn": "Make the sleeves shorter.",
+          "suggestions": [],
+          "conflicts": [],
+          "warnings": []
+        }
+      ],
+      "conflicts": [],
+      "requiresConfirmation": false
+    },
+    "proposal": {
+      "textBg": "Промени риза — зелено. Добави орнаменти — златно върху риза. Промени ръкави — по-къси.",
+      "textEn": "Change the shirt to green. Add gold ornaments on the shirt. Make the sleeves shorter."
+    }
+  }
+]

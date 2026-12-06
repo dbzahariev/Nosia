@@ -1,0 +1,21 @@
+{
+  "stableMain": "cb923268709d46609f911a51b33e3e42a9322fc2",
+  "stableTag": "cb923268709d46609f911a51b33e3e42a9322fc2",
+  "unchangedAppMembers": 94,
+  "onlyAppMethodDelegationChanged": "colorInfo",
+  "aiWorkerAndProxyUnchanged": true,
+  "builds": [
+    {
+      "root": "dist/nosia/browser",
+      "base": "/Nosia/",
+      "privatePortraitAbsent": true,
+      "files": 18
+    },
+    {
+      "root": "dist/nosia-cloudflare/browser",
+      "base": "/",
+      "privatePortraitAbsent": true,
+      "files": 18
+    }
+  ]
+}

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { loadTypeScript } from '../scripts/load-typescript.mjs';
+import { fileURLToPath } from 'node:url';
+const { describeColor } = loadTypeScript(fileURLToPath(new URL('./color-description.ts', import.meta.url)));
 
 const source = await readFile(new URL('./main.ts', import.meta.url), 'utf8');
 const tree = ts.createSourceFile('main.ts', source, ts.ScriptTarget.Latest, true);
@@ -23,7 +26,7 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto, queueMicrotask, performance,
+    FormData, Blob, Date, Error, crypto, queueMicrotask, performance, describeColor,
     document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals

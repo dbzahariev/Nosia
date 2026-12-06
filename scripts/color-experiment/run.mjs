@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
+import {loadTypeScript} from '../load-typescript.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 export const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -19,7 +20,8 @@ export function plan(config) {
   const app=tree.statements.find(n=>ts.isClassDeclaration(n)&&n.name?.text==='App');
   const methods=app.members.filter(n=>ts.isMethodDeclaration(n)&&['defaultPrompt','colorInfo','glassesInstruction'].includes(n.name.getText(tree)));
   const js=ts.transpileModule(`class Prompt {${methods.map(n=>n.getText(tree)).join('\n')}}`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-  const Prompt=vm.runInNewContext(js+'\nPrompt');
+  const {describeColor}=loadTypeScript(path.join(root,'src/color-description.ts'));
+  const Prompt=vm.runInNewContext(js+'\nPrompt',{describeColor});
   const model=Object.assign(new Prompt(),{color:()=>config.target,renderMode:()=>config.mode,glassesMode:()=>config.glasses,glassesStatus:()=>config.detected});
   const base=model.defaultPrompt('en'),color=model.colorInfo();
   const replaceOnce=(text,old,value)=>{if(text.split(old).length!==2)throw Error('Prompt template has changed; review before execution');return text.replace(old,value);};
