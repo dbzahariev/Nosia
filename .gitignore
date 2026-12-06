@@ -13,3 +13,5 @@ dist/
 .experiments/
 public/templates/Портрет на мъж с очила.png
 **/__pycache__/
+# Temporary NOS-30 working logs; permanent checked reports live in docs/reports/NOS-30/.
+.nos30-*.log

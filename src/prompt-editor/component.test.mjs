@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import ts from 'typescript';
+import { loadTypeScript } from '../../scripts/load-typescript.mjs';
+const {createDocument,documentKey}=loadTypeScript('src/prompt-editor/editor.ts');
+const {CommandAnalysisService}=loadTypeScript('src/command-analysis/command-analysis.service.ts');
+const signal=value=>{const read=()=>value;read.set=next=>value=next;read.update=fn=>value=fn(value);return read;};
+function fixture(){
+  const callbacks=[],timers=new Map();let sequence=0,now=0;
+  const clock={set(fn,delay){const id=++sequence;timers.set(id,{fn,at:now+delay});return id;},clear(id){timers.delete(id);}};
+  const angular={Component:()=>value=>value,signal,input:Object.assign(value=>signal(value),{required:()=>signal(null)}),output:()=>({emit(){}}),effect:fn=>callbacks.push(fn)};
+  const file=path.resolve('src/prompt-editor/prompt-editor.component.ts');
+  const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:9,module:1,experimentalDecorators:true}}).outputText;
+  const module={exports:{}};
+  const require=id=>id==='@angular/core'?angular:id.endsWith('command-analysis.service')?{CommandAnalysisService:class extends CommandAnalysisService{constructor(){super(undefined,clock);}}}:loadTypeScript(path.resolve(path.dirname(file),id)+'.ts');
+  vm.runInThisContext(`(function(require,module,exports){${js}\n})`,{filename:file})(require,module,module.exports);
+  const component=new module.exports.PromptEditorComponent();
+  const texts={bg:'Промени ризата в жълта.',en:'Make shirt yellow.'};
+  let doc=createDocument(texts,{prompt:texts,colorBlock:{bg:'',en:''},baseColor:'#FFFF00',glasses:{auto:{bg:'',en:''},yes:{bg:'',en:''},no:{bg:'',en:''}}},{colors:{shirt:'#FFFF00'},glassesMode:'auto'});
+  component.document=()=>doc;component.change.emit=transaction=>{assert.equal(transaction.base,documentKey(doc));doc=transaction.next;transaction.accept();};
+  const effects=()=>callbacks.forEach(fn=>fn());effects();
+  return{c:component,doc:()=>doc,replace:value=>{doc=value;effects();},effects,tick(ms){now+=ms;for(const [id,timer]of timers)if(timer.at<=now){timers.delete(id);timer.fn();}},timers};
+}
+test('500ms debounce restarts; original stays untouched until Apply; one Undo restores texts and controls',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.edit('Make shirt blue');f.tick(499);assert.equal(f.c.proposal(),null);assert.deepEqual(f.doc(),before);
+  f.c.edit('Make shirt green');f.tick(499);assert.equal(f.c.proposal(),null);f.tick(1);assert.ok(f.c.proposal().next);assert.deepEqual(f.doc(),before);
+  f.c.apply();f.effects();assert.equal(f.doc().controls.colors.shirt,'#008000');assert.ok(f.c.canUndo());
+  f.c.undo();f.effects();assert.deepEqual(f.doc(),before);assert.equal(f.c.canUndo(),false);f.c.undo();assert.deepEqual(f.doc(),before);f.c.ngOnDestroy();
+});
+test('Undo retains only the last successful apply, never a full history',()=>{
+  const f=fixture();f.c.edit('Make shirt green');f.tick(500);f.c.apply();const green=structuredClone(f.doc());
+  f.c.edit('Make shirt blue');f.tick(500);f.c.apply();f.c.undo();assert.deepEqual(f.doc(),green);assert.equal(f.c.canUndo(),false);f.c.ngOnDestroy();
+});
+test('repeating Apply is idempotent and keeps the previous successful Undo',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.edit('Make shirt green');f.tick(500);f.c.apply();
+  const green=structuredClone(f.doc());f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.equal(f.c.message(),'unchanged');assert.deepEqual(f.doc(),green);f.c.undo();assert.deepEqual(f.doc(),before);f.c.ngOnDestroy();
+});
+test('manual external edits invalidate both a pending analysis and an already prepared proposal',()=>{
+  const f=fixture();f.c.edit('Make shirt green');const next=structuredClone(f.doc());next.texts.en+=' Custom text.';f.replace(next);f.tick(500);assert.equal(f.c.proposal(),null);
+  f.c.edit('Make shirt blue');f.tick(500);assert.ok(f.c.proposal());f.replace({...f.doc(),texts:{...f.doc().texts,en:f.doc().texts.en+' More.'}});assert.equal(f.c.proposal(),null);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
+});
+test('UI language is separate from preview language, statuses and validation messages are localized',()=>{
+  const f=fixture();assert.equal(f.c.t().apply,'Приложи промените');f.c.uiLanguage.set('en');assert.equal(f.c.t().apply,'Apply changes');assert.equal(f.c.promptLanguage(),'bg');
+  f.c.edit('Add glasses. Remove glasses.');f.tick(500);assert.equal(f.c.issueLabel('conflict'),'Conflicting instructions. Applying changes is blocked.');f.c.uiLanguage.set('bg');assert.match(f.c.issueLabel('conflict'),/противоречиви/);f.c.ngOnDestroy();
+});
+test('color input stages a proposal without loops or early mutation',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.stageColor('shirt','#212a18');f.tick(500);assert.deepEqual(f.doc(),before);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#212A18');assert.equal(f.timers.size,0);f.c.ngOnDestroy();
+});
+test('rejected transaction leaves original and Undo untouched',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.change.emit=()=>{};f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.deepEqual(f.doc(),before);assert.equal(f.c.message(),'stale');assert.equal(f.c.canUndo(),false);f.c.ngOnDestroy();
+});
+test('destroy cancels owned debounce timer',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,1);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
+test('QA 10117 QA-06: the selected color stays visible and agrees with the proposal before Apply',()=>{
+  const f=fixture(),before=structuredClone(f.doc()),input={value:'#123456'};f.c.colorInput('shirt',input);
+  assert.equal(input.value,'#123456');f.tick(500);assert.ok(f.c.proposal().next.texts.en);assert.deepEqual(f.doc(),before);
+  assert.equal(f.c.colorValue('shirt'),'#123456');f.c.apply();assert.equal(f.c.colorValue('shirt'),'#123456');f.c.undo();assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.c.ngOnDestroy();
+});
+test('QA 10117 QA-06: consecutive color selections retain both draft colors until Apply and Undo',()=>{
+  const f=fixture(),base=f.doc();f.replace(createDocument({bg:base.texts.bg+'\nПромени панталона в жълт.',en:base.texts.en+'\nMake trousers yellow.'},base.catalog,{colors:{shirt:'#FFFF00',trousers:'#FFFF00'},glassesMode:'auto'}));
+  const original=structuredClone(f.doc());f.c.stageColor('shirt','#123456');f.tick(500);f.c.stageColor('trousers','#654321');f.tick(500);
+  assert.deepEqual(f.doc(),original);assert.equal(f.c.colorValue('shirt'),'#123456');assert.equal(f.c.colorValue('trousers'),'#654321');assert.ok(f.c.proposal().next);
+  f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#123456');assert.equal(f.doc().controls.colors.trousers,'#654321');
+  f.c.undo();assert.deepEqual(f.doc(),original);assert.equal(f.c.colorValue('shirt'),'#FFFF00');assert.equal(f.c.colorValue('trousers'),'#FFFF00');f.c.ngOnDestroy();
+});
+test('QA 10117 QA-06: manual, invalid and external edits discard draft color displays',()=>{
+  const f=fixture();f.c.stageColor('shirt','#123456');f.tick(500);assert.equal(f.c.colorValue('shirt'),'#123456');
+  f.c.edit('Make shirt red and blue');assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.tick(500);assert.equal(f.c.proposal().next,undefined);assert.equal(f.c.colorValue('shirt'),'#FFFF00');
+  f.c.stageColor('shirt','#654321');const external=structuredClone(f.doc());external.texts.en+=' Manual note.';f.replace(external);f.tick(500);assert.equal(f.c.proposal(),null);assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.c.ngOnDestroy();
+});

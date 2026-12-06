@@ -1,0 +1,114 @@
+{
+  "pass": false,
+  "checks": [
+    {
+      "name": "QA-01 shared-verb Apply enabled",
+      "pass": false,
+      "actual": false,
+      "expected": true
+    },
+    {
+      "name": "QA-01 original unchanged before Apply",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-02 depends on successful QA-01 Apply",
+      "pass": false,
+      "blockedBy": "QA-01"
+    },
+    {
+      "name": "QA-06 selected input matches proposal",
+      "pass": false,
+      "actual": "#059669",
+      "expected": "#123456"
+    },
+    {
+      "name": "QA-06 displayed HEX matches proposal",
+      "pass": false,
+      "actual": "#059669",
+      "expected": "#123456"
+    },
+    {
+      "name": "QA-06 proposal changed but original untouched",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-06 applied individual field/HEX",
+      "pass": true,
+      "actual": [
+        "#123456",
+        "#123456"
+      ],
+      "expected": [
+        "#123456",
+        "#123456"
+      ]
+    },
+    {
+      "name": "QA-06 shared control synchronizes fields/labels",
+      "pass": true,
+      "actual": [
+        "#654321",
+        "#654321",
+        "#654321",
+        "#654321"
+      ],
+      "expected": [
+        "#654321",
+        "#654321",
+        "#654321",
+        "#654321"
+      ]
+    },
+    {
+      "name": "QA-06 shared prompt matches fields",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "QA-06 Undo restores fields/label",
+      "pass": true,
+      "actual": "#059669",
+      "expected": "#059669"
+    },
+    {
+      "name": "layout 1280",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    },
+    {
+      "name": "layout 360",
+      "pass": true,
+      "actual": true,
+      "expected": true
+    }
+  ],
+  "externalRequestsBlocked": true
+}
+node : node:internal/modules/run_main:107
+At line:2 char:1
++ node scripts/prompt-editor-qa.headless.mjs *> docs/reports/NOS-30/qa- ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (node:internal/modules/run_main:107:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: NOS-30 manual QA regressions failed; see recorded checks
+    at <workspace>/scripts/prompt-editor-qa.headless.mjs:46:10 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.14.0

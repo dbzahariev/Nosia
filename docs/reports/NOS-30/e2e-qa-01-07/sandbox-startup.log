@@ -1,0 +1,19 @@
+node : <workspace>/scripts/headless-session.mjs:37
+At line:2 char:1
++ node scripts/prompt-editor-acceptance.headless.mjs *> .nos30-acceptan ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (file:///C:/proj...-session.mjs:37:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    send=(method,params={})=>new Promise((resolve,reject)=>{const id=++sequence,timer=setTimeout(()=>{pending.delete(id
+);reject(Error('CDP timeout: '+method));},10000);pending.set(id,{resolve:value=>{clearTimeout(timer);resolve(value);},r
+eject:error=>{clearTimeout(timer);reject(error);}});socket.send(JSON.stringify({id,method,params}));});
+
+         ^
+
+Error: CDP timeout: Network.enable
+    at Timeout._onTimeout (<workspace>/scripts/headless-session.mjs:37:129)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
+
+Node.js v24.14.0

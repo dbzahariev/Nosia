@@ -1,0 +1,485 @@
+[
+  {
+    "originalText": "Add glasses without ornaments",
+    "status": "ambiguous",
+    "commands": [
+      {
+        "originalText": "Add glasses without ornaments",
+        "startIndex": 0,
+        "endIndex": 29,
+        "status": "ambiguous",
+        "action": "add",
+        "target": null,
+        "value": {
+          "modifiers": [],
+          "negated": false
+        },
+        "textBg": "",
+        "textEn": "",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": [
+          "Посочени са няколко обекта. Уточнете отделните команди.",
+          "Изключване на характеристика или неясен обхват на отрицанието. Уточнете с отделна команда."
+        ]
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": true
+  },
+  {
+    "originalText": "Add glasses without beard",
+    "status": "ambiguous",
+    "commands": [
+      {
+        "originalText": "Add glasses without beard",
+        "startIndex": 0,
+        "endIndex": 25,
+        "status": "ambiguous",
+        "action": "add",
+        "target": null,
+        "value": {
+          "modifiers": [],
+          "negated": false
+        },
+        "textBg": "",
+        "textEn": "",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": [
+          "Посочени са няколко обекта. Уточнете отделните команди.",
+          "Изключване на характеристика или неясен обхват на отрицанието. Уточнете с отделна команда."
+        ]
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": true
+  },
+  {
+    "originalText": "Make shirt red. Do not make shirt red.",
+    "status": "ambiguous",
+    "commands": [
+      {
+        "originalText": "Make shirt red",
+        "startIndex": 0,
+        "endIndex": 14,
+        "status": "ambiguous",
+        "action": "change",
+        "target": "shirt",
+        "value": {
+          "modifiers": [],
+          "negated": false,
+          "color": {
+            "hex": "#FF0000",
+            "rgb": "RGB (255, 0, 0)",
+            "nameBg": "червено",
+            "nameEn": "red",
+            "descriptionBg": "ярко силно наситено червено",
+            "descriptionEn": "bright highly saturated red",
+            "source": "dictionary",
+            "lexemeId": "red"
+          }
+        },
+        "textBg": "",
+        "textEn": "",
+        "suggestions": [],
+        "conflicts": [
+          {
+            "commandIndexes": [
+              0,
+              1
+            ],
+            "messageBg": "Противоречиви инструкции за един и същ обект. Уточнете желания резултат."
+          }
+        ],
+        "warnings": []
+      },
+      {
+        "originalText": "Do not make shirt red",
+        "startIndex": 16,
+        "endIndex": 37,
+        "status": "ambiguous",
+        "action": "change",
+        "target": "shirt",
+        "value": {
+          "modifiers": [],
+          "negated": true,
+          "color": {
+            "hex": "#FF0000",
+            "rgb": "RGB (255, 0, 0)",
+            "nameBg": "червено",
+            "nameEn": "red",
+            "descriptionBg": "ярко силно наситено червено",
+            "descriptionEn": "bright highly saturated red",
+            "source": "dictionary",
+            "lexemeId": "red"
+          }
+        },
+        "textBg": "",
+        "textEn": "",
+        "suggestions": [],
+        "conflicts": [
+          {
+            "commandIndexes": [
+              0,
+              1
+            ],
+            "messageBg": "Противоречиви инструкции за един и същ обект. Уточнете желания резултат."
+          }
+        ],
+        "warnings": []
+      }
+    ],
+    "conflicts": [
+      {
+        "commandIndexes": [
+          0,
+          1
+        ],
+        "messageBg": "Противоречиви инструкции за един и същ обект. Уточнете желания резултат."
+      }
+    ],
+    "requiresConfirmation": true
+  },
+  {
+    "originalText": "Make shirt red. Do not make shirt green.",
+    "status": "recognized",
+    "commands": [
+      {
+        "originalText": "Make shirt red",
+        "startIndex": 0,
+        "endIndex": 14,
+        "status": "recognized",
+        "action": "change",
+        "target": "shirt",
+        "value": {
+          "modifiers": [],
+          "negated": false,
+          "color": {
+            "hex": "#FF0000",
+            "rgb": "RGB (255, 0, 0)",
+            "nameBg": "червено",
+            "nameEn": "red",
+            "descriptionBg": "ярко силно наситено червено",
+            "descriptionEn": "bright highly saturated red",
+            "source": "dictionary",
+            "lexemeId": "red"
+          }
+        },
+        "textBg": "Промени риза — червено.",
+        "textEn": "Change the shirt to red.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      },
+      {
+        "originalText": "Do not make shirt green",
+        "startIndex": 16,
+        "endIndex": 39,
+        "status": "recognized",
+        "action": "change",
+        "target": "shirt",
+        "value": {
+          "modifiers": [],
+          "negated": true,
+          "color": {
+            "hex": "#008000",
+            "rgb": "RGB (0, 128, 0)",
+            "nameBg": "зелено",
+            "nameEn": "green",
+            "descriptionBg": "тъмно силно наситено зелено",
+            "descriptionEn": "dark highly saturated green",
+            "source": "dictionary",
+            "lexemeId": "green"
+          }
+        },
+        "textBg": "Не променяй риза — зелено.",
+        "textEn": "Do not change the shirt to green.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": false
+  },
+  {
+    "originalText": "Remove glasses. Do not add glasses.",
+    "status": "recognized",
+    "commands": [
+      {
+        "originalText": "Remove glasses",
+        "startIndex": 0,
+        "endIndex": 14,
+        "status": "recognized",
+        "action": "remove",
+        "target": "glasses",
+        "value": {
+          "modifiers": [],
+          "negated": false
+        },
+        "textBg": "Премахни очила.",
+        "textEn": "Remove glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      },
+      {
+        "originalText": "Do not add glasses",
+        "startIndex": 16,
+        "endIndex": 34,
+        "status": "recognized",
+        "action": "add",
+        "target": "glasses",
+        "value": {
+          "modifiers": [],
+          "negated": true
+        },
+        "textBg": "Не добавяй очила.",
+        "textEn": "Do not add glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": false
+  },
+  {
+    "originalText": "Add glasses. Do not remove glasses.",
+    "status": "recognized",
+    "commands": [
+      {
+        "originalText": "Add glasses",
+        "startIndex": 0,
+        "endIndex": 11,
+        "status": "recognized",
+        "action": "add",
+        "target": "glasses",
+        "value": {
+          "modifiers": [],
+          "negated": false
+        },
+        "textBg": "Добави очила.",
+        "textEn": "Add glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      },
+      {
+        "originalText": "Do not remove glasses",
+        "startIndex": 13,
+        "endIndex": 34,
+        "status": "recognized",
+        "action": "remove",
+        "target": "glasses",
+        "value": {
+          "modifiers": [],
+          "negated": true
+        },
+        "textBg": "Не премахвай очила.",
+        "textEn": "Do not remove glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": false
+  },
+  {
+    "originalText": "Add bright green glasses",
+    "status": "recognized",
+    "commands": [
+      {
+        "originalText": "Add bright green glasses",
+        "startIndex": 0,
+        "endIndex": 24,
+        "status": "recognized",
+        "action": "add",
+        "target": "glasses",
+        "value": {
+          "modifiers": [
+            "bright"
+          ],
+          "negated": false,
+          "color": {
+            "hex": "#00FF00",
+            "rgb": "RGB (0, 255, 0)",
+            "nameBg": "зелено",
+            "nameEn": "green",
+            "descriptionBg": "ярко силно наситено зелено",
+            "descriptionEn": "bright highly saturated green",
+            "source": "dictionary",
+            "lexemeId": "green"
+          }
+        },
+        "textBg": "Добави очила — ярко зелено.",
+        "textEn": "Add bright green glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": false
+  },
+  {
+    "originalText": "Add bright #212A18 glasses",
+    "status": "recognized",
+    "commands": [
+      {
+        "originalText": "Add bright #212A18 glasses",
+        "startIndex": 0,
+        "endIndex": 26,
+        "status": "recognized",
+        "action": "add",
+        "target": "glasses",
+        "value": {
+          "modifiers": [
+            "bright"
+          ],
+          "negated": false,
+          "color": {
+            "hex": "#212A18",
+            "rgb": "RGB (33, 42, 24)",
+            "nameBg": "много тъмно маслиненозелено, почти черно",
+            "nameEn": "very dark olive green, almost black",
+            "descriptionBg": "много тъмно маслиненозелено, почти черно",
+            "descriptionEn": "very dark olive green, almost black",
+            "source": "hex"
+          }
+        },
+        "textBg": "Добави очила — ярко много тъмно маслиненозелено, почти черно.",
+        "textEn": "Add bright very dark olive green, almost black glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": false
+  },
+  {
+    "originalText": "Добави зелени очила, Промени жълтата риза да стане зелена и добави дракон на рамото, добави ярко зелен калпак.",
+    "status": "ambiguous",
+    "commands": [
+      {
+        "originalText": "Добави зелени очила",
+        "startIndex": 0,
+        "endIndex": 19,
+        "status": "recognized",
+        "action": "add",
+        "target": "glasses",
+        "value": {
+          "modifiers": [],
+          "negated": false,
+          "color": {
+            "hex": "#008000",
+            "rgb": "RGB (0, 128, 0)",
+            "nameBg": "зелено",
+            "nameEn": "green",
+            "descriptionBg": "тъмно силно наситено зелено",
+            "descriptionEn": "dark highly saturated green",
+            "source": "dictionary",
+            "lexemeId": "green"
+          }
+        },
+        "textBg": "Добави очила — зелено.",
+        "textEn": "Add green glasses.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      },
+      {
+        "originalText": "Промени жълтата риза да стане зелена",
+        "startIndex": 21,
+        "endIndex": 57,
+        "status": "recognized",
+        "action": "change",
+        "target": "shirt",
+        "value": {
+          "modifiers": [],
+          "negated": false,
+          "previousColor": {
+            "hex": "#FFFF00",
+            "rgb": "RGB (255, 255, 0)",
+            "nameBg": "жълто",
+            "nameEn": "yellow",
+            "descriptionBg": "ярко силно наситено жълто",
+            "descriptionEn": "bright highly saturated yellow",
+            "source": "dictionary",
+            "lexemeId": "yellow"
+          },
+          "color": {
+            "hex": "#008000",
+            "rgb": "RGB (0, 128, 0)",
+            "nameBg": "зелено",
+            "nameEn": "green",
+            "descriptionBg": "тъмно силно наситено зелено",
+            "descriptionEn": "dark highly saturated green",
+            "source": "dictionary",
+            "lexemeId": "green"
+          }
+        },
+        "textBg": "Промени риза от жълто — зелено.",
+        "textEn": "Change the yellow shirt to green.",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      },
+      {
+        "originalText": "добави дракон на рамото",
+        "startIndex": 60,
+        "endIndex": 83,
+        "status": "unsupported",
+        "action": "add",
+        "target": null,
+        "value": {
+          "modifiers": [],
+          "negated": false
+        },
+        "textBg": "",
+        "textEn": "",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": [
+          "Липсва поддържан обект.",
+          "Неразпознат текст: дракон",
+          "Неразпознат текст: рамото"
+        ]
+      },
+      {
+        "originalText": "добави ярко зелен калпак",
+        "startIndex": 85,
+        "endIndex": 109,
+        "status": "recognized",
+        "action": "add",
+        "target": "kalpak",
+        "value": {
+          "modifiers": [
+            "bright"
+          ],
+          "negated": false,
+          "color": {
+            "hex": "#00FF00",
+            "rgb": "RGB (0, 255, 0)",
+            "nameBg": "зелено",
+            "nameEn": "green",
+            "descriptionBg": "ярко силно наситено зелено",
+            "descriptionEn": "bright highly saturated green",
+            "source": "dictionary",
+            "lexemeId": "green"
+          }
+        },
+        "textBg": "Добави калпак — ярко зелено.",
+        "textEn": "Add a bright green kalpak (traditional Bulgarian fur hat).",
+        "suggestions": [],
+        "conflicts": [],
+        "warnings": []
+      }
+    ],
+    "conflicts": [],
+    "requiresConfirmation": true
+  }
+]

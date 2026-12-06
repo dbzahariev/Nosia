@@ -1,0 +1,19 @@
+{
+  "releaseCommit": "cb923268709d46609f911a51b33e3e42a9322fc2",
+  "command": "node scripts/verify-public-release.mjs docs/reports/NOS-26/release-v0.15.0",
+  "exitCode": 1,
+  "site": "github",
+  "url": "https://dbzahariev.github.io/Nosia/templates/.gitkeep?release-check=0.15.0",
+  "expectedHttpStatus": 200,
+  "actualHttpStatus": 404,
+  "assertion": "github: templates/.gitkeep",
+  "stoppedAsRequested": true,
+  "publicHeaderAndTitleVerified": false,
+  "publicHeadlessBrowserStarted": false,
+  "githubPagesWorkflow": {
+    "id": 47655895364,
+    "status": "completed",
+    "conclusion": "success"
+  },
+  "cloudflareFrontendVersion": "39dcc352-a970-4fc5-ac97-adbdf8179bc5"
+}

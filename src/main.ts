@@ -1,10 +1,16 @@
+import { describeColor } from './color-description';
 import { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { Component, signal, OnDestroy, isDevMode, inject } from '@angular/core';
+import { Component, computed, signal, OnDestroy, isDevMode, inject } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import packageInfo from '../package.json';
 import { AlbumComponent, OriginalReuseRequest } from './album.component';
 import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
+import { PromptEditorComponent } from './prompt-editor/prompt-editor.component';
+import { applyEdit, createDocument, documentKey, proposeEdit, reconcileDocument, setGlassesModeDocument } from './prompt-editor/editor';
+import type { EditorTransaction, PromptDocument, TemplateCatalog, TextPair } from './prompt-editor/models';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
+type EditorSnapshot={promptEdit:string|null;promptBgEdit:string|null;editorOwned:PromptDocument|null;editorStyle:string;
+ reusingSettings:boolean;reuseBaseline:string|null;reuseWarning:boolean;albumPromptWarnings:string[];promptStatus:string;color:string;glassesMode:'auto'|'yes'|'no'};
 type TestUser = 'test_user_dev'|'test_user_prod';
 type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
 type OrtRuntime = {env:{wasm:{numThreads:number}};InferenceSession:{create(url:string,options:{executionProviders:string[]}):Promise<OrtSession>};Tensor:new(type:string,data:Float32Array,dims:number[])=>unknown};
@@ -37,7 +43,7 @@ document.title = 'Nosia – v' + version;
 
 @Component({
  selector: 'app-root',
- imports: [AlbumComponent],
+ imports: [AlbumComponent,PromptEditorComponent],
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
@@ -88,7 +94,7 @@ document.title = 'Nosia – v' + version;
  @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
  @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
- @if(preview() || reusingSettings()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="setColor($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="setColor(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
+ @if(preview() || reusingSettings()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" aria-describedby="shared-color-help" [value]="color()" (input)="setColor($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span><span id="shared-color-help" class="text-xs text-green-300">Общ цвят за ризата и панталона.</span>@if(editorDocument().controls.colors.shirt!==editorDocument().controls.colors.trousers){<button data-testid="apply-shared-color" type="button" (click)="setColor(color())" class="text-sm underline">Приложи общия цвят и за двете дрехи</button>}@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="setColor(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
  @if(preview() || reusingSettings()){
  <div class="mt-4 rounded-lg border border-green-800 bg-black/20 p-3">
   <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-green-100 text-sm">Локален анализ на очилата</strong><span class="text-xs" [class.text-lime-300]="glassesStatus()==='yes'" [class.text-green-300]="glassesStatus()==='no'" [class.text-amber-300]="glassesStatus()==='analyzing'||glassesStatus()==='uncertain'">{{glassesLabel()}}</span></div>
@@ -96,9 +102,9 @@ document.title = 'Nosia – v' + version;
   @if(glassesStatus()==='yes'||glassesStatus()==='no'){<p class="text-xs text-green-300 mt-2">Предварителна оценка: {{glassesConfidence()}}% увереност. Анализът се изпълнява на устройството.</p>}
   @if(glassesStatus()==='uncertain'){<p class="text-xs text-amber-200 mt-2">{{glassesMessage()}}</p>}
   <div class="flex flex-wrap gap-2 mt-3" role="group" aria-label="Потвърди наличие на очила">
-   <button type="button" (click)="glassesMode.set('auto')" [attr.aria-pressed]="glassesMode()==='auto'" [style.background]="glassesMode()==='auto'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Автоматично</button>
-   <button type="button" (click)="glassesMode.set('yes')" [attr.aria-pressed]="glassesMode()==='yes'" [style.background]="glassesMode()==='yes'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Има очила</button>
-   <button type="button" (click)="glassesMode.set('no')" [attr.aria-pressed]="glassesMode()==='no'" [style.background]="glassesMode()==='no'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Няма очила</button>
+   <button type="button" (click)="setGlassesMode('auto')" [attr.aria-pressed]="glassesMode()==='auto'" [style.background]="glassesMode()==='auto'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Автоматично</button>
+   <button type="button" (click)="setGlassesMode('yes')" [attr.aria-pressed]="glassesMode()==='yes'" [style.background]="glassesMode()==='yes'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Има очила</button>
+   <button type="button" (click)="setGlassesMode('no')" [attr.aria-pressed]="glassesMode()==='no'" [style.background]="glassesMode()==='no'?'#47944e':'transparent'" class="rounded border border-green-700 px-3 py-1 text-xs">Няма очила</button>
   </div>
  </div>
  } 
@@ -128,13 +134,14 @@ document.title = 'Nosia – v' + version;
  </div>
  @if(promptOpen()){
  <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
- <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?defaultPrompt('bg'):englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
+ <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?bgPrompt():englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
  <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.</p>}
  @for(warning of albumPromptWarnings(); track warning){<p role="alert" class="text-amber-300 mt-3">{{warning}}</p>}
+ <nosia-prompt-editor [document]="editorDocument()" [busy]="processing()" [promptLanguage]="promptLang()==='en'?'en':'bg'" (languageChange)="promptLang.set($event)" (change)="commitEditor($event)" />
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
@@ -291,12 +298,76 @@ class App implements OnDestroy {
  readonly interfaceLanguage='bg' as const;
  promptLang=signal('bg');
  promptEdit=signal<string|null>(null);
+ private promptBgEdit=signal<string|null>(null);
+ private editorOwned=signal<PromptDocument|null>(null);
+ private editorStyle='';
+ private editorUndoState:{before:EditorSnapshot;beforeKey:string;afterKey:string}|null=null;
+ readonly editorDocument=computed(()=>{
+  const texts={bg:this.bgPrompt(),en:this.englishPrompt()},owned=this.editorOwned();
+  if(owned&&owned.controls.colors.shirt===this.color()&&owned.controls.glassesMode===this.glassesMode()&&this.editorStyle===this.renderMode())
+   return owned.texts.bg===texts.bg&&owned.texts.en===texts.en?owned:reconcileDocument(owned,texts);
+  const prompt={bg:this.defaultPrompt('bg'),en:this.defaultPrompt('en')};
+  const pair=(mode:'auto'|'yes'|'no'):TextPair=>{
+    const model:App=Object.create(this);Object.assign(model,{glassesMode:()=>mode});
+    return {bg:model.glassesInstruction('bg'),en:model.glassesInstruction('en')};
+  };
+  const catalog:TemplateCatalog={prompt,colorBlock:{bg:prompt.bg.split('\n\n').slice(4,6).join('\n\n'),en:prompt.en.split('\n\n').slice(4,6).join('\n\n')},
+    glasses:{auto:pair('auto'),yes:pair('yes'),no:pair('no')},baseColor:this.color()};
+  return createDocument(texts,catalog,{colors:{shirt:this.color(),trousers:this.color()},glassesMode:this.glassesMode()});
+ });
+ bgPrompt(){return this.promptBgEdit()??this.defaultPrompt('bg');}
+ private editorSnapshot():EditorSnapshot {
+  return {promptEdit:this.promptEdit(),promptBgEdit:this.promptBgEdit(),editorOwned:this.editorOwned(),editorStyle:this.editorStyle,
+   reusingSettings:this.reusingSettings(),reuseBaseline:this.reuseBaseline,reuseWarning:this.reuseWarning(),albumPromptWarnings:[...this.albumPromptWarnings()],
+   promptStatus:this.promptStatus(),color:this.color(),glassesMode:this.glassesMode()};
+ }
+ private restoreEditorSnapshot(before:EditorSnapshot):void {
+  this.promptEdit.set(before.promptEdit);this.promptBgEdit.set(before.promptBgEdit);this.editorStyle=before.editorStyle;this.editorOwned.set(before.editorOwned);
+  this.reusingSettings.set(before.reusingSettings);this.reuseBaseline=before.reuseBaseline;this.reuseWarning.set(before.reuseWarning);
+  this.albumPromptWarnings.set([...before.albumPromptWarnings]);this.promptStatus.set(before.promptStatus);this.color.set(before.color);this.glassesMode.set(before.glassesMode);
+ }
+ commitEditor(transaction:EditorTransaction):void {
+  if(this.processing()||transaction.base!==documentKey(this.editorDocument()))return;
+  if(transaction.kind==='undo') {
+   const saved=this.editorUndoState;
+   if(!saved||saved.afterKey!==transaction.base||saved.beforeKey!==documentKey(transaction.next))return;
+   this.restoreEditorSnapshot(saved.before);this.editorUndoState=null;transaction.accept();return;
+  }
+  if(transaction.kind!=='apply')return;
+  const next=transaction.next;
+  // Validate all payload fields before the synchronous commit. No observer sees an async half-apply.
+  if(!next.texts.bg||!next.texts.en||!['auto','yes','no'].includes(next.controls.glassesMode)||
+    Object.values(next.controls.colors).some(hex=>!/^#[0-9a-f]{6}$/i.test(hex)))return;
+  if(documentKey(next)===transaction.base){transaction.accept();return;}
+  const before=this.editorSnapshot();
+  this.promptBgEdit.set(next.texts.bg);this.promptEdit.set(next.texts.en);
+  this.color.set(next.controls.colors.shirt??this.color());this.glassesMode.set(next.controls.glassesMode);
+  this.editorStyle=this.renderMode();this.editorOwned.set(next);
+  this.reusingSettings.set(true);this.reuseBaseline=next.texts.en;
+  this.reuseWarning.set(false);this.albumPromptWarnings.set([]);
+  this.editorUndoState={before,beforeKey:transaction.base,afterKey:documentKey(next)};transaction.accept();
+ }
+ private editorControl(source:string):boolean {
+  const before=this.editorDocument(),proposal=proposeEdit(before,source);
+  if(!proposal.next){this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');return false;}
+  const next=applyEdit(before,proposal);let accepted=false;
+  this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{accepted=true;}});return accepted;
+ }
+ setGlassesMode(mode:'auto'|'yes'|'no'){
+  if(mode===this.glassesMode())return;
+  if(this.editorOwned()){
+   try{const before=this.editorDocument(),next=setGlassesModeDocument(before,mode);this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{}});}
+   catch{this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');}
+   return;
+  }
+  this.glassesMode.set(mode);
+ }
  promptStatus=signal('');
  reusingSettings=signal(false);
  reuseWarning=signal(false);
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
- resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
+ resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;}
  private albumPromptTemplate(record:AlbumRecord, legacyColor:boolean|'kiwi'=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
@@ -345,6 +416,7 @@ class App implements OnDestroy {
    // All-or-nothing: a partial adaptation must never look like a completed one.
    if(!warnings.length)for(const block of blocks)next=next.replace(before[block.index],after[block.index]);
   }
+  this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;
   this.promptEdit.set(next);this.reuseBaseline=next;this.reusingSettings.set(true);
   this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
   this.promptStatus.set(warnings.length?'Промптът е зареден без адаптация. Нужна е ръчна проверка в EN.':'Промптът е адаптиран към текущите настройки.');
@@ -363,6 +435,7 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
    !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
+  this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;
   this.color.set(record.colorHex);
   this.albumPromptWarnings.set([]);
   this.renderMode.set(record.style);
@@ -382,6 +455,12 @@ class App implements OnDestroy {
   return true;
  }
  setColor(hex:string){
+  // The shared control explicitly sets both garments; individual editor controls remain independent.
+  if(this.editorOwned?.()){
+   const colors=this.editorDocument().controls.colors;
+   if(['shirt','trousers'].every(target=>colors[target]?.toLowerCase()===hex.toLowerCase()))return;
+   this.editorControl(`Make shirt ${hex}. Make trousers ${hex}.`);return;
+  }
   if(this.color().toLowerCase()===hex.toLowerCase())return;
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
@@ -553,7 +632,7 @@ Show the entire character, including the complete flag and traditional footwear,
  }
  englishPrompt(){return this.promptEdit()??this.defaultPrompt('en');}
 
- async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.defaultPrompt('bg'):this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
+ async copyPrompt(){try{await navigator.clipboard.writeText(this.promptLang()==='bg'?this.bgPrompt():this.englishPrompt());this.promptStatus.set('Копирано');}catch{this.promptStatus.set('Копирането не е достъпно.');}}
 
  templateUrl = signal('');
  resultUrl = signal('');
@@ -720,54 +799,7 @@ Show the entire character, including the complete flag and traditional footwear,
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
- colorInfo(legacy:boolean|'kiwi'=false){
-  // Read-only historical wording for exact recognition of saved pre-Kiwi prompts.
-  const preKiwi=legacy==='kiwi';legacy=legacy===true;
-  const hex=this.color().replace('#','');
-  const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
-  const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
-  const rn=r/255,gn=g/255,bn=b/255,max=Math.max(rn,gn,bn),min=Math.min(rn,gn,bn),delta=max-min;
-  let h=0;
-  if(delta){if(max===rn)h=60*(((gn-bn)/delta)%6);else if(max===gn)h=60*((bn-rn)/delta+2);else h=60*((rn-gn)/delta+4);}
-  if(h<0)h+=360;
-  const l=(max+min)/2;
-  // Integer RGB arithmetic avoids moving exact saturation thresholds (e.g. .22)
-  // below their boundary through normalized floating-point subtraction.
-  const high=Math.max(r,g,b),low=Math.min(r,g,b);
-  const sat=legacy?(delta===0?0:delta/(1-Math.abs(2*l-1))):high===low?0:(high-low)/(255-Math.abs(high+low-255));
-  let hueBg='зелено',hueEn='green';
-  if(h<15||h>=330){hueBg='червено';hueEn='red';}
-  else if(h< 40){hueBg='оранжево';hueEn='orange';}
-  else if(h<65){hueBg='жълто';hueEn='yellow';}
-  else if(h<90){hueBg='жълто-зелено';hueEn='yellow-green';}
-  else if(h<165){hueBg='зелено';hueEn='green';}
-  else if(h<195){hueBg='тюркоазено';hueEn='teal';}
-  else if(h<255){hueBg='синьо';hueEn='blue';}
-  else if(h<285){hueBg='виолетово';hueEn='violet';}
-  else if(h<330){hueBg='пурпурно';hueEn='magenta';}
-  else{hueBg='червено';hueEn='red';}
-  // Compatibility is read-only: old wording is used solely to recognize saved text.
-  if(legacy && h>=65 && h<90){hueBg='зелено';hueEn='green';}
-  // HSL lightness .5 includes vivid spectral colors; high RGB value distinguishes
-  // them from dark saturated colors. Hue intervals are lower-inclusive.
-  const bright=!legacy && sat>=.78 && max>=.8 && l>=.38 && l<=.65;
-  const toneBg=l<.2?'много тъмно':l<.38?'тъмно':l>.82?'много светло':l>.65?'светло':bright?'ярко':'средно';
-  const toneEn=l<.2?'very dark':l<.38?'dark':l>.82?'very light':l>.65?'light':bright?'bright':'medium';
-  const highly=legacy?sat>.78:sat>=.78;
-  const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:highly?(legacy?'наситено и ярко ':'силно наситено ')+hueBg:'меко наситено '+hueBg;
-  const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:highly?(legacy?'vivid and highly saturated ':'highly saturated ')+hueEn:'softly saturated '+hueEn;
-  const rgb='RGB ('+r+', '+g+', '+b+')';
-  // NOS-26: approved wording for this exact swatch only; numeric color is unchanged.
-  if(!legacy&&!preKiwi&&value.toUpperCase()==='212A18'){
-   return {hex:'#212A18',rgb,hueBg:'маслиненозелено',hueEn:'olive green',
-    bg:'много тъмно маслиненозелено, почти черно',en:'very dark olive green, almost black'};
-  }
-  if(!legacy && delta===0){
-   hueBg=r===0?'черно':r===255?'бяло':'сиво';hueEn=r===0?'black':r===255?'white':'gray';
-   return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:r===0||r===255?hueBg:toneBg+' '+hueBg,en:r===0||r===255?hueEn:toneEn+' '+hueEn};
-  }
-  return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:toneBg+' '+mutedBg,en:toneEn+' '+mutedEn};
- }
+ colorInfo(legacy:boolean|'kiwi'=false){ return describeColor(this.color(),legacy); }
  readonly eyedropperCursor = 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2728%27 height=%2728%27 viewBox=%270 0 28 28%27%3E%3Cpath d=%27M3 25l2-7L19 4a3.5 3.5 0 0 1 5 5L10 23z%27 fill=%27white%27 stroke=%27black%27 stroke-width=%271.5%27/%3E%3Cpath d=%27m15 8 5 5%27 stroke=%27black%27 stroke-width=%272%27/%3E%3C/svg%3E") 3 25, crosshair';
  picking = signal(false);
  lens = signal<{x:number,y:number}|null>(null);

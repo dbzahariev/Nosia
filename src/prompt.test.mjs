@@ -3,15 +3,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { loadTypeScript } from '../scripts/load-typescript.mjs';
+import { fileURLToPath } from 'node:url';
+const { describeColor } = loadTypeScript(fileURLToPath(new URL('./color-description.ts', import.meta.url)));
+const editorEngine = loadTypeScript(fileURLToPath(new URL('./prompt-editor/editor.ts', import.meta.url)));
 
 const source = await readFile(new URL('./main.ts', import.meta.url), 'utf8');
+const editorComponentSource = await readFile(new URL('./prompt-editor/prompt-editor.component.ts', import.meta.url), 'utf8');
 const tree = ts.createSourceFile('main.ts', source, ts.ScriptTarget.Latest, true);
 const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.name.text === 'App');
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses'].includes(node.name.getText(tree))) ||
-  (ts.isPropertyDeclaration(node) && node.name.getText(tree) === 'interfaceLanguage'));
+  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
+  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -23,7 +28,7 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto, queueMicrotask, performance,
+    FormData, Blob, Date, Error, crypto, queueMicrotask, performance, describeColor, signal, computed: fn => fn, ...editorEngine,
     document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals
@@ -202,13 +207,88 @@ test('prompt preview language is wired only to editor content, language tabs and
   const uses = source.split('\n').filter(line => line.includes('promptLang'));
   for (const line of uses) assert.ok(
     line.includes('@for(lang of') || line.includes('<textarea') ||
+    (line.includes('<nosia-prompt-editor ') && line.includes('[promptLanguage]="promptLang()') && !line.includes('[uiLanguage]')) ||
     line.includes("promptLang=signal('bg')") || line.includes('async copyPrompt()'),
     'Unexpected coupling of prompt language: ' + line);
   assert.ok(source.includes('[language]="interfaceLanguage"'));
+  const editorSource = editorComponentSource;
+  assert.ok(editorSource.includes("readonly uiLanguage=signal<Language>('bg')"));
+  assert.ok(!editorSource.includes('uiLanguage.set(this.promptLanguage'));
   const warning = source.split('\n').find(line => line.includes('@if(reuseWarning())'));
   const saveError = source.split('\n').find(line => line.includes('@if(albumSaveFailed()'));
   assert.match(warning, /Цветовите инструкции не могат да се обновят безопасно/);
   assert.match(saveError, /Изображението е готово, но не беше запазено/);
+});
+
+for (const language of ['bg','en']) test(`NOS-30 application, copy, album restore and EN generation remain independent (${language})`, async () => {
+  const copied=[],sent=[];
+  const a=fixture({navigator:{clipboard:{writeText:async text=>copied.push(text)}},window:{setInterval:()=>1,clearInterval(){}},fetch:async(url,options)=>{sent.push(options.body.get('prompt'));return Response.json({error:'Mocked; no AI request'},{status:400});}});
+  a.promptLang.set(language);const record=savedSettings(a),before=a.editorDocument();
+  const proposal=editorEngine.proposeEdit(before,'Make shirt #123456. Remove glasses.');assert.deepEqual(proposal.issues,[]);
+  let accepted=false;a.commitEditor({kind:'apply',base:editorEngine.documentKey(before),next:editorEngine.applyEdit(before,proposal),accept:()=>accepted=true});
+  assert.ok(accepted);assert.equal(a.promptLang(),language);assert.ok(a.bgPrompt().includes('#123456'));assert.ok(a.englishPrompt().includes('#123456'));
+  await a.copyPrompt();assert.equal(copied[0],language==='bg'?a.bgPrompt():a.englishPrompt());assert.equal(a.promptStatus(),'Копирано');
+  const en=a.englishPrompt();a.cloudReference=async()=>new Blob(['mock reference'],{type:'image/png'});await a.generateCloud();assert.deepEqual(sent,[en]);
+  assert.equal(a.reuseAlbumSettings(record),true);assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),a.defaultPrompt('bg'));assert.equal(a.promptLang(),language);assert.equal(a.interfaceLanguage,'bg');
+});
+
+test('NOS-30 parent refuses stale/invalid transactions before any mutation',()=>{
+  const a=fixture(),before=a.editorDocument(),proposal=editorEngine.proposeEdit(before,'Make shirt green');
+  const next=editorEngine.applyEdit(before,proposal),original={bg:a.bgPrompt(),en:a.englishPrompt(),color:a.color()};
+  let accepted=false;next.controls.colors.shirt='invalid';a.commitEditor({kind:'apply',base:editorEngine.documentKey(before),next,accept:()=>accepted=true});
+  assert.equal(accepted,false);assert.deepEqual({bg:a.bgPrompt(),en:a.englishPrompt(),color:a.color()},original);
+  next.controls.colors.shirt='#008000';a.commitEditor({kind:'apply',base:'stale',next,accept:()=>accepted=true});assert.equal(accepted,false);assert.equal(a.englishPrompt(),original.en);
+});
+
+const applyLocal=(a,source)=>{
+  const before=a.editorDocument(),proposal=editorEngine.proposeEdit(before,source);
+  assert.deepEqual(proposal.issues,[]);const next=editorEngine.applyEdit(before,proposal);let accepted=false;
+  a.commitEditor({kind:'apply',base:editorEngine.documentKey(before),next,accept:()=>accepted=true});assert.ok(accepted);return before;
+};
+const undoLocal=(a,before)=>{let accepted=false;a.commitEditor({kind:'undo',base:editorEngine.documentKey(a.editorDocument()),next:before,accept:()=>accepted=true});assert.ok(accepted);};
+const semanticState=a=>({promptEdit:a.promptEdit(),promptBgEdit:a.promptBgEdit(),editorOwned:a.editorOwned(),editorStyle:a.editorStyle,
+  reusingSettings:a.reusingSettings(),reuseBaseline:a.reuseBaseline,reuseWarning:a.reuseWarning(),albumPromptWarnings:[...a.albumPromptWarnings()],promptStatus:a.promptStatus(),color:a.color(),glassesMode:a.glassesMode()});
+
+test('review 10115 P1: shared color control updates BOTH garments when choosing the current shirt color',()=>{
+  const a=fixture();applyLocal(a,'Make shirt #123456. Make trousers #654321.');a.setColor('#123456');
+  assert.equal(a.editorDocument().controls.colors.shirt,'#123456');assert.equal(a.editorDocument().controls.colors.trousers,'#123456');
+  assert.ok(!a.englishPrompt().includes('#654321'));assert.ok(!a.bgPrompt().includes('#654321'));
+});
+test('review 10115 P1: Undo restores automatic nulls, semantic state and warnings',()=>{
+  const a=fixture();a.promptStatus.set('Existing status');a.reuseWarning.set(true);a.albumPromptWarnings.set(['Existing warning']);const state=semanticState(a);
+  const before=applyLocal(a,'Make shirt #123456');undoLocal(a,before);assert.deepEqual(semanticState(a),state);
+  a.setColor('#2457A6');assert.equal(a.promptEdit(),null);assert.equal(a.promptBgEdit(),null);assert.ok(a.englishPrompt().includes('#2457A6'));
+});
+for(const origin of ['loaded','manual'])test(`review 10115 P1: Undo restores the complete ${origin} prompt state`,()=>{
+  const a=fixture();
+  if(origin==='loaded')a.reuseAlbumSettings(savedSettings(a));
+  a.promptEdit.set(a.englishPrompt()+'\n\nKeep this manual sentence.');a.promptStatus.set('Previous status');a.reuseWarning.set(true);a.albumPromptWarnings.set(['Previous warning']);
+  const state=semanticState(a),before=applyLocal(a,'Make shirt #123456');assert.equal(a.reuseWarning(),false);assert.equal(a.albumPromptWarnings().length,0);
+  undoLocal(a,before);assert.deepEqual(semanticState(a),state);
+  a.setColor('#2457A6');assert.equal(a.editorOwned(),null);assert.equal(a.reusingSettings(),origin==='loaded');
+  assert.ok(a.englishPrompt().endsWith('Keep this manual sentence.'));
+  if(origin==='loaded')assert.ok(a.englishPrompt().includes('#2457A6'));else assert.equal(a.promptEdit(),state.promptEdit);
+});
+test('review 10115 P1: parent Undo is one-shot and cannot bypass a stale or mismatched document',()=>{
+  const a=fixture(),original=applyLocal(a,'Make shirt #123456'),first=semanticState(a),beforeSecond=applyLocal(a,'Make shirt #654321');
+  undoLocal(a,beforeSecond);assert.deepEqual(semanticState(a),first);assert.equal(a.editorUndoState,null);
+  let accepted=false;a.commitEditor({kind:'undo',base:editorEngine.documentKey(a.editorDocument()),next:original,accept:()=>accepted=true});assert.equal(accepted,false);
+  const before=applyLocal(a,'Make shirt #111111');a.promptEdit.set(a.englishPrompt()+' Manual edit.');const state=semanticState(a);
+  a.commitEditor({kind:'undo',base:editorEngine.documentKey(a.editorDocument()),next:before,accept:()=>accepted=true});assert.equal(accepted,false);assert.deepEqual(semanticState(a),state);
+});
+test('review 10115 P1: a different shared color updates both garments and preserves unrelated manual text',()=>{
+  const a=fixture();a.promptEdit.set(a.englishPrompt()+'\n\nKeep the smile.');applyLocal(a,'Make shirt #123456. Make trousers #654321.');
+  a.setColor('#abcdef');assert.equal(a.editorDocument().controls.colors.shirt,'#ABCDEF');assert.equal(a.editorDocument().controls.colors.trousers,'#ABCDEF');
+  assert.ok(a.englishPrompt().endsWith('Keep the smile.'));const state=semanticState(a);a.setColor('#ABCDEF');assert.deepEqual(semanticState(a),state);
+});
+test('review 10115 P1: Preserve glasses is not a request for auto, and the explicit auto control still works',()=>{
+  const a=fixture();a.glassesMode.set('yes');applyLocal(a,'Make shirt #123456');const en=a.englishPrompt();
+  applyLocal(a,'Preserve glasses');assert.equal(a.glassesMode(),'yes');assert.equal(a.englishPrompt(),en);
+  a.setGlassesMode('auto');assert.equal(a.glassesMode(),'auto');assert.ok(a.englishPrompt().includes('Preserve exactly whether'));
+});
+test('review 10115 P1: reselecting unchanged glasses/shared color preserves the pending Undo',()=>{
+  const a=fixture();a.glassesMode.set('yes');const state=semanticState(a),before=applyLocal(a,'Make shirt #123456. Make trousers #123456.');
+  a.setGlassesMode('yes');a.setColor('#123456');applyLocal(a,'Preserve glasses');undoLocal(a,before);assert.deepEqual(semanticState(a),state);
 });
 
 const colors = [['#273731', 'green', 'зелено'], ['#2457A6', 'blue', 'синьо'],
