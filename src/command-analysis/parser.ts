@@ -3,7 +3,7 @@ import { DictionaryIndex, fallbackDictionary } from './dictionary';
 import { tokenize } from './normalizer';
 import { suggestSpelling } from './spell-checker';
 import { CommandContext } from './context-resolver';
-import { commandColor } from './color-adapter';
+import { applyColorModifiers, commandColor } from './color-adapter';
 import { detectConflicts } from './conflict-detector';
 
 const targetCategories = ['accessory','clothing','appearance','pose'];
@@ -64,12 +64,17 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
   const targets=matches.filter(match=>targetCategories.includes(match.entry.category));
   const hasReference=matches.some(match=>match.entry.category==='reference');
   const resolution=context.resolve(targets,hasReference);
+  const negations=matches.filter(match=>match.entry.category==='negation');
+  const actionNegations=negations.filter(match=>match.entry.negationScope==='action' &&
+    actions.length===1 && match.last<actions[0].first);
   const command:StructuredCommand={originalText:raw,startIndex:start,endIndex:start+raw.length,status:'recognized',
     action:actions.length===1?actions[0].entry.action!:null,target:resolution.target,
     value:{modifiers:matches.filter(match=>match.entry.category==='modifier').map(match=>match.entry.id),
-      negated:matches.some(match=>match.entry.category==='negation'),relatedTarget:resolution.relatedTarget},
+      negated:actionNegations.length>0,relatedTarget:resolution.relatedTarget},
     textBg:'',textEn:'',suggestions:[],conflicts:[],warnings:[]};
   if(resolution.warning)command.warnings.push(resolution.warning);
+  if(negations.some(match=>!actionNegations.includes(match)))
+    command.warnings.push('Изключване на характеристика или неясен обхват на отрицанието. Уточнете с отделна команда.');
   if(actions.length!==1)command.warnings.push(actions.length?'Неясни действия. Разделете командата.':'Липсва поддържано действие.');
   const covered=new Set(matches.flatMap(match=>Array.from({length:match.last-match.first+1},(_,i)=>match.first+i)));
   const colors: {first:number;last:number;value:ReturnType<typeof commandColor>}[]=[];
@@ -94,6 +99,10 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
   } else if(colors.length>1)command.warnings.push('Неясни стар и нов цвят. Посочете ги изрично за един обект.');
   if(command.value.previousColor && command.value.modifiers.includes('bright'))
     command.warnings.push('Уточнете дали модификаторът „ярко“ описва стария или новия цвят в отделна команда.');
+  if(command.value.color && !command.value.previousColor) {
+    try { command.value.color=applyColorModifiers(command.value.color,command.value.modifiers,index.byId.get(command.value.color.lexemeId!)); }
+    catch(error) { command.warnings.push((error as Error).message); }
+  }
   if(colors.length===1 && command.action==='change' && targets.length===1 &&
       (colors[0].last<targets[0].first && !['make','направи','оцвети'].includes(tokens[actions[0].first].normalized) ||
        tokens.some(token=>['from','от'].includes(token.normalized)))) {

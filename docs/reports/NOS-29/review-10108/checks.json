@@ -1,0 +1,19 @@
+{
+  "recordedAt": "2026-12-06T15:15:48.418Z",
+  "version": "0.15.1",
+  "generationAndSharedColorAndWorkerAndProxyUnchangedSinceReview": true,
+  "builds": [
+    {
+      "root": "dist/nosia/browser",
+      "base": "/Nosia/",
+      "privatePortraitAbsent": true,
+      "files": 18
+    },
+    {
+      "root": "dist/nosia-cloudflare/browser",
+      "base": "/",
+      "privatePortraitAbsent": true,
+      "files": 18
+    }
+  ]
+}

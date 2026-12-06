@@ -17,6 +17,12 @@ export function validateDictionary(input: unknown): CommandDictionary {
     ids.add(entry.id);
     if(entry.articleEn!==undefined && !['a','an'].includes(entry.articleEn))throw new Error('Невалиден английски член.');
     if(entry.negativeBg!==undefined && (typeof entry.negativeBg!=='string' || !entry.negativeBg.trim()))throw new Error('Невалидно отрицание.');
+    if(entry.category==='negation' && !['action','attribute'].includes(entry.negationScope!))throw new Error('Липсва обхват на отрицанието.');
+    if(entry.parent!==undefined && typeof entry.parent!=='string')throw new Error('Невалиден родител.');
+    if(entry.shades!==undefined) {
+      if(entry.category!=='color'||!entry.shades||typeof entry.shades!=='object'||Array.isArray(entry.shades)||
+        Object.values(entry.shades).some(hex=>typeof hex!=='string'||!/^#[0-9a-f]{6}$/i.test(hex)))throw new Error('Невалидна речникова стойност за нюанс.');
+    }
     if (entry.category === 'action' && !['add','remove','change','preserve'].includes(entry.action!)) throw new Error('Невалидно действие.');
     if (entry.category === 'color' && !/^#[0-9a-f]{6}$/i.test(entry.hex!)) throw new Error('Невалиден речников HEX.');
     for (const language of ['bg','en'] as const) {
@@ -31,9 +37,22 @@ export function validateDictionary(input: unknown): CommandDictionary {
     }
   }
   for (const entry of data.entries) if (entry.parent && (!ids.has(entry.parent) || entry.parent === entry.id)) throw new Error('Невалиден родител.');
+  const entries=new Map(data.entries.map(entry=>[entry.id,entry]));
+  const completed=new Set<string>();
+  for(const entry of data.entries) {
+    const chain=new Set<string>();let current:Lexeme|undefined=entry;
+    // Iterative traversal also handles a valid deep hierarchy without stack overflow.
+    while(current&&!completed.has(current.id)) {
+      if(chain.has(current.id))throw new Error('Циклична родителска зависимост в речника.');
+      chain.add(current.id);current=current.parent?entries.get(current.parent):undefined;
+    }
+    for(const id of chain)completed.add(id);
+    for(const modifier of Object.keys(entry.shades??{}))if(entries.get(modifier)?.category!=='modifier')throw new Error('Невалиден модификатор на нюанс.');
+  }
   // Isolate consumers from remote/cached objects and subsequent mutation.
   const clone = JSON.parse(JSON.stringify(data)) as CommandDictionary;
   for (const entry of clone.entries) {
+    if(entry.shades)Object.freeze(entry.shades);
     Object.freeze(entry.aliases.bg); Object.freeze(entry.aliases.en); Object.freeze(entry.aliases); Object.freeze(entry);
   }
   Object.freeze(clone.entries);
@@ -73,6 +92,7 @@ export function dictionaryUrl(environment: DictionaryEnvironment): string {
 }
 export class DictionaryRepository {
   private current = fallbackDictionary;
+  private refreshSequence = 0;
   readonly warnings: string[] = [];
   constructor(private readonly environment: DictionaryEnvironment, private readonly cache?: DictionaryCache) {
     try { const cached = cache?.getItem(this.key); if (cached) this.current = validateDictionary(JSON.parse(cached)); }
@@ -82,12 +102,18 @@ export class DictionaryRepository {
   snapshot(): CommandDictionary { return this.current; }
   // Explicit separate operation. No automatic fetching, tokens or administrative writes.
   async refresh(transport: DictionaryTransport): Promise<boolean> {
+    const sequence=++this.refreshSequence;
     try {
       const next = validateDictionary(await transport(dictionaryUrl(this.environment)));
+      // Only the most recently requested refresh may publish or persist a snapshot.
+      if(sequence!==this.refreshSequence)return false;
       this.current = next;
       try { this.cache?.setItem(this.key, JSON.stringify(next)); }
       catch { this.warnings.push('Речникът е зареден, но локалният кеш не е достъпен.'); }
       return true;
-    } catch { this.warnings.push('Речникът не е зареден. Запазен е последният валиден локален речник.'); return false; }
+    } catch {
+      if(sequence===this.refreshSequence)this.warnings.push('Речникът не е зареден. Запазен е последният валиден локален речник.');
+      return false;
+    }
   }
 }

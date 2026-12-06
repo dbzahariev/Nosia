@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "revision": "v0.15.1-1",
+  "revision": "v0.15.1-2",
   "entries": [
     {"id":"add","category":"action","action":"add","bg":"Добави","en":"Add","aliases":{"bg":["добави","добавяй","добавете","постави","сложи"],"en":["add","put","insert"]},"negativeBg":"добавяй"},
     {"id":"remove","category":"action","action":"remove","bg":"Премахни","en":"Remove","aliases":{"bg":["премахни","премахвай","махни","махай","свали","премахнете"],"en":["remove","delete","take off"]},"negativeBg":"премахвай"},
-    {"id":"change","category":"action","action":"change","bg":"Промени","en":"Change","aliases":{"bg":["промени","променяй","смени","направи","оцвети","променете"],"en":["change","make","recolor","replace"]},"negativeBg":"променяй"},
+    {"id":"change","category":"action","action":"change","bg":"Промени","en":"Change","aliases":{"bg":["промени","променяй","смени","направи","оцвети","променете","прави"],"en":["change","make","recolor","replace"]},"negativeBg":"променяй"},
     {"id":"preserve","category":"action","action":"preserve","bg":"Запази","negativeBg":"запазвай","en":"Preserve","aliases":{"bg":["запази","запазвай","запазете","остави","съхрани"],"en":["preserve","keep","retain"]}},
     {"id":"glasses","category":"accessory","bg":"очила","en":"glasses","aliases":{"bg":["очила","очилата"],"en":["glasses","eyeglasses","spectacles","eyewear"]}},
     {"id":"kalpak","category":"accessory","articleEn":"a","bg":"калпак","en":"kalpak (traditional Bulgarian fur hat)","aliases":{"bg":["калпак","калпака","калпакът","шапка","шапката"],"en":["kalpak","hat","fur hat","kalpak (traditional Bulgarian fur hat)"]}},
@@ -19,10 +19,10 @@
     {"id":"beard","category":"appearance","bg":"брада","en":"beard","aliases":{"bg":["брада","брадата"],"en":["beard"]}},
     {"id":"pose","category":"pose","bg":"поза","en":"pose","aliases":{"bg":["поза","позата"],"en":["pose","stance"]}},
     {"id":"flagBearer","category":"modifier","bg":"знаменосец","en":"flag bearer","aliases":{"bg":["знаменосец","знаменосеца"],"en":["flag bearer"]}},
-    {"id":"green","category":"color","hex":"#008000","bg":"зелено","en":"green","aliases":{"bg":["зелен","зелена","зелено","зелени","зеления","зелената","зелените"],"en":["green"]}},
-    {"id":"yellow","category":"color","hex":"#FFFF00","bg":"жълто","en":"yellow","aliases":{"bg":["жълт","жълта","жълто","жълти","жълтия","жълтата","жълтите"],"en":["yellow"]}},
-    {"id":"red","category":"color","hex":"#FF0000","bg":"червено","en":"red","aliases":{"bg":["червен","червена","червено","червени","червената","червения"],"en":["red","crimson"]}},
-    {"id":"blue","category":"color","hex":"#0000FF","bg":"синьо","en":"blue","aliases":{"bg":["син","синя","синьо","сини","синята","синия"],"en":["blue"]}},
+    {"id":"green","category":"color","hex":"#008000","shades":{"bright":"#00FF00"},"bg":"зелено","en":"green","aliases":{"bg":["зелен","зелена","зелено","зелени","зеления","зелената","зелените"],"en":["green"]}},
+    {"id":"yellow","category":"color","hex":"#FFFF00","bg":"жълто","en":"yellow","aliases":{"bg":["жълт","жълта","жълто","жълти","жълтия","жълтата","жълтите"],"en":["yellow"]},"shades":{"bright":"#FFFF00"}},
+    {"id":"red","category":"color","hex":"#FF0000","shades":{"bright":"#FF0000"},"bg":"червено","en":"red","aliases":{"bg":["червен","червена","червено","червени","червената","червения"],"en":["red","crimson"]}},
+    {"id":"blue","category":"color","hex":"#0000FF","bg":"синьо","en":"blue","aliases":{"bg":["син","синя","синьо","сини","синята","синия"],"en":["blue"]},"shades":{"bright":"#0000FF"}},
     {"id":"white","category":"color","hex":"#FFFFFF","bg":"бяло","en":"white","aliases":{"bg":["бял","бяла","бяло","бели","бялата","белия"],"en":["white"]}},
     {"id":"black","category":"color","hex":"#000000","bg":"черно","en":"black","aliases":{"bg":["черен","черна","черно","черни","черната","черния"],"en":["black"]}},
     {"id":"gold","category":"color","hex":"#FFD700","bg":"златно","en":"gold","aliases":{"bg":["златен","златна","златно","златни","златните"],"en":["gold","golden"]}},
@@ -32,7 +32,8 @@
     {"id":"bright","category":"modifier","bg":"ярко","en":"bright","aliases":{"bg":["ярко","ярък","ярка","ярки"],"en":["bright","vivid"]}},
     {"id":"shorter","category":"modifier","bg":"по-къси","en":"shorter","aliases":{"bg":["по-къси","по-къса","по-къс","скъсени"],"en":["shorter"]}},
     {"id":"longer","category":"modifier","bg":"по-дълги","en":"longer","aliases":{"bg":["по-дълги","по-дълга","по-дълъг"],"en":["longer"]}},
-    {"id":"negation","category":"negation","bg":"не","en":"do not","aliases":{"bg":["не","недей","без","никога"],"en":["not","do not","don't","never","without","no"]}},
+    {"id":"negation","category":"negation","negationScope":"action","bg":"не","en":"do not","aliases":{"bg":["не","недей","никога"],"en":["not","do not","don't","never"]}},
+    {"id":"exclusion","category":"negation","negationScope":"attribute","bg":"без","en":"without","aliases":{"bg":["без"],"en":["without","no"]}},
     {"id":"reference","category":"reference","bg":"ѝ","en":"it","aliases":{"bg":["ѝ","й","го","я","него","нея","тях","ги"],"en":["it","its","them","their"]}},
     {"id":"grammar","category":"grammar","bg":"","en":"","aliases":{"bg":["и","а","на","в","от","с","със","за","да","стане","станат","към","моля","до"],"en":["and","the","a","an","to","on","in","with","from","into","be","please","of","for"]}}
   ]

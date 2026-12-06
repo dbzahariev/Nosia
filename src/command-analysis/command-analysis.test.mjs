@@ -210,3 +210,100 @@ test('No Angular/generation/album/AI dependencies in analysis modules',()=>{
     assert.doesNotMatch(source,/fetch\(|Neurons|generateCloud|AlbumService|@angular/);
   }
 });
+
+for(const text of ['Add glasses without ornaments','Add glasses without beard','Добави очила без орнаменти',
+  'Добави очила без брада','Add glasses not red','Добави не зелени очила','Without ornaments add glasses'])
+  test('Review 10108: attribute exclusion is never action negation: '+text,()=>{
+    const s=service(),result=s.analyze(text),c=result.commands[0];
+    assert.notEqual(c.status,'recognized');assert.equal(c.value.negated,false);
+    assert(c.warnings.some(w=>w.includes('обхват')));assert.equal(c.textEn,'');
+    assert.throws(()=>s.propose(result),/Потвърдете/);assert.equal(s.propose(result,true).textEn,'');
+  });
+test('Review 10108: explicit action negation remains distinct from an unsupported exclusion',()=>{
+  const c=one('Do not add glasses without ornaments');
+  assert.equal(c.value.negated,true);assert.notEqual(c.status,'recognized');assert.equal(c.textEn,'');
+});
+for(const [text,conflict] of [
+  ['Make shirt red. Do not make shirt red.',true],
+  ['Make shirt red. Do not make shirt green.',false],
+  ['Do not make shirt red. Make shirt red.',true],
+  ['Do not make shirt green. Make shirt red.',false],
+  ['Remove glasses. Do not add glasses.',false],
+  ['Add glasses. Do not remove glasses.',false],
+  ['Направи ризата червена. Не прави ризата зелена.',false],
+  ['Make sleeves shorter. Do not make sleeves longer.',false],
+  ['Make sleeves shorter. Do not make sleeves shorter.',true],
+  ['Add red glasses. Do not add green glasses.',false],
+  ['Add red glasses. Do not add glasses.',true],
+  ['Make shirt red. Do not make shirt red shorter.',false],
+  ['Make shirt red shorter. Do not make shirt red.',true],
+  ['Make shirt red. Do not make shirt.',true],
+  ['Remove red glasses. Remove green glasses.',false],
+  ['Make shirt #00FF00. Do not make shirt bright green.',true],
+])test('Review 10108: value-aware conflict semantics: '+text,()=>{
+  const r=analyzeCommands(text);assert.equal(r.conflicts.length,conflict?1:0);
+  assert.equal(r.status,conflict?'ambiguous':'recognized');
+});
+for(const text of ['Add bright green glasses','Добави ярко зелен калпак','Добави ярки зелени очила','Add vivid green glasses'])
+  test('Review 10108: bright green maps consistently to dictionary shade: '+text,()=>{
+    const r=analyzeCommands(text),c=r.commands[0];assert.equal(c.status,'recognized');
+    assert.equal(c.value.color.hex,'#00FF00');assert.equal(c.value.color.rgb,'RGB (0, 255, 0)');
+    assert.equal(colorChangesForControls(r)[0].hex,'#00FF00');
+    assert.equal(c.value.color.descriptionEn,colorFromControl('#00FF00').descriptionEn);
+  });
+test('Review 10108: base green and explicit HEX retain exact numerical meaning',()=>{
+  assert.equal(one('Add green glasses').value.color.hex,'#008000');
+  for(const hex of ['#008000','#212A18','#f00']) {
+    const r=analyzeCommands('Add bright '+hex+' glasses'),c=r.commands[0];
+    assert.equal(c.status,'recognized');assert.equal(c.value.color.hex,colorFromControl(hex).hex);
+    assert.equal(c.value.color.source,'hex');assert.equal(colorChangesForControls(r)[0].hex,colorFromControl(hex).hex);
+  }
+  assert.equal(one('Add bright olive glasses').status,'ambiguous');
+});
+test('Review 10108: shade validation prevents invalid or mutable dictionary values',()=>{
+  for(const shade of [{bright:'#invalid'},{missing:'#00FF00'},{shirt:'#00FF00'},[]]){
+    const d=structuredClone(fallbackDictionary);d.entries.find(e=>e.id==='green').shades=shade;
+    assert.throws(()=>validateDictionary(d));
+  }
+  assert(Object.isFrozen(fallbackDictionary.entries.find(e=>e.id==='green').shades));
+  const old=structuredClone(fallbackDictionary);delete old.entries.find(e=>e.id==='negation').negationScope;
+  assert.throws(()=>validateDictionary(old),/обхват/);
+});
+for(const ids of [['shirt','sleeves'],['shirt','sleeves','vest']])test('Review 10108: rejects parent cycles: '+ids.join(' -> '),()=>{
+  const d=structuredClone(fallbackDictionary);
+  ids.forEach((id,i)=>d.entries.find(e=>e.id===id).parent=ids[(i+1)%ids.length]);
+  assert.throws(()=>validateDictionary(d),/Циклична/);
+});
+test('Review 10108: valid deep parent graph is not a cycle',()=>{
+  const d=structuredClone(fallbackDictionary);
+  for(let i=0;i<2000;i++)d.entries.push({id:'node'+i,category:'accessory',bg:'node'+i,en:'node'+i,
+    aliases:{bg:['node'+i],en:['node'+i]},...(i?{parent:'node'+(i-1)}:{})});
+  assert.equal(validateDictionary(d).entries.length,d.entries.length);
+});
+const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
+const revised=revision=>({...structuredClone(fallbackDictionary),revision});
+test('Review 10108: stale parallel refresh cannot replace newer snapshot or cache',async()=>{
+  const writes=[],repo=new DictionaryRepository('development',{getItem:()=>null,setItem:(key,value)=>writes.push(JSON.parse(value))});
+  const older=deferred(),newer=deferred();const p1=repo.refresh(()=>older.promise),p2=repo.refresh(()=>newer.promise);
+  newer.resolve(revised('new'));assert.equal(await p2,true);assert.equal(repo.snapshot().revision,'new');
+  older.resolve(revised('old'));assert.equal(await p1,false);assert.equal(repo.snapshot().revision,'new');
+  assert.deepEqual(writes.map(x=>x.revision),['new']);
+});
+test('Review 10108: older refresh is discarded even when it finishes before latest request',async()=>{
+  const repo=new DictionaryRepository('development'),older=deferred(),newer=deferred();
+  const p1=repo.refresh(()=>older.promise),p2=repo.refresh(()=>newer.promise);
+  older.resolve(revised('old'));assert.equal(await p1,false);assert.equal(repo.snapshot().revision,fallbackDictionary.revision);
+  newer.resolve(revised('new'));assert.equal(await p2,true);assert.equal(repo.snapshot().revision,'new');
+});
+test('Review 10108: newer failure retains previous valid snapshot, not an obsolete in-flight response',async()=>{
+  const repo=new DictionaryRepository('development');assert(await repo.refresh(async()=>revised('saved')));
+  const older=deferred(),newer=deferred();const p1=repo.refresh(()=>older.promise),p2=repo.refresh(()=>newer.promise);
+  newer.reject(Error('offline'));assert.equal(await p2,false);
+  older.resolve(revised('obsolete'));assert.equal(await p1,false);assert.equal(repo.snapshot().revision,'saved');
+});
+test('Review 10108: cyclic remote/cache dictionaries fall back without poisoning the snapshot',async()=>{
+  const cyclic=revised('cyclic');cyclic.entries.find(e=>e.id==='shirt').parent='sleeves';
+  const repo=new DictionaryRepository('production',{getItem:()=>JSON.stringify(cyclic),setItem(){throw Error('must not persist invalid data');}});
+  assert.equal(repo.snapshot().revision,fallbackDictionary.revision);assert.equal(await repo.refresh(async()=>cyclic),false);
+  assert.equal(repo.snapshot().revision,fallbackDictionary.revision);
+});

@@ -12,6 +12,8 @@ export interface Lexeme {
   parent?: string;
   articleEn?: 'a' | 'an';
   negativeBg?: string;
+  negationScope?: 'action' | 'attribute';
+  shades?: Record<string, string>;
 }
 export interface CommandDictionary { schemaVersion: 1; revision: string; entries: Lexeme[] }
 export interface Span { startIndex: number; endIndex: number }
@@ -20,6 +22,8 @@ export interface Match extends Span { entry: Lexeme; first: number; last: number
 export interface CommandColor {
   hex: string; rgb: string; nameBg: string; nameEn: string;
   descriptionBg: string; descriptionEn: string;
+  source: 'hex' | 'dictionary';
+  lexemeId?: string;
 }
 export interface CommandValue {
   color?: CommandColor;
