@@ -6,3 +6,10 @@ dist/
 .env.*
 .nosia-local-admin.json
 .nosia-local-admin.json.tmp
+
+# Local color experiments, logs and private input images. Never publish these.
+.nos26/
+.nos22-reports/
+.experiments/
+public/templates/Портрет на мъж с очила.png
+**/__pycache__/

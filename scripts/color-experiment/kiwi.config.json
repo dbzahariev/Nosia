@@ -1,0 +1,16 @@
+{
+  "target": "#212A18",
+  "mode": "illustrated",
+  "glasses": "yes",
+  "detected": "yes",
+  "seeds": [260601, 260602, 260603],
+  "maxRequests": 15,
+  "pauseMs": 15000,
+  "variants": [
+    {"id":"A","description":"very dark moderately saturated yellow-green","hue":"yellow-green"},
+    {"id":"B","description":"very dark olive green, almost black","hue":"olive green"},
+    {"id":"C","description":"very dark military olive green","hue":"military olive green"},
+    {"id":"D","description":"deep muted army green","hue":"army green"},
+    {"id":"E","description":"near-black olive drab","hue":"olive drab"}
+  ]
+}
