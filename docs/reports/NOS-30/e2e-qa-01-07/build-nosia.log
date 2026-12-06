@@ -1,0 +1,15 @@
+
+> nosia@0.15.2 build
+> ng build --base-href /Nosia/
+
+> Building...
+√ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main.js             | main          | 473.23 kB |               113.35 kB
+styles.css          | styles        |  17.88 kB |                 3.80 kB
+
+                    | Initial total | 491.12 kB |               117.15 kB
+
+Application bundle generation complete. [11.223 seconds] - 2026-12-06T19:09:01.480Z
+
+Output location: <workspace>\dist\nosia
