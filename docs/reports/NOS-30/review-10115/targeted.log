@@ -1,0 +1,27 @@
+✔ review 10115 P1: explicit glasses yes conflicts with a prohibition to add glasses (404.1774ms)
+✔ review 10115 P2: old-color command preserves modifiers in both rendered texts and structure (399.3293ms)
+✔ review 10115 P1: actual glasses state, negations and recreation yes/uncertain (798.0172ms)
+✔ review 10115 P1: actual glasses state, negations and recreation no/uncertain (864.5621ms)
+✔ review 10115 P1: actual glasses state, negations and recreation auto/uncertain (2345.0821ms)
+✔ review 10115 P1: actual glasses state, negations and recreation auto/yes (2366.7418ms)
+✔ review 10115 P1: actual glasses state, negations and recreation auto/no (2606.5441ms)
+✔ review 10115 P1: colored glasses keep their state and constraints after document recreation (2498.405ms)
+✔ review 10115 P1: rebuilding a document also retains compatible explicit glasses prohibitions (2446.8449ms)
+✔ review 10115 P1: absent and unknown glasses are not silently assumed present for a color change (2133.9503ms)
+✔ review 10115 P2: old-color change keeps modifiers AND the related object in both languages (2026.9406ms)
+✔ review 10115 P1: shared color control updates BOTH garments when choosing the current shirt color (855.3923ms)
+✔ review 10115 P1: Undo restores automatic nulls, semantic state and warnings (804.6599ms)
+✔ review 10115 P1: Undo restores the complete loaded prompt state (812.1964ms)
+✔ review 10115 P1: Undo restores the complete manual prompt state (2392.0862ms)
+✔ review 10115 P1: parent Undo is one-shot and cannot bypass a stale or mismatched document (2413.8166ms)
+✔ review 10115 P1: a different shared color updates both garments and preserves unrelated manual text (2469.8849ms)
+✔ review 10115 P1: Preserve glasses is not a request for auto, and the explicit auto control still works (2376.8305ms)
+✔ review 10115 P1: reselecting unchanged glasses/shared color preserves the pending Undo (2625.2558ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19532.41

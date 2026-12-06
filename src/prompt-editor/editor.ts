@@ -1,9 +1,10 @@
-import { analyzeCommands } from '../command-analysis/parser';
+import { analyzeCommands, renderCommand } from '../command-analysis/parser';
 import { DictionaryIndex, fallbackDictionary } from '../command-analysis/dictionary';
 import { detectConflicts } from '../command-analysis/conflict-detector';
 import { tokenize } from '../command-analysis/normalizer';
 import type { StructuredCommand } from '../command-analysis/models';
 import { renderGarmentColors } from './template-adapter';
+import { glassesCommands, glassesPresence, glassesText } from './glasses-state';
 import type { EditOptions, EditorControls, Language, PromptBinding, PromptDocument, PromptProposal, TemplateCatalog, TextPair } from './models';
 
 const languages:Language[]=['bg','en'];
@@ -25,21 +26,25 @@ export function reconcileDocument(document:PromptDocument,texts:TextPair):Prompt
 export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:EditorControls):PromptDocument {
   const doc:PromptDocument={texts:clone(texts),catalog:clone(catalog),controls:clone(controls),bindings:[]};
   if(languages.every(lang=>unique(texts[lang],catalog.colorBlock[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:clone(catalog.colorBlock),kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target])))});
-  for(const mode of ['auto','yes','no'] as const)if(languages.every(lang=>unique(texts[lang],catalog.glasses[mode][lang]))&&!doc.bindings.some(binding=>binding.id==='glasses')) {
-    doc.bindings.push({id:'glasses',targets:['glasses'],text:clone(catalog.glasses[mode]),kind:'glasses',commands:clone(analyzeCommands(mode==='no'?'Remove glasses':'Preserve glasses').commands)});
+  const modes=[controls.glassesMode,...(['auto','yes','no'] as const).filter(mode=>mode!==controls.glassesMode)];
+  const candidates=[...(controls.colors.glasses?modes.filter(mode=>glassesPresence(catalog,mode)!=='absent').map(mode=>({mode,hex:controls.colors.glasses})):[]),...modes.map(mode=>({mode,hex:undefined}))];
+  for(const {mode,hex} of candidates)if(!doc.bindings.some(binding=>binding.id==='glasses')) {
+    const text=glassesText(catalog,mode,hex),presence=glassesPresence(catalog,mode);
+    if(languages.every(lang=>unique(texts[lang],text[lang])))doc.bindings.push({id:'glasses',targets:['glasses'],text,kind:'glasses',presence,commands:clone(glassesCommands(presence,hex))});
   }
   // A manual prompt is editable only through unambiguous corresponding BG/EN commands.
   if(texts.bg.length>20000||texts.en.length>20000)return doc;
   const bg=analyzeCommands(texts.bg),en=analyzeCommands(texts.en);
   for(const command of en.commands.filter(command=>command.status==='recognized')) {
-    if(doc.bindings.some(binding=>binding.targets.includes(command.target!)))continue;
+    if(!command.value.negated&&doc.bindings.some(binding=>binding.targets.includes(command.target!)))continue;
     const peers=bg.commands.filter(other=>other.status==='recognized'&&sameValue(other,command));
-    if(peers.length!==1||en.commands.filter(other=>other.target===command.target).length!==1)continue;
+    if(peers.length!==1||!command.value.negated&&en.commands.filter(other=>other.target===command.target&&!other.value.negated).length!==1)continue;
     const pair={bg:peers[0].originalText,en:command.originalText};
     for(const lang of languages) {
       const source=lang==='bg'?peers[0]:command;
       if(texts[lang][source.endIndex]==='.')pair[lang]+='.';
     }
+    if(doc.bindings.some(binding=>languages.every(lang=>binding.text[lang].includes(pair[lang]))))continue;
     if(languages.every(lang=>unique(texts[lang],pair[lang]))) {
       doc.bindings.push({id:'command:'+command.target,targets:[command.target!],text:pair,kind:command.value.negated?'prohibition':'command',commands:[clone(command)]});
       if(command.value.color&&!command.value.negated&&command.action!=='remove')doc.controls.colors[command.target!]=command.value.color.hex;
@@ -76,10 +81,26 @@ function appendBinding(doc:PromptDocument,command:StructuredCommand,kind:'comman
   for(const lang of languages)doc.texts[lang]+=(doc.texts[lang]?'\n\n':'')+text[lang];
   doc.bindings.push({id,targets:[command.target!],kind,text,commands:[clone(command)]});
 }
+function replaceGlasses(doc:PromptDocument,binding:PromptBinding,mode:'auto'|'yes'|'no',hex?:string):void {
+  const presence=glassesPresence(doc.catalog,mode),commands=glassesCommands(presence,hex);
+  const prohibitions=doc.bindings.filter(other=>other.kind==='prohibition'&&other.targets.includes('glasses')).flatMap(other=>other.commands);
+  if(presence==='unknown'&&prohibitions.length)throw Error('ambiguous');
+  if(detectConflicts(clone([...prohibitions,...commands])).length)throw Error('conflict');
+  replaceBinding(doc,binding,glassesText(doc.catalog,mode,hex));binding.presence=presence;binding.commands=clone(commands);
+  doc.controls.glassesMode=mode;
+  if(hex&&presence!=='absent')doc.controls.colors.glasses=hex;else delete doc.controls.colors.glasses;
+}
+/** The explicit auto UI choice is distinct from the instruction to preserve the current glasses. */
+export function setGlassesModeDocument(document:PromptDocument,mode:'auto'|'yes'|'no'):PromptDocument {
+  const next=clone(document),binding=next.bindings.find(binding=>binding.kind==='glasses');
+  if(!binding||!safeBinding(next,binding,'glasses'))throw Error('ambiguous');
+  replaceGlasses(next,binding,mode);return next;
+}
 function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditOptions):void {
   const target=command.target!;
   const binding=doc.bindings.find(binding=>binding.kind!=='prohibition'&&binding.targets.includes(target));
   if(binding&&!safeBinding(doc,binding,target))throw Error('ambiguous');
+  if(command.value.negated&&binding?.kind==='glasses'&&binding.presence==='unknown')throw Error('ambiguous');
   // Existing prohibitions must remain compatible; a new prohibition cannot contradict current state.
   const comparisons=doc.bindings.filter(other=>command.value.negated||other.kind==='prohibition').flatMap(other=>other.commands);
   if(detectConflicts(clone([...comparisons,command])).length)throw Error('conflict');
@@ -113,20 +134,19 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
   }
   if(binding.kind==='glasses') {
     if(command.value.modifiers.some(modifier=>modifier!=='bright'))throw Error('unsupported');
-    if(command.action==='change'&&doc.controls.glassesMode==='no') {
+    if(command.action==='preserve') {
+      if(command.value.color&&command.value.color.hex!==doc.controls.colors.glasses)throw Error('ambiguous');
+      return;
+    }
+    if(command.action==='change'&&binding.presence==='unknown')throw Error('ambiguous');
+    if(command.action==='change'&&binding.presence==='absent') {
       if(!options.missing[target])throw Error('missing');
       if(options.missing[target]==='skip')return;
     }
     if(command.action==='remove'&&command.value.color&&doc.controls.colors.glasses!==command.value.color.hex)throw Error('ambiguous');
-    const mode=command.action==='remove'?'no':command.action==='add'||command.action==='change'?'yes':command.action==='preserve'?'auto':null;
+    const mode=command.action==='remove'?'no':command.action==='add'||command.action==='change'?'yes':null;
     if(!mode)throw Error('unsupported');
-    const text=clone(doc.catalog.glasses[mode]);
-    if(command.value.color&&mode!=='no') {
-      text.bg+=` Използвай точно ${command.value.color.hex} (${command.value.color.rgb}) за рамките на очилата.`;
-      text.en+=` Use exactly ${command.value.color.hex} (${command.value.color.rgb}) for the glasses frames.`;
-      doc.controls.colors.glasses=command.value.color.hex;
-    }else delete doc.controls.colors.glasses;
-    replaceBinding(doc,binding,text);doc.controls.glassesMode=mode;binding.commands=[clone(command)];return;
+    replaceGlasses(doc,binding,mode,mode==='no'?undefined:command.value.color?.hex);return;
   }
   if(command.action==='preserve')return;
   if(current?.action==='remove'&&command.action==='change') {
@@ -140,8 +160,7 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
   const normalized=clone(command);delete normalized.value.previousColor;
   // Render the state without repeating the old-color precondition in the applied instruction.
   if(command.value.previousColor) {
-    const clean=analyzeCommands(`Make ${target} ${command.value.color!.hex}`).commands[0];
-    normalized.textBg=clean.textBg;normalized.textEn=clean.textEn;
+    renderCommand(normalized,index);
   }
   replaceBinding(doc,binding,{bg:normalized.textBg,en:normalized.textEn});binding.commands=[normalized];
   if(command.action==='remove')delete doc.controls.colors[target];

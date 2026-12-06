@@ -1,0 +1,833 @@
+✖ review 10115 P1: explicit glasses yes conflicts with a prohibition to add glasses (425.206ms)
+✖ review 10115 P2: old-color command must preserve modifiers or refuse explicitly (409.2599ms)
+✖ review 10115 P1: shared color control updates BOTH garments when choosing the current shirt color (866.6514ms)
+✖ review 10115 P1: Undo restores automatic nulls, semantic state and warnings (1152.9946ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 0
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2666.3406
+
+✖ failing tests:
+
+test at src\prompt-editor\editor.test.mjs:102:1
+✖ review 10115 P1: explicit glasses yes conflicts with a prohibition to add glasses (425.206ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + {
+  +   bindings: [
+  +     {
+  +       commands: [
+  +         {
+  +           action: 'change',
+  +           conflicts: [],
+  +           endIndex: 18,
+  +           originalText: 'Make shirt #FFFF00',
+  +           startIndex: 0,
+  +           status: 'recognized',
+  +           suggestions: [],
+  +           target: 'shirt',
+  +           textBg: 'Промени риза — ярко силно наситено жълто.',
+  +           textEn: 'Change the shirt to bright highly saturated yellow.',
+  +           value: {
+  +             color: {
+  +               descriptionBg: 'ярко силно наситено жълто',
+  +               descriptionEn: 'bright highly saturated yellow',
+  +               hex: '#FFFF00',
+  +               nameBg: 'ярко силно наситено жълто',
+  +               nameEn: 'bright highly saturated yellow',
+  +               rgb: 'RGB (255, 255, 0)',
+  +               source: 'hex'
+  +             },
+  +             modifiers: [],
+  +             negated: false
+  +           },
+  +           warnings: []
+  +         },
+  +         {
+  +           action: 'change',
+  +           conflicts: [],
+  +           endIndex: 21,
+  +           originalText: 'Make trousers #FFFF00',
+  +           startIndex: 0,
+  +           status: 'recognized',
+  +           suggestions: [],
+  +           target: 'trousers',
+  +           textBg: 'Промени панталон — ярко силно наситено жълто.',
+  +           textEn: 'Change the trousers to bright highly saturated yellow.',
+  +           value: {
+  +             color: {
+  +               descriptionBg: 'ярко силно наситено жълто',
+  +               descriptionEn: 'bright highly saturated yellow',
+  +               hex: '#FFFF00',
+  +               nameBg: 'ярко силно наситено жълто',
+  +               nameEn: 'bright highly saturated yellow',
+  +               rgb: 'RGB (255, 255, 0)',
+  +               source: 'hex'
+  +             },
+  +             modifiers: [],
+  +             negated: false
+  +           },
+  +           warnings: []
+  +         }
+  +       ],
+  +       id: 'garment-colors',
+  +       kind: 'colors',
+  +       targets: [
+  +         'shirt',
+  +         'trousers'
+  +       ],
+  +       text: {
+  +         bg: 'Използвай ярко силно наситено жълто (#FFFF00, RGB (255, 255, 0)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +           '\n' +
+  +           'Приложи избрания цвят според следните правила:\n' +
+  +           '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +           '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +           '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +           '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +           '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.',
+  +         en: 'Use bright highly saturated yellow (#FFFF00, RGB (255, 255, 0)) as the primary costume color. Maintain the selected yellow hue; do not shift it to another color family.\n' +
+  +           '\n' +
+  +           'Apply the selected color according to these rules:\n' +
+  +           '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +           '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +           '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +           '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +           '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.'
+  +       }
+  +     },
+  +     {
+  +       commands: [
+  +         {
+  +           action: 'preserve',
+  +           conflicts: [],
+  +           endIndex: 16,
+  +           originalText: 'Preserve glasses',
+  +           startIndex: 0,
+  +           status: 'recognized',
+  +           suggestions: [],
+  +           target: 'glasses',
+  +           textBg: 'Запази очила.',
+  +           textEn: 'Preserve glasses.',
+  +           value: {
+  +             modifiers: [],
+  +             negated: false
+  +           },
+  +           warnings: []
+  +         }
+  +       ],
+  +       id: 'glasses',
+  +       kind: 'glasses',
+  +       targets: [
+  +         'glasses'
+  +       ],
+  +       text: {
+  +         bg: 'Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.',
+  +         en: 'The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.'
+  +       }
+  +     },
+  +     {
+  +       commands: [
+  +         {
+  +           action: 'add',
+  +           conflicts: [],
+  +           endIndex: 18,
+  +           originalText: 'Do not add glasses',
+  +           startIndex: 0,
+  +           status: 'recognized',
+  +           suggestions: [],
+  +           target: 'glasses',
+  +           textBg: 'Не добавяй очила.',
+  +           textEn: 'Do not add glasses.',
+  +           value: {
+  +             modifiers: [],
+  +             negated: true
+  +           },
+  +           warnings: []
+  +         }
+  +       ],
+  +       id: 'prohibition:["glasses","add",true,null,null,[],null]',
+  +       kind: 'prohibition',
+  +       targets: [
+  +         'glasses'
+  +       ],
+  +       text: {
+  +         bg: 'Не добавяй очила.',
+  +         en: 'Do not add glasses.'
+  +       }
+  +     }
+  +   ],
+  +   catalog: {
+  +     baseColor: '#FFFF00',
+  +     colorBlock: {
+  +       bg: 'Използвай ярко силно наситено жълто (#FFFF00, RGB (255, 255, 0)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +         '\n' +
+  +         'Приложи избрания цвят според следните правила:\n' +
+  +         '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +         '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +         '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +         '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +         '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.',
+  +       en: 'Use bright highly saturated yellow (#FFFF00, RGB (255, 255, 0)) as the primary costume color. Maintain the selected yellow hue; do not shift it to another color family.\n' +
+  +         '\n' +
+  +         'Apply the selected color according to these rules:\n' +
+  +         '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +         '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +         '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +         '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +         '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.'
+  +     },
+  +     glasses: {
+  +       auto: {
+  +         bg: 'Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.',
+  +         en: 'Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.'
+  +       },
+  +       no: {
+  +         bg: 'ВНИМАНИЕ: Избрано е умишлено премахване на очилата, независимо че ги има в оригиналната снимка. Премахни очилата напълно. Изобрази естествено двете очи, клепачите и веждите. Не оставяй рамки, стъкла, отблясъци или части от очилата. Не добавяй никакви очила или други аксесоари върху очите.',
+  +         en: 'IMPORTANT: The glasses are intentionally requested to be removed, even though they are visible in the original reference photo. Completely remove the glasses. Render both eyes, eyelids and eyebrows naturally. Leave no frames, lenses, reflections or remnants of the glasses. Do not add any eyewear or accessories over the eyes.'
+  +       },
+  +       yes: {
+  +         bg: 'Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.',
+  +         en: 'The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.'
+  +       }
+  +     },
+  +     prompt: {
+  +       bg: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n' +
+  +         '\n' +
+  +         'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.\n' +
+  +         '\n' +
+  +         'Използвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n' +
+  +         '\n' +
+  +         'Възпроизведи вярно носията от второто изображение, включително:\n' +
+  +         '- Оригиналната бродирана жилетка.\n' +
+  +         '- Кройката на ризата и традиционната ѝ бродерия.\n' +
+  +         '- Традиционния панталон.\n' +
+  +         '- Червения пояс.\n' +
+  +         '- Белите чорапи с червени декоративни шарки.\n' +
+  +         '- Традиционните кафяви кожени цървули.\n' +
+  +         '- Бродираната бяла кърпичка.\n' +
+  +         '\n' +
+  +         'Използвай ярко силно наситено жълто (#FFFF00, RGB (255, 255, 0)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +         '\n' +
+  +         'Приложи избрания цвят според следните правила:\n' +
+  +         '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +         '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +         '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +         '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +         '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n' +
+  +         '\n' +
+  +         'Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n' +
+  +         '\n' +
+  +         'Следвай позата на тялото и разположението на крайниците от второто изображение.\n' +
+  +         '\n' +
+  +         'Обърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n' +
+  +         '\n' +
+  +         'Героят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n' +
+  +         '\n' +
+  +         'Покажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.',
+  +       en: 'Transform the person in the first reference image into a Bulgarian folk flag bearer.\n' +
+  +         '\n' +
+  +         'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.\n' +
+  +         '\n' +
+  +         'Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n' +
+  +         '\n' +
+  +         'Faithfully reproduce the costume from the second reference image, including:\n' +
+  +         '- The original embroidered vest.\n' +
+  +         "- The shirt's cut and traditional embroidery.\n" +
+  +         '- The traditional trousers.\n' +
+  +         '- The red waist sash.\n' +
+  +         '- The white socks with red decorative patterns.\n' +
+  +         '- The traditional brown leather tsarvuli shoes.\n' +
+  +         '- The embroidered white handkerchief.\n' +
+  +         '\n' +
+  +         'Use bright highly saturated yellow (#FFFF00, RGB (255, 255, 0)) as the primary costume color. Maintain the selected yellow hue; do not shift it to another color family.\n' +
+  +         '\n' +
+  +         'Apply the selected color according to these rules:\n' +
+  +         '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +         '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +         '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +         '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +         '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n' +
+  +         '\n' +
+  +         'Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n' +
+  +         '\n' +
+  +         'Match the body pose and limb positions of the second reference image.\n' +
+  +         '\n' +
+  +         "Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n" +
+  +         '\n' +
+  +         "The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n" +
+  +         '\n' +
+  +         'Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.'
+  +     }
+  +   },
+  +   controls: {
+  +     colors: {
+  +       shirt: '#FFFF00',
+  +       trousers: '#FFFF00'
+  +     },
+  +     glassesMode: 'yes'
+  +   },
+  +   texts: {
+  +     bg: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n' +
+  +       '\n' +
+  +       'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.\n' +
+  +       '\n' +
+  +       'Използвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n' +
+  +       '\n' +
+  +       'Възпроизведи вярно носията от второто изображение, включително:\n' +
+  +       '- Оригиналната бродирана жилетка.\n' +
+  +       '- Кройката на ризата и традиционната ѝ бродерия.\n' +
+  +       '- Традиционния панталон.\n' +
+  +       '- Червения пояс.\n' +
+  +       '- Белите чорапи с червени декоративни шарки.\n' +
+  +       '- Традиционните кафяви кожени цървули.\n' +
+  +       '- Бродираната бяла кърпичка.\n' +
+  +       '\n' +
+  +       'Използвай ярко силно наситено жълто (#FFFF00, RGB (255, 255, 0)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +       '\n' +
+  +       'Приложи избрания цвят според следните правила:\n' +
+  +       '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +       '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +       '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +       '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +       '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n' +
+  +       '\n' +
+  +       'Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n' +
+  +       '\n' +
+  +       'Следвай позата на тялото и разположението на крайниците от второто изображение.\n' +
+  +       '\n' +
+  +       'Обърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n' +
+  +       '\n' +
+  +       'Героят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n' +
+  +       '\n' +
+  +       'Покажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.\n' +
+  +       '\n' +
+  +       'Не добавяй очила.',
+  +     en: 'Transform the person in the first reference image into a Bulgarian folk flag bearer.\n' +
+  +       '\n' +
+  +       'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.\n' +
+  +       '\n' +
+  +       'Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n' +
+  +       '\n' +
+  +       'Faithfully reproduce the costume from the second reference image, including:\n' +
+  +       '- The original embroidered vest.\n' +
+  +       "- The shirt's cut and traditional embroidery.\n" +
+  +       '- The traditional trousers.\n' +
+  +       '- The red waist sash.\n' +
+  +       '- The white socks with red decorative patterns.\n' +
+  +       '- The traditional brown leather tsarvuli shoes.\n' +
+  +       '- The embroidered white handkerchief.\n' +
+  +       '\n' +
+  +       'Use bright highly saturated yellow (#FFFF00, RGB (255, 255, 0)) as the primary costume color. Maintain the selected yellow hue; do not shift it to another color family.\n' +
+  +       '\n' +
+  +       'Apply the selected color according to these rules:\n' +
+  +       '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +       '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +       '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +       '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +       '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n' +
+  +       '\n' +
+  +       'Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n' +
+  +       '\n' +
+  +       'Match the body pose and limb positions of the second reference image.\n' +
+  +       '\n' +
+  +       "Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n" +
+  +       '\n' +
+  +       "The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n" +
+  +       '\n' +
+  +       'Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.\n' +
+  +       '\n' +
+  +       'Do not add glasses.'
+  +   }
+  + }
+  - undefined
+
+      at TestContext.<anonymous> (file:///C:/projects/Nosia/src/prompt-editor/editor.test.mjs:103:96)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { texts: { bg: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n\nЗапази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.\n\nИзползвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n\nВъзпроизведи вярно носията от второто изображение, включително:\n- Оригиналната бродирана жилетка.\n- Кройката на ризата и традиционната ѝ бродерия.\n- Традиционния панталон.\n- Червения пояс.\n- Белите чорапи с червени декоративни шарки.\n- Традиционните кафяви кожени цървули.\n- Бродираната бяла кърпичка.\n\nИзползвай ярко силно наситено жълто (#FFFF00, RGB (255, 255, 0)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n\nПриложи избрания цвят според следните правила:\n- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n\nНе заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n\nСледвай позата на тялото и разположението на крайниците от второто изображение.\n\nОбърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n\nГероят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n\nПокажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.\n\nНе добавяй очила.', en: "Transform the person in the first reference image into a Bulgarian folk flag bearer.\n\nPreserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.\n\nUse the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n\nFaithfully reproduce the costume from the second reference image, including:\n- The original embroidered vest.\n- The shirt's cut and traditional embroidery.\n- The traditional trousers.\n- The red waist sash.\n- The white socks with red decorative patterns.\n- The traditional brown leather tsarvuli shoes.\n- The embroidered white handkerchief.\n\nUse bright highly saturated yellow (#FFFF00, RGB (255, 255, 0)) as the primary costume color. Maintain the selected yellow hue; do not shift it to another color family.\n\nApply the selected color according to these rules:\n- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n- Preserve the original red embroidery and decorative patterns on both garments.\n- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n\nDo not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n\nMatch the body pose and limb positions of the second reference image.\n\nTurn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n\nThe character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n\nShow the entire character, including the complete flag and traditional footwear, on a clean white background. No text.\n\nDo not add glasses." }, catalog: { prompt: [Object], colorBlock: [Object], glasses: [Object], baseColor: '#FFFF00' }, controls: { colors: [Object], glassesMode: 'yes' }, bindings: [ [Object], [Object], [Object] ] },
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\prompt-editor\editor.test.mjs:105:1
+✖ review 10115 P2: old-color command must preserve modifiers or refuse explicitly (409.2599ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(p.next.texts.en.includes('shorter'))
+
+      at TestContext.<anonymous> (file:///C:/projects/Nosia/src/prompt-editor/editor.test.mjs:108:167)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at src\prompt.test.mjs:252:1
+✖ review 10115 P1: shared color control updates BOTH garments when choosing the current shirt color (866.6514ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + '#654321'
+  - '#123456'
+
+      at TestContext.<anonymous> (file:///C:/projects/Nosia/src/prompt.test.mjs:254:75)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '#654321',
+    expected: '#123456',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at src\prompt.test.mjs:257:1
+✖ review 10115 P1: Undo restores automatic nulls, semantic state and warnings (1152.9946ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    {
+  +   albumPromptWarnings: [],
+  -   albumPromptWarnings: [
+  -     'Existing warning'
+  -   ],
+      color: '#273731',
+  +   editorOwned: {
+  +     bindings: [
+  +       {
+  +         commands: [
+  +           {
+  +             action: 'change',
+  +             conflicts: [],
+  +             endIndex: 18,
+  +             originalText: 'Make shirt #273731',
+  +             startIndex: 0,
+  +             status: 'recognized',
+  +             suggestions: [],
+  +             target: 'shirt',
+  +             textBg: 'Промени риза — много тъмно приглушено зелено със сивкав оттенък.',
+  +             textEn: 'Change the shirt to very dark muted green with a gray undertone.',
+  +             value: {
+  +               color: {
+  +                 descriptionBg: 'много тъмно приглушено зелено със сивкав оттенък',
+  +                 descriptionEn: 'very dark muted green with a gray undertone',
+  +                 hex: '#273731',
+  +                 nameBg: 'много тъмно приглушено зелено със сивкав оттенък',
+  +                 nameEn: 'very dark muted green with a gray undertone',
+  +                 rgb: 'RGB (39, 55, 49)',
+  +                 source: 'hex'
+  +               },
+  +               modifiers: [],
+  +               negated: false
+  +             },
+  +             warnings: []
+  +           },
+  +           {
+  +             action: 'change',
+  +             conflicts: [],
+  +             endIndex: 21,
+  +             originalText: 'Make trousers #273731',
+  +             startIndex: 0,
+  +             status: 'recognized',
+  +             suggestions: [],
+  +             target: 'trousers',
+  +             textBg: 'Промени панталон — много тъмно приглушено зелено със сивкав оттенък.',
+  +             textEn: 'Change the trousers to very dark muted green with a gray undertone.',
+  +             value: {
+  +               color: {
+  +                 descriptionBg: 'много тъмно приглушено зелено със сивкав оттенък',
+  +                 descriptionEn: 'very dark muted green with a gray undertone',
+  +                 hex: '#273731',
+  +                 nameBg: 'много тъмно приглушено зелено със сивкав оттенък',
+  +                 nameEn: 'very dark muted green with a gray undertone',
+  +                 rgb: 'RGB (39, 55, 49)',
+  +                 source: 'hex'
+  +               },
+  +               modifiers: [],
+  +               negated: false
+  +             },
+  +             warnings: []
+  +           }
+  +         ],
+  +         id: 'garment-colors',
+  +         kind: 'colors',
+  +         targets: [
+  +           'shirt',
+  +           'trousers'
+  +         ],
+  +         text: {
+  +           bg: 'Използвай много тъмно приглушено зелено със сивкав оттенък (#273731, RGB (39, 55, 49)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +             '\n' +
+  +             'Приложи избрания цвят според следните правила:\n' +
+  +             '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +             '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +             '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +             '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +             '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.',
+  +           en: 'Use very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n' +
+  +             '\n' +
+  +             'Apply the selected color according to these rules:\n' +
+  +             '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +             '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +             '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +             '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +             '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.'
+  +         }
+  +       },
+  +       {
+  +         commands: [
+  +           {
+  +             action: 'preserve',
+  +             conflicts: [],
+  +             endIndex: 16,
+  +             originalText: 'Preserve glasses',
+  +             startIndex: 0,
+  +             status: 'recognized',
+  +             suggestions: [],
+  +             target: 'glasses',
+  +             textBg: 'Запази очила.',
+  +             textEn: 'Preserve glasses.',
+  +             value: {
+  +               modifiers: [],
+  +               negated: false
+  +             },
+  +             warnings: []
+  +           }
+  +         ],
+  +         id: 'glasses',
+  +         kind: 'glasses',
+  +         targets: [
+  +           'glasses'
+  +         ],
+  +         text: {
+  +           bg: 'Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.',
+  +           en: 'Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.'
+  +         }
+  +       }
+  +     ],
+  +     catalog: {
+  +       baseColor: '#273731',
+  +       colorBlock: {
+  +         bg: 'Използвай много тъмно приглушено зелено със сивкав оттенък (#273731, RGB (39, 55, 49)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +           '\n' +
+  +           'Приложи избрания цвят според следните правила:\n' +
+  +           '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +           '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +           '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +           '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +           '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.',
+  +         en: 'Use very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n' +
+  +           '\n' +
+  +           'Apply the selected color according to these rules:\n' +
+  +           '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +           '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +           '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +           '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +           '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.'
+  +       },
+  +       glasses: {
+  +         auto: {
+  +           bg: 'Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.',
+  +           en: 'Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.'
+  +         },
+  +         no: {
+  +           bg: 'ВНИМАНИЕ: Избрано е умишлено премахване на очилата, независимо че ги има в оригиналната снимка. Премахни очилата напълно. Изобрази естествено двете очи, клепачите и веждите. Не оставяй рамки, стъкла, отблясъци или части от очилата. Не добавяй никакви очила или други аксесоари върху очите.',
+  +           en: 'IMPORTANT: The glasses are intentionally requested to be removed, even though they are visible in the original reference photo. Completely remove the glasses. Render both eyes, eyelids and eyebrows naturally. Leave no frames, lenses, reflections or remnants of the glasses. Do not add any eyewear or accessories over the eyes.'
+  +         },
+  +         yes: {
+  +           bg: 'Оригиналният човек носи очила. Запази очилата му и тяхната форма; не ги премахвай и не ги заменяй.',
+  +           en: 'The person in the original photo wears glasses. Preserve their glasses and frame shape; do not remove or replace them.'
+  +         }
+  +       },
+  +       prompt: {
+  +         bg: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n' +
+  +           '\n' +
+  +           'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.\n' +
+  +           '\n' +
+  +           'Използвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n' +
+  +           '\n' +
+  +           'Възпроизведи вярно носията от второто изображение, включително:\n' +
+  +           '- Оригиналната бродирана жилетка.\n' +
+  +           '- Кройката на ризата и традиционната ѝ бродерия.\n' +
+  +           '- Традиционния панталон.\n' +
+  +           '- Червения пояс.\n' +
+  +           '- Белите чорапи с червени декоративни шарки.\n' +
+  +           '- Традиционните кафяви кожени цървули.\n' +
+  +           '- Бродираната бяла кърпичка.\n' +
+  +           '\n' +
+  +           'Използвай много тъмно приглушено зелено със сивкав оттенък (#273731, RGB (39, 55, 49)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +           '\n' +
+  +           'Приложи избрания цвят според следните правила:\n' +
+  +           '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +           '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +           '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +           '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +           '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n' +
+  +           '\n' +
+  +           'Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n' +
+  +           '\n' +
+  +           'Следвай позата на тялото и разположението на крайниците от второто изображение.\n' +
+  +           '\n' +
+  +           'Обърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n' +
+  +           '\n' +
+  +           'Героят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n' +
+  +           '\n' +
+  +           'Покажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.',
+  +         en: 'Transform the person in the first reference image into a Bulgarian folk flag bearer.\n' +
+  +           '\n' +
+  +           'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.\n' +
+  +           '\n' +
+  +           'Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n' +
+  +           '\n' +
+  +           'Faithfully reproduce the costume from the second reference image, including:\n' +
+  +           '- The original embroidered vest.\n' +
+  +           "- The shirt's cut and traditional embroidery.\n" +
+  +           '- The traditional trousers.\n' +
+  +           '- The red waist sash.\n' +
+  +           '- The white socks with red decorative patterns.\n' +
+  +           '- The traditional brown leather tsarvuli shoes.\n' +
+  +           '- The embroidered white handkerchief.\n' +
+  +           '\n' +
+  +           'Use very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n' +
+  +           '\n' +
+  +           'Apply the selected color according to these rules:\n' +
+  +           '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +           '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +           '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +           '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +           '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n' +
+  +           '\n' +
+  +           'Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n' +
+  +           '\n' +
+  +           'Match the body pose and limb positions of the second reference image.\n' +
+  +           '\n' +
+  +           "Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n" +
+  +           '\n' +
+  +           "The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n" +
+  +           '\n' +
+  +           'Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.'
+  +       }
+  +     },
+  +     controls: {
+  +       colors: {
+  +         shirt: '#273731',
+  +         trousers: '#273731'
+  +       },
+  +       glassesMode: 'auto'
+  +     },
+  +     texts: {
+  +       bg: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n' +
+  +         '\n' +
+  +         'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.\n' +
+  +         '\n' +
+  +         'Използвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n' +
+  +         '\n' +
+  +         'Възпроизведи вярно носията от второто изображение, включително:\n' +
+  +         '- Оригиналната бродирана жилетка.\n' +
+  +         '- Кройката на ризата и традиционната ѝ бродерия.\n' +
+  +         '- Традиционния панталон.\n' +
+  +         '- Червения пояс.\n' +
+  +         '- Белите чорапи с червени декоративни шарки.\n' +
+  +         '- Традиционните кафяви кожени цървули.\n' +
+  +         '- Бродираната бяла кърпичка.\n' +
+  +         '\n' +
+  +         'Използвай много тъмно приглушено зелено със сивкав оттенък (#273731, RGB (39, 55, 49)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +         '\n' +
+  +         'Приложи избрания цвят според следните правила:\n' +
+  +         '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +         '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +         '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +         '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +         '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n' +
+  +         '\n' +
+  +         'Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n' +
+  +         '\n' +
+  +         'Следвай позата на тялото и разположението на крайниците от второто изображение.\n' +
+  +         '\n' +
+  +         'Обърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n' +
+  +         '\n' +
+  +         'Героят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n' +
+  +         '\n' +
+  +         'Покажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.',
+  +       en: 'Transform the person in the first reference image into a Bulgarian folk flag bearer.\n' +
+  +         '\n' +
+  +         'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.\n' +
+  +         '\n' +
+  +         'Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n' +
+  +         '\n' +
+  +         'Faithfully reproduce the costume from the second reference image, including:\n' +
+  +         '- The original embroidered vest.\n' +
+  +         "- The shirt's cut and traditional embroidery.\n" +
+  +         '- The traditional trousers.\n' +
+  +         '- The red waist sash.\n' +
+  +         '- The white socks with red decorative patterns.\n' +
+  +         '- The traditional brown leather tsarvuli shoes.\n' +
+  +         '- The embroidered white handkerchief.\n' +
+  +         '\n' +
+  +         'Use very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n' +
+  +         '\n' +
+  +         'Apply the selected color according to these rules:\n' +
+  +         '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +         '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +         '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +         '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +         '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n' +
+  +         '\n' +
+  +         'Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n' +
+  +         '\n' +
+  +         'Match the body pose and limb positions of the second reference image.\n' +
+  +         '\n' +
+  +         "Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n" +
+  +         '\n' +
+  +         "The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n" +
+  +         '\n' +
+  +         'Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.'
+  +     }
+  +   },
+  +   editorStyle: 'preserve',
+  -   editorOwned: null,
+  -   editorStyle: '',
+      glassesMode: 'auto',
+  +   promptBgEdit: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n' +
+  +     '\n' +
+  +     'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.\n' +
+  +     '\n' +
+  +     'Използвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n' +
+  +     '\n' +
+  +     'Възпроизведи вярно носията от второто изображение, включително:\n' +
+  +     '- Оригиналната бродирана жилетка.\n' +
+  +     '- Кройката на ризата и традиционната ѝ бродерия.\n' +
+  +     '- Традиционния панталон.\n' +
+  +     '- Червения пояс.\n' +
+  +     '- Белите чорапи с червени декоративни шарки.\n' +
+  +     '- Традиционните кафяви кожени цървули.\n' +
+  +     '- Бродираната бяла кърпичка.\n' +
+  +     '\n' +
+  +     'Използвай много тъмно приглушено зелено със сивкав оттенък (#273731, RGB (39, 55, 49)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n' +
+  +     '\n' +
+  +     'Приложи избрания цвят според следните правила:\n' +
+  +     '- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n' +
+  +     '- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n' +
+  +     '- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n' +
+  +     '- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n' +
+  +     '- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n' +
+  +     '\n' +
+  +     'Не заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n' +
+  +     '\n' +
+  +     'Следвай позата на тялото и разположението на крайниците от второто изображение.\n' +
+  +     '\n' +
+  +     'Обърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n' +
+  +     '\n' +
+  +     'Героят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n' +
+  +     '\n' +
+  +     'Покажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.',
+  +   promptEdit: 'Transform the person in the first reference image into a Bulgarian folk flag bearer.\n' +
+  +     '\n' +
+  +     'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.\n' +
+  +     '\n' +
+  +     'Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n' +
+  +     '\n' +
+  +     'Faithfully reproduce the costume from the second reference image, including:\n' +
+  +     '- The original embroidered vest.\n' +
+  +     "- The shirt's cut and traditional embroidery.\n" +
+  +     '- The traditional trousers.\n' +
+  +     '- The red waist sash.\n' +
+  +     '- The white socks with red decorative patterns.\n' +
+  +     '- The traditional brown leather tsarvuli shoes.\n' +
+  +     '- The embroidered white handkerchief.\n' +
+  +     '\n' +
+  +     'Use very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n' +
+  +     '\n' +
+  +     'Apply the selected color according to these rules:\n' +
+  +     '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +     '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +     '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +     '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +     '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n' +
+  +     '\n' +
+  +     'Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n' +
+  +     '\n' +
+  +     'Match the body pose and limb positions of the second reference image.\n' +
+  +     '\n' +
+  +     "Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n" +
+  +     '\n' +
+  +     "The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n" +
+  +     '\n' +
+  +     'Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.',
+  -   promptBgEdit: null,
+  -   promptEdit: null,
+      promptStatus: 'Existing status',
+  +   reuseBaseline: 'Transform the person in the first reference image into a Bulgarian folk flag bearer.\n' +
+  +     '\n' +
+  +     'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.\n' +
+  +     '\n' +
+  +     'Use the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n' +
+  +     '\n' +
+  +     'Faithfully reproduce the costume from the second reference image, including:\n' +
+  +     '- The original embroidered vest.\n' +
+  +     "- The shirt's cut and traditional embroidery.\n" +
+  +     '- The traditional trousers.\n' +
+  +     '- The red waist sash.\n' +
+  +     '- The white socks with red decorative patterns.\n' +
+  +     '- The traditional brown leather tsarvuli shoes.\n' +
+  +     '- The embroidered white handkerchief.\n' +
+  +     '\n' +
+  +     'Use very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n' +
+  +     '\n' +
+  +     'Apply the selected color according to these rules:\n' +
+  +     '- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n' +
+  +     '- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n' +
+  +     '- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n' +
+  +     '- Preserve the original red embroidery and decorative patterns on both garments.\n' +
+  +     '- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n' +
+  +     '\n' +
+  +     'Do not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n' +
+  +     '\n' +
+  +     'Match the body pose and limb positions of the second reference image.\n' +
+  +     '\n' +
+  +     "Turn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n" +
+  +     '\n' +
+  +     "The character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n" +
+  +     '\n' +
+  +     'Show the entire character, including the complete flag and traditional footwear, on a clean white background. No text.',
+  +   reuseWarning: false,
+  +   reusingSettings: true
+  -   reuseBaseline: null,
+  -   reuseWarning: true,
+  -   reusingSettings: false
+    }
+
+      at TestContext.<anonymous> (file:///C:/projects/Nosia/src/prompt.test.mjs:259:78)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { promptEdit: "Transform the person in the first reference image into a Bulgarian folk flag bearer.\n\nPreserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.\n\nUse the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n\nFaithfully reproduce the costume from the second reference image, including:\n- The original embroidered vest.\n- The shirt's cut and traditional embroidery.\n- The traditional trousers.\n- The red waist sash.\n- The white socks with red decorative patterns.\n- The traditional brown leather tsarvuli shoes.\n- The embroidered white handkerchief.\n\nUse very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n\nApply the selected color according to these rules:\n- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n- Preserve the original red embroidery and decorative patterns on both garments.\n- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n\nDo not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n\nMatch the body pose and limb positions of the second reference image.\n\nTurn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n\nThe character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n\nShow the entire character, including the complete flag and traditional footwear, on a clean white background. No text.", promptBgEdit: 'Преобразувай човека от първото референтно изображение в български народен знаменосец.\n\nЗапази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност. Запази точно наличието или липсата на очила от оригиналната снимка. Не добавяй очила, ако човекът не носи такива.\n\nИзползвай второто изображение като основна визуална референция за точната поза, традиционната българска народна носия и аксесоарите.\n\nВъзпроизведи вярно носията от второто изображение, включително:\n- Оригиналната бродирана жилетка.\n- Кройката на ризата и традиционната ѝ бродерия.\n- Традиционния панталон.\n- Червения пояс.\n- Белите чорапи с червени декоративни шарки.\n- Традиционните кафяви кожени цървули.\n- Бродираната бяла кърпичка.\n\nИзползвай много тъмно приглушено зелено със сивкав оттенък (#273731, RGB (39, 55, 49)) като основен цвят на носията. Запази точно избрания цвят, без да го изместваш към друга цветова гама.\n\nПриложи избрания цвят според следните правила:\n- Риза: избраният HEX/RGB цвят има приоритет над оригиналния цвят на основния плат във второто референтно изображение. Оцвети цялата основна материя на ризата, включително предницата и двата ръкава, точно в избрания цвят. Не оставяй бял плат, освен когато избраният цвят е бяло.\n- Панталон: използвай същия нюанс като ризата, но малко по-тъмен.\n- Поддържай ясно видима тонална разлика между ризата и панталона, като ги запазиш в една цветова гама.\n- Запази оригиналната червена бродерия и декоративните шарки и на двете дрехи.\n- Запази непроменени оригиналните цветове и дизайн на жилетката, пояса, чорапите, обувките и кърпичката. Инструкциите за оцветяване се отнасят само до основния плат на ризата и панталона, а не до шевиците, декоративните елементи, знамето или останалите аксесоари.\n\nНе заменяй традиционните обувки с ботуши. Не преработвай и не осъвременявай носията.\n\nСледвай позата на тялото и разположението на крайниците от второто изображение.\n\nОбърни главата на героя леко към собствената му вдигната дясна ръка (отляво за зрителя). Героят трябва да гледа леко нагоре, право към българското знаме, като и главата, и погледът са насочени към знамето. Запази естествено, гордо изражение. Не гледай право към зрителя.\n\nГероят държи българско знаме в собствената си вдигната дясна ръка (отляво за зрителя), с точно три равни хоризонтални ивици: бяла, зелена и червена отгоре надолу. Запази бялата ивица неутрално бяла, без синкав оттенък. Героят държи бродираната бяла кърпичка в собствената си лява ръка.\n\nПокажи целия герой, включително цялото знаме и традиционните обувки, на чист бял фон. Без надписи.', editorOwned: { texts: [Object], catalog: [Object], controls: [Object], bindings: [Array] }, editorStyle: 'preserve', reusingSettings: true, reuseBaseline: "Transform the person in the first reference image into a Bulgarian folk flag bearer.\n\nPreserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity. Preserve exactly whether the person in the original photo wears glasses or not. Do not add glasses if none are present.\n\nUse the second reference image as the primary visual reference for the exact pose, traditional Bulgarian folk costume and accessories.\n\nFaithfully reproduce the costume from the second reference image, including:\n- The original embroidered vest.\n- The shirt's cut and traditional embroidery.\n- The traditional trousers.\n- The red waist sash.\n- The white socks with red decorative patterns.\n- The traditional brown leather tsarvuli shoes.\n- The embroidered white handkerchief.\n\nUse very dark muted green with a gray undertone (#273731, RGB (39, 55, 49)) as the primary costume color. Maintain the selected green hue; do not shift it to another color family.\n\nApply the selected color according to these rules:\n- Shirt: the selected HEX/RGB color takes priority over the original base-fabric color in the second reference image. Color the entire base fabric of the shirt, including the front and both sleeves, in the exact selected color. Leave no white fabric unless the selected color is white.\n- Trousers: use the same hue as the shirt, but in a slightly darker shade.\n- Maintain a clearly visible tonal difference between the shirt and trousers while keeping them in the same color family.\n- Preserve the original red embroidery and decorative patterns on both garments.\n- Keep the original colors and designs of the vest, waist sash, socks, shoes and handkerchief unchanged. These coloring instructions apply only to the base fabric of the shirt and trousers, not to embroidery, decorative elements, the flag or other accessories.\n\nDo not replace the traditional shoes with boots. Do not redesign or modernize the costume.\n\nMatch the body pose and limb positions of the second reference image.\n\nTurn the character's head slightly toward their raised right hand (viewer's left). The character must look slightly upward directly at the Bulgarian flag, with both the head orientation and eye gaze directed toward the flag. Maintain a natural, proud facial expression. Do not look directly at the viewer.\n\nThe character holds a Bulgarian flag in their own raised right hand (viewer's left), with exactly three equal horizontal stripes: white, green and red from top to bottom. Keep the white stripe neutral white, without any blue tint. The character holds the embroidered white handkerchief in their own left hand.\n\nShow the entire character, including the complete flag and traditional footwear, on a clean white background. No text.", reuseWarning: false, albumPromptWarnings: [], promptStatus: 'Existing status', color: '#273731', glassesMode: 'auto' },
+    expected: { promptEdit: null, promptBgEdit: null, editorOwned: null, editorStyle: '', reusingSettings: false, reuseBaseline: null, reuseWarning: true, albumPromptWarnings: [ 'Existing warning' ], promptStatus: 'Existing status', color: '#273731', glassesMode: 'auto' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

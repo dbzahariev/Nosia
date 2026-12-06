@@ -29,7 +29,7 @@ function segments(text: string, index: DictionaryIndex): { text: string; start: 
   return result;
 }
 
-function render(command: StructuredCommand, index: DictionaryIndex): void {
+export function renderCommand(command: StructuredCommand, index: DictionaryIndex): void {
   if(command.status!=='recognized' || !command.action || !command.target)return;
   const target=index.byId.get(command.target)!;
   const action=index.dictionary.entries.find(entry=>entry.action===command.action)!;
@@ -125,7 +125,7 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
     command.warnings.push('Недовършена команда. Уточнете текста след свързващата дума.');
   if(command.warnings.length)command.status=command.action && command.target?'ambiguous':'unsupported';
   if(resolution.warning?.startsWith('Неясна') || targets.length>1)command.status='ambiguous';
-  render(command,index);
+  renderCommand(command,index);
   context.remember(command.target?[command.target]:[],command.status==='recognized');
   return command;
 }

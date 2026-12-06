@@ -5,15 +5,15 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import { loadTypeScript } from '../../scripts/load-typescript.mjs';
 
-const {createDocument,proposeEdit,applyEdit,documentKey,reconcileDocument}=loadTypeScript('src/prompt-editor/editor.ts');
+const {createDocument,proposeEdit,applyEdit,documentKey,reconcileDocument,setGlassesModeDocument}=loadTypeScript('src/prompt-editor/editor.ts');
 const {describeColor}=loadTypeScript('src/color-description.ts');
 const source=fs.readFileSync('src/main.ts','utf8'),tree=ts.createSourceFile('main.ts',source,99,true);
 const app=tree.statements.find(node=>ts.isClassDeclaration(node)&&node.name.text==='App');
 const methods=app.members.filter(node=>ts.isMethodDeclaration(node)&&['defaultPrompt','colorInfo','glassesInstruction'].includes(node.name.getText(tree)));
 const js=ts.transpileModule(`class Fixture{${methods.map(node=>node.getText(tree)).join('\n')}}`,{compilerOptions:{target:9}}).outputText;
 const Fixture=vm.runInNewContext(js+';Fixture',{describeColor});
-function fixture(style='preserve',hex='#FFFF00',glasses='yes'){
-  const a=Object.assign(new Fixture(),{color:()=>hex,renderMode:()=>style,glassesMode:()=>glasses,glassesStatus:()=>'uncertain'});
+function fixture(style='preserve',hex='#FFFF00',glasses='yes',detected='uncertain'){
+  const a=Object.assign(new Fixture(),{color:()=>hex,renderMode:()=>style,glassesMode:()=>glasses,glassesStatus:()=>detected});
   const prompt={bg:a.defaultPrompt('bg'),en:a.defaultPrompt('en')};
   const pair=mode=>{a.glassesMode=()=>mode;return{bg:a.glassesInstruction('bg'),en:a.glassesInstruction('en')};};
   const catalog={prompt,colorBlock:Object.fromEntries(['bg','en'].map(lang=>[lang,prompt[lang].split('\n\n').slice(4,6).join('\n\n')])),glasses:{auto:pair('auto'),yes:pair('yes'),no:pair('no')},baseColor:hex};
@@ -98,4 +98,62 @@ test('an existing manual prohibition cannot silently be overridden',()=>{
 });
 test('a filtered removal with a different color cannot remove the current object',()=>{
   const doc=apply(fixture(),'Add blue kalpak');assert.equal(proposeEdit(doc,'Remove green kalpak').issues[0].code,'ambiguous');
+});
+test('review 10115 P1: explicit glasses yes conflicts with a prohibition to add glasses',()=>{
+  const doc=fixture('preserve','#FFFF00','yes'),p=proposeEdit(doc,'Do not add glasses');assert.equal(p.next,undefined);assert.equal(p.issues[0].code,'conflict');
+});
+test('review 10115 P2: old-color command preserves modifiers in both rendered texts and structure',()=>{
+  const base=fixture(),doc=createDocument({bg:'Промени ризата в жълта.',en:'Make shirt yellow.'},base.catalog,base.controls),before=documentKey(doc);
+  const p=proposeEdit(doc,'Change yellow shirt to green shorter');
+  assert.deepEqual(p.issues,[]);const command=p.next.bindings.find(binding=>binding.targets.includes('shirt')).commands[0];assert.ok(command.value.modifiers.includes('shorter'));assert.ok(p.next.texts.en.includes('shorter'));assert.ok(p.next.texts.bg.includes('по-къси'));
+  assert.equal(command.value.previousColor,undefined);assert.ok(!p.next.texts.bg.includes('от жълто'));
+  assert.equal(documentKey(doc),before);
+});
+for(const [mode,detected,presence] of [['yes','uncertain','present'],['no','uncertain','absent'],['auto','uncertain','unknown'],['auto','yes','present'],['auto','no','absent']]){
+  test(`review 10115 P1: actual glasses state, negations and recreation ${mode}/${detected}`,()=>{
+    const doc=fixture('preserve','#FFFF00',mode,detected),rebuilt=createDocument(doc.texts,doc.catalog,doc.controls);
+    for(const state of [doc,rebuilt]){
+      assert.equal(state.bindings.find(binding=>binding.id==='glasses').presence,presence);
+      const before=documentKey(state);
+      for(const [command,action]of [['Do not add glasses','add'],['Не добавяй очила','add'],['Do not remove glasses','remove'],['Не премахвай очила','remove'],['Do not preserve glasses','preserve']]){
+        const p=proposeEdit(state,command),conflict=presence==='present'&&['add','preserve'].includes(action)||presence==='absent'&&action==='remove';
+        if(presence==='unknown'){assert.equal(p.next,undefined);assert.equal(p.issues[0].code,'ambiguous');}
+        else if(conflict){assert.equal(p.next,undefined);assert.equal(p.issues[0].code,'conflict');}
+        else assert.deepEqual(p.issues,[],command);
+        assert.equal(documentKey(state),before);
+      }
+    }
+  });
+}
+test('review 10115 P1: colored glasses keep their state and constraints after document recreation',()=>{
+  const doc=apply(fixture(),'Add #123456 glasses'),rebuilt=createDocument(doc.texts,doc.catalog,doc.controls);
+  assert.equal(rebuilt.bindings.find(binding=>binding.id==='glasses').presence,'present');
+  for(const state of [doc,rebuilt]){
+    assert.equal(proposeEdit(state,'Do not add #123456 glasses').issues[0].code,'conflict');
+    const allowed=apply(state,'Do not remove glasses');assert.equal(proposeEdit(allowed,'Remove glasses').issues[0].code,'conflict');
+    assert.deepEqual(apply(state,'Preserve glasses'),state);assert.equal(apply(state,'Remove glasses').controls.glassesMode,'no');
+  }
+});
+test('review 10115 P1: rebuilding a document also retains compatible explicit glasses prohibitions',()=>{
+  const doc=apply(fixture(),'Do not remove glasses'),rebuilt=createDocument(doc.texts,doc.catalog,doc.controls);
+  assert.ok(rebuilt.bindings.some(binding=>binding.kind==='prohibition'&&binding.targets.includes('glasses')));
+  for(const state of [doc,rebuilt]){
+    assert.equal(proposeEdit(state,'Remove glasses').issues[0].code,'conflict');assert.throws(()=>setGlassesModeDocument(state,'no'),/conflict/);
+    assert.throws(()=>setGlassesModeDocument(state,'auto'),/ambiguous/);assert.deepEqual(apply(state,'Preserve glasses'),state);
+  }
+});
+test('review 10115 P1: absent and unknown glasses are not silently assumed present for a color change',()=>{
+  for(const detected of ['uncertain','no']){
+    const doc=fixture('preserve','#FFFF00','auto',detected),p=proposeEdit(doc,'Make glasses blue');
+    assert.equal(p.next,undefined);assert.equal(p.issues[0].code,detected==='no'?'missing':'ambiguous');
+    assert.equal(apply(doc,'Add blue glasses').controls.glassesMode,'yes');
+  }
+});
+test('review 10115 P2: old-color change keeps modifiers AND the related object in both languages',()=>{
+  const base=fixture(),doc=createDocument({bg:base.texts.bg+'\n\nДобави жълти орнаменти.',en:base.texts.en+'\n\nAdd yellow ornaments.'},base.catalog,base.controls);
+  assert.ok(doc.bindings.some(binding=>binding.targets.includes('ornaments')));
+  const source='Preserve shirt. Change yellow ornaments to green shorter on it.',next=apply(doc,source),binding=next.bindings.find(binding=>binding.targets.includes('ornaments')),command=binding.commands[0];
+  assert.equal(command.value.previousColor,undefined);assert.equal(command.value.relatedTarget,'shirt');assert.deepEqual(command.value.modifiers,['shorter']);
+  assert.ok(binding.text.en.includes('shorter and green on the shirt'));assert.ok(binding.text.bg.includes('по-къси зелено върху риза'));assert.ok(!binding.text.bg.includes('от жълто'));
+  assert.equal(next.controls.colors.ornaments,'#008000');assert.deepEqual(apply(next,source),next);
 });

@@ -80,7 +80,7 @@ export class PromptEditorComponent implements OnDestroy {
       const before=this.document(),next=applyEdit(before,p,this.source());
       if(documentKey(next)===documentKey(before)){this.message.set('unchanged');return;}
       let accepted=false;
-      this.change.emit({base:documentKey(before),next,accept:()=>{
+      this.change.emit({kind:'apply',base:documentKey(before),next,accept:()=>{
         accepted=true;this.previous=before;this.canUndo.set(true);this.knownKey=documentKey(next);this.invalidate();this.message.set('applied');
       }});
       if(!accepted)this.message.set('stale');
@@ -89,7 +89,7 @@ export class PromptEditorComponent implements OnDestroy {
   undo(){
     if(!this.previous||this.busy())return;
     const next=this.previous;let accepted=false;
-    this.change.emit({base:documentKey(this.document()),next,accept:()=>{
+    this.change.emit({kind:'undo',base:documentKey(this.document()),next,accept:()=>{
       accepted=true;this.previous=null;this.canUndo.set(false);this.knownKey=documentKey(next);this.invalidate();this.message.set('undone');
     }});
     if(!accepted)this.message.set('stale');

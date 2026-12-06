@@ -6,9 +6,11 @@ import packageInfo from '../package.json';
 import { AlbumComponent, OriginalReuseRequest } from './album.component';
 import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
 import { PromptEditorComponent } from './prompt-editor/prompt-editor.component';
-import { applyEdit, createDocument, documentKey, proposeEdit, reconcileDocument } from './prompt-editor/editor';
+import { applyEdit, createDocument, documentKey, proposeEdit, reconcileDocument, setGlassesModeDocument } from './prompt-editor/editor';
 import type { EditorTransaction, PromptDocument, TemplateCatalog, TextPair } from './prompt-editor/models';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
+type EditorSnapshot={promptEdit:string|null;promptBgEdit:string|null;editorOwned:PromptDocument|null;editorStyle:string;
+ reusingSettings:boolean;reuseBaseline:string|null;reuseWarning:boolean;albumPromptWarnings:string[];promptStatus:string;color:string;glassesMode:'auto'|'yes'|'no'};
 type TestUser = 'test_user_dev'|'test_user_prod';
 type AdminLimits = {day:string; revision:number; dailyLimit:number; total:number; users:{userId:TestUser;limit:number;used:number;remaining:number}[]};
 type OrtRuntime = {env:{wasm:{numThreads:number}};InferenceSession:{create(url:string,options:{executionProviders:string[]}):Promise<OrtSession>};Tensor:new(type:string,data:Float32Array,dims:number[])=>unknown};
@@ -92,7 +94,7 @@ document.title = 'Nosia – v' + version;
  @if(preview()){<img [src]="preview()" alt="Твоят герой" class="max-h-64 max-w-full object-contain" (pointermove)="moveLens($event)" (pointerleave)="lens.set(null)" (click)="pickPixel($event)"><span class="text-xs mt-2">{{filename()}}</span>}
  @else{<span class="text-5xl text-lime-400">＋</span><span class="mt-3 font-bold">Добави изображение</span><span class="text-sm text-green-300 mt-2">Пусни файл или натисни тук</span>}
  </button>
- @if(preview() || reusingSettings()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" [value]="color()" (input)="setColor($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span>@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="setColor(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
+ @if(preview() || reusingSettings()){<div class="flex items-center gap-3 flex-wrap mt-4"><input type="color" aria-label="Характерен цвят" aria-describedby="shared-color-help" [value]="color()" (input)="setColor($any($event.target).value)"><span>{{colorInfo().hex}}</span><span class="text-sm text-green-200">{{colorInfo().bg}}</span><span class="text-xs text-green-400">{{colorInfo().rgb}}</span><span id="shared-color-help" class="text-xs text-green-300">Общ цвят за ризата и панталона.</span>@if(editorDocument().controls.colors.shirt!==editorDocument().controls.colors.trousers){<button data-testid="apply-shared-color" type="button" (click)="setColor(color())" class="text-sm underline">Приложи общия цвят и за двете дрехи</button>}@for(swatch of palette();track swatch){<button type="button" [style.background-color]="swatch" [attr.aria-label]="swatch" (click)="setColor(swatch)" class="w-7 h-7 rounded border border-green-400"></button>}<button type="button" (click)="clear()" class="text-sm underline">Премахни</button></div>}
  @if(preview() || reusingSettings()){
  <div class="mt-4 rounded-lg border border-green-800 bg-black/20 p-3">
   <div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-green-100 text-sm">Локален анализ на очилата</strong><span class="text-xs" [class.text-lime-300]="glassesStatus()==='yes'" [class.text-green-300]="glassesStatus()==='no'" [class.text-amber-300]="glassesStatus()==='analyzing'||glassesStatus()==='uncertain'">{{glassesLabel()}}</span></div>
@@ -299,6 +301,7 @@ class App implements OnDestroy {
  private promptBgEdit=signal<string|null>(null);
  private editorOwned=signal<PromptDocument|null>(null);
  private editorStyle='';
+ private editorUndoState:{before:EditorSnapshot;beforeKey:string;afterKey:string}|null=null;
  readonly editorDocument=computed(()=>{
   const texts={bg:this.bgPrompt(),en:this.englishPrompt()},owned=this.editorOwned();
   if(owned&&owned.controls.colors.shirt===this.color()&&owned.controls.glassesMode===this.glassesMode()&&this.editorStyle===this.renderMode())
@@ -313,26 +316,50 @@ class App implements OnDestroy {
   return createDocument(texts,catalog,{colors:{shirt:this.color(),trousers:this.color()},glassesMode:this.glassesMode()});
  });
  bgPrompt(){return this.promptBgEdit()??this.defaultPrompt('bg');}
+ private editorSnapshot():EditorSnapshot {
+  return {promptEdit:this.promptEdit(),promptBgEdit:this.promptBgEdit(),editorOwned:this.editorOwned(),editorStyle:this.editorStyle,
+   reusingSettings:this.reusingSettings(),reuseBaseline:this.reuseBaseline,reuseWarning:this.reuseWarning(),albumPromptWarnings:[...this.albumPromptWarnings()],
+   promptStatus:this.promptStatus(),color:this.color(),glassesMode:this.glassesMode()};
+ }
+ private restoreEditorSnapshot(before:EditorSnapshot):void {
+  this.promptEdit.set(before.promptEdit);this.promptBgEdit.set(before.promptBgEdit);this.editorStyle=before.editorStyle;this.editorOwned.set(before.editorOwned);
+  this.reusingSettings.set(before.reusingSettings);this.reuseBaseline=before.reuseBaseline;this.reuseWarning.set(before.reuseWarning);
+  this.albumPromptWarnings.set([...before.albumPromptWarnings]);this.promptStatus.set(before.promptStatus);this.color.set(before.color);this.glassesMode.set(before.glassesMode);
+ }
  commitEditor(transaction:EditorTransaction):void {
   if(this.processing()||transaction.base!==documentKey(this.editorDocument()))return;
+  if(transaction.kind==='undo') {
+   const saved=this.editorUndoState;
+   if(!saved||saved.afterKey!==transaction.base||saved.beforeKey!==documentKey(transaction.next))return;
+   this.restoreEditorSnapshot(saved.before);this.editorUndoState=null;transaction.accept();return;
+  }
+  if(transaction.kind!=='apply')return;
   const next=transaction.next;
   // Validate all payload fields before the synchronous commit. No observer sees an async half-apply.
   if(!next.texts.bg||!next.texts.en||!['auto','yes','no'].includes(next.controls.glassesMode)||
     Object.values(next.controls.colors).some(hex=>!/^#[0-9a-f]{6}$/i.test(hex)))return;
+  if(documentKey(next)===transaction.base){transaction.accept();return;}
+  const before=this.editorSnapshot();
   this.promptBgEdit.set(next.texts.bg);this.promptEdit.set(next.texts.en);
   this.color.set(next.controls.colors.shirt??this.color());this.glassesMode.set(next.controls.glassesMode);
   this.editorStyle=this.renderMode();this.editorOwned.set(next);
   this.reusingSettings.set(true);this.reuseBaseline=next.texts.en;
-  this.reuseWarning.set(false);this.albumPromptWarnings.set([]);transaction.accept();
+  this.reuseWarning.set(false);this.albumPromptWarnings.set([]);
+  this.editorUndoState={before,beforeKey:transaction.base,afterKey:documentKey(next)};transaction.accept();
  }
  private editorControl(source:string):boolean {
   const before=this.editorDocument(),proposal=proposeEdit(before,source);
   if(!proposal.next){this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');return false;}
   const next=applyEdit(before,proposal);let accepted=false;
-  this.commitEditor({base:documentKey(before),next,accept:()=>{accepted=true;}});return accepted;
+  this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{accepted=true;}});return accepted;
  }
  setGlassesMode(mode:'auto'|'yes'|'no'){
-  if(this.editorOwned()){this.editorControl(mode==='auto'?'Preserve glasses':mode==='yes'?'Add glasses':'Remove glasses');return;}
+  if(mode===this.glassesMode())return;
+  if(this.editorOwned()){
+   try{const before=this.editorDocument(),next=setGlassesModeDocument(before,mode);this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{}});}
+   catch{this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');}
+   return;
+  }
   this.glassesMode.set(mode);
  }
  promptStatus=signal('');
@@ -340,7 +367,7 @@ class App implements OnDestroy {
  reuseWarning=signal(false);
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
- resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);this.promptBgEdit?.set(null);this.editorOwned?.set(null);}
+ resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;}
  private albumPromptTemplate(record:AlbumRecord, legacyColor:boolean|'kiwi'=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
@@ -389,7 +416,7 @@ class App implements OnDestroy {
    // All-or-nothing: a partial adaptation must never look like a completed one.
    if(!warnings.length)for(const block of blocks)next=next.replace(before[block.index],after[block.index]);
   }
-  this.promptBgEdit?.set(null);this.editorOwned?.set(null);
+  this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;
   this.promptEdit.set(next);this.reuseBaseline=next;this.reusingSettings.set(true);
   this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
   this.promptStatus.set(warnings.length?'Промптът е зареден без адаптация. Нужна е ръчна проверка в EN.':'Промптът е адаптиран към текущите настройки.');
@@ -408,7 +435,7 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   if(edited!==null && edited!==(this.reuseBaseline??this.defaultPrompt('en')) &&
    !confirm('Да заменя ли незапазените редакции на prompt-а със запазените настройки?'))return false;
-  this.promptBgEdit?.set(null);this.editorOwned?.set(null);
+  this.promptBgEdit?.set(null);this.editorOwned?.set(null);this.editorUndoState=null;
   this.color.set(record.colorHex);
   this.albumPromptWarnings.set([]);
   this.renderMode.set(record.style);
@@ -428,8 +455,13 @@ class App implements OnDestroy {
   return true;
  }
  setColor(hex:string){
+  // The shared control explicitly sets both garments; individual editor controls remain independent.
+  if(this.editorOwned?.()){
+   const colors=this.editorDocument().controls.colors;
+   if(['shirt','trousers'].every(target=>colors[target]?.toLowerCase()===hex.toLowerCase()))return;
+   this.editorControl(`Make shirt ${hex}. Make trousers ${hex}.`);return;
+  }
   if(this.color().toLowerCase()===hex.toLowerCase())return;
-  if(this.editorOwned?.()){this.editorControl(`Make shirt ${hex}. Make trousers ${hex}.`);return;}
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
   let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');

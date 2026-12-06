@@ -23,6 +23,11 @@ try{
   await input(selector('editor-prompt-language'),'en','change');
   await until(()=>evaluate(`!document.querySelector('#prompt-editor').readOnly`),'English preview');
   const original=await value('#prompt-editor');
+  assert.equal(await evaluate(`!!document.querySelector('input[aria-label="Характерен цвят"]')`),false);
+  await command('Make shirt #123456');await until(enabled,'automatic template proposal');await click(selector('apply-local-edit'));
+  await until(()=>evaluate(`!!document.querySelector('input[aria-label="Характерен цвят"]')`),'applied controls shown');
+  await click(selector('undo-local-edit'));await until(async()=>await value('#prompt-editor')===original,'automatic template Undo');
+  assert.equal(await evaluate(`!!document.querySelector('input[aria-label="Характерен цвят"]')`),false,'Undo restores automatic semantic state');
   await input('#prompt-editor',original+'\n\nKeep the smile.');
   const before=await value('#prompt-editor');
   await command('Make shirt #212A18. Remove glasses.');await until(enabled,'ready proposal');
@@ -43,7 +48,20 @@ try{
   await command('Make kalpak blue');await input('[data-missing-target="kalpak"]','add','change');await until(enabled,'missing add');await click(selector('apply-local-edit'));await until(()=>evaluate(`!!document.querySelector('[data-color-target="kalpak"]')`),'new color control');
   const added=await value('#prompt-editor');await command('Make kalpak blue');await until(enabled,'repeat proposal');await click(selector('apply-local-edit'));assert.equal(await value('#prompt-editor'),added);
   await input('[data-color-target="shirt"]','#123456');await until(enabled,'color control proposal');assert.equal(await value('#prompt-editor'),added);await click(selector('apply-local-edit'));await until(()=>evaluate(`document.querySelector('#prompt-editor').value.includes('#123456')`),'reverse color synchronization');
+  assert.notEqual(await value('[data-color-target="trousers"]'),'#123456');
+  assert.equal(await value('input[aria-label="Характерен цвят"]'),'#123456');
+  await click(selector('apply-shared-color'));await until(()=>evaluate(`document.querySelector('[data-color-target="trousers"]').value==='#123456'`),'shared control reselect updates both garments');
+  assert.equal(await evaluate(`!!document.querySelector('${selector('apply-shared-color')}')`),false);
+  assert.ok((await value('#prompt-editor')).includes('Keep the smile.'));
+  await command('Do not add glasses');assert.equal(await enabled(),false,'unknown auto state refuses ambiguity');
+  await command('Add glasses');await until(enabled,'explicit glasses yes');await click(selector('apply-local-edit'));
+  await until(()=>evaluate(`document.querySelector('[aria-label="Потвърди наличие на очила"] button:nth-child(2)').getAttribute('aria-pressed')==='true'`),'yes control');
+  await command('Do not add glasses');assert.equal(await enabled(),false,'yes conflicts with no-add');
+  await command('Remove glasses');await until(enabled,'explicit glasses no');await click(selector('apply-local-edit'));
+  await until(()=>evaluate(`document.querySelector('[aria-label="Потвърди наличие на очила"] button:nth-child(3)').getAttribute('aria-pressed')==='true'`),'no control');
+  await command('Do not remove glasses');assert.equal(await enabled(),false,'no conflicts with no-remove');
+  await click('[aria-label="Потвърди наличие на очила"] button:nth-child(1)');await until(()=>evaluate(`document.querySelector('#prompt-editor').value.includes('Preserve exactly whether')`),'explicit auto remains available');
   await command('Make shirt green');await until(enabled,'proposal before manual change');await input('#prompt-editor',(await value('#prompt-editor'))+'\nManual note.');await until(async()=>!await enabled(),'manual edit invalidates proposal');
   for(const [width,height]of [[1280,900],[360,640]]){await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});assert.ok(await evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth+1'),'no horizontal overflow');}
-  console.log(JSON.stringify({pass:true,version,checks:['independent UI/prompt languages','header/title','preview before Apply','paired BG/EN','manual preservation','exact HEX','remove glasses','Undo','conflict blocking','partial confirmation','missing add/skip','idempotence','reverse color sync','stale proposal','desktop/mobile'],externalRequestsBlocked:true,ownedProcessesClosedInFinally:true}));
+  console.log(JSON.stringify({pass:true,version,checks:['independent UI/prompt languages','header/title','preview before Apply','paired BG/EN','manual preservation','exact HEX','remove glasses','Undo','automatic semantic state after Undo','conflict blocking','partial confirmation','missing add/skip','idempotence','reverse color sync','shared color reselect updates both garments','glasses yes/no/auto state and negations','explicit auto choice','stale proposal','desktop/mobile'],externalRequestsBlocked:true,ownedProcessesClosedInFinally:true}));
 }finally{await session.close();}
