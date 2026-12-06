@@ -16,8 +16,15 @@ const sites = [
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 for (const site of sites) {
   site.assets = [];
+  site.excluded = [];
   const manifest = JSON.parse(await fs.readFile(path.join(report, site.name + '-assets.json'), 'utf8'));
   for (const asset of manifest) {
+    // Repository directory placeholder; not referenced by the application.
+    // Only this exact path is excluded. All other assets retain HTTP/hash checks.
+    if (asset.file === 'templates/.gitkeep') {
+      site.excluded.push({ file: asset.file, reason: 'Git directory placeholder; unused by application' });
+      continue;
+    }
     const url = new URL(asset.file, site.url);
     url.searchParams.set('release-check', expected);
     const response = await fetch(url, { signal: AbortSignal.timeout(30000), cache: 'no-store' });
