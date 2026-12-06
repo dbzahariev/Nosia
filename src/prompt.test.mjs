@@ -965,3 +965,44 @@ test('NOS-22 QA preserves ambiguous historical shirt edits with a warning',()=>{
   a.reuseAlbumPrompt(record);assert.equal(a.englishPrompt(),record.prompt);
   assert.ok(a.albumPromptWarnings().length>0);
 });
+
+for(const hex of ['#212A18','#212a18'])test('NOS-26 exact approved swatch '+hex,()=>{
+  const a=fixture();a.color.set(hex);const c=a.colorInfo();
+  assert.equal(c.hex,'#212A18');assert.equal(c.rgb,'RGB (33, 42, 24)');
+  assert.equal(c.en,'very dark olive green, almost black');assert.equal(c.hueEn,'olive green');
+  assert.equal(c.bg,'много тъмно маслиненозелено, почти черно');
+  assert.equal(a.colorInfo('kiwi').en,'very dark moderately saturated yellow-green');
+});
+for(const hex of ['#FF0000','#212A17','#212A19','#202A18','#222A18','#D4FF00','#FFFFFF','#000000']){
+  test('NOS-26 leaves other color descriptions unchanged '+hex,()=>{
+    const a=fixture();a.color.set(hex);
+    assert.deepEqual({...a.colorInfo()},{...a.colorInfo('kiwi')});
+    if(hex==='#FF0000'){
+      assert.equal(a.colorInfo().en,'bright highly saturated red');
+      assert.equal(a.colorInfo().rgb,'RGB (255, 0, 0)');
+    }
+  });
+}
+for(const lang of ['bg','en'])for(const style of ['preserve','illustrated']){
+  test(`NOS-26 approved wording and safe legacy reuse (${lang}/${style})`,()=>{
+    const a=fixture();a.color.set('#212A18');a.renderMode.set(style);a.promptLang.set(lang);
+    const en=a.defaultPrompt('en'),bg=a.defaultPrompt('bg');
+    assert.match(en,/very dark olive green, almost black \(#212A18, RGB \(33, 42, 24\)\)/);
+    assert.match(en,/Maintain the selected olive green hue/);
+    assert.match(bg,/много тъмно маслиненозелено, почти черно \(#212A18, RGB \(33, 42, 24\)\)/);
+    const manual='\n\nKeep the expression dignified.';
+    const record=savedSettings(a,{prompt:a.defaultPrompt('en','kiwi')+manual});
+    a.reuseAlbumSettings(record);
+    assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.promptLang(),lang);
+    a.promptEdit.set(null);a.reuseAlbumPrompt(record);
+    assert.equal(a.englishPrompt(),en+manual);assert.equal(a.albumPromptWarnings().length,0);
+    assert.equal(a.interfaceLanguage,'bg');assert.equal(a.promptLang(),lang);
+    a.promptEdit.set(null);a.reuseAlbumSettings(record);a.setColor('#FF0000');
+    assert.equal(a.reuseWarning(),false);
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);
+    a.color.set('#212A18');
+    const changed={...record,prompt:record.prompt.replace('very dark moderately saturated','custom dark')};
+    a.promptEdit.set(null);a.reuseAlbumPrompt(changed);
+    assert.equal(a.englishPrompt(),changed.prompt);assert.ok(a.albumPromptWarnings().length>0);
+  });
+}

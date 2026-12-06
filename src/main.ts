@@ -297,7 +297,7 @@ class App implements OnDestroy {
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
  resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
- private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
+ private albumPromptTemplate(record:AlbumRecord, legacyColor:boolean|'kiwi'=false, legacyClothing=false, legacyIdentity=false, legacyShirt=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
   Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
@@ -320,7 +320,7 @@ class App implements OnDestroy {
   if(text.trim() && valid){
    const before=this.albumPromptTemplate(record).split('\n\n'), after=this.defaultPrompt('en').split('\n\n');
    // Recognize the exact previous color wording in existing album prompts too.
-   for(const legacyColor of [false,true])for(const legacyClothing of [false,true])for(const legacyShirt of [false,true]){
+   for(const legacyColor of [false,true,'kiwi'] as const)for(const legacyClothing of [false,true])for(const legacyShirt of [false,true]){
     const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing,false,legacyShirt).split('\n\n');
     if(text.split(candidate[4]+'\n\n'+candidate[5]).length===2){before[4]=candidate[4];before[5]=candidate[5];}
    }
@@ -386,7 +386,7 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
   let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
-  for(const legacyColor of [false,true])for(const legacyClothing of [false,true])for(const legacyIdentity of [false,true])for(const legacyShirt of [false,true]){
+  for(const legacyColor of [false,true,'kiwi'] as const)for(const legacyClothing of [false,true])for(const legacyIdentity of [false,true])for(const legacyShirt of [false,true]){
    const candidate=this.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity,legacyShirt);
    const section=candidate.split('\n\n').slice(4,6).join('\n\n');
    if(edited!==null && edited.split(section).length===2 && edited.includes(candidate.split('\n\n')[1])){previous=candidate;paragraph=section;}
@@ -472,7 +472,7 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string,legacyColor=false,legacyClothing=false,legacyIdentity=false,legacyShirt=false):string {
+ defaultPrompt(lang:string,legacyColor:boolean|'kiwi'=false,legacyClothing=false,legacyIdentity=false,legacyShirt=false):string {
  const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
@@ -720,7 +720,9 @@ Show the entire character, including the complete flag and traditional footwear,
  notice = signal(false);
  color = signal('#059669');
  palette = signal<string[]>([]);
- colorInfo(legacy=false){
+ colorInfo(legacy:boolean|'kiwi'=false){
+  // Read-only historical wording for exact recognition of saved pre-Kiwi prompts.
+  const preKiwi=legacy==='kiwi';legacy=legacy===true;
   const hex=this.color().replace('#','');
   const value=hex.length===3?hex.split('').map(v=>v+v).join(''):hex;
   const n=parseInt(value,16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;
@@ -755,6 +757,11 @@ Show the entire character, including the complete flag and traditional footwear,
   const mutedBg=sat<.22?'приглушено '+hueBg+' със сивкав оттенък':sat<.42?'умерено наситено '+hueBg:highly?(legacy?'наситено и ярко ':'силно наситено ')+hueBg:'меко наситено '+hueBg;
   const mutedEn=sat<.22?'muted '+hueEn+' with a gray undertone':sat<.42?'moderately saturated '+hueEn:highly?(legacy?'vivid and highly saturated ':'highly saturated ')+hueEn:'softly saturated '+hueEn;
   const rgb='RGB ('+r+', '+g+', '+b+')';
+  // NOS-26: approved wording for this exact swatch only; numeric color is unchanged.
+  if(!legacy&&!preKiwi&&value.toUpperCase()==='212A18'){
+   return {hex:'#212A18',rgb,hueBg:'маслиненозелено',hueEn:'olive green',
+    bg:'много тъмно маслиненозелено, почти черно',en:'very dark olive green, almost black'};
+  }
   if(!legacy && delta===0){
    hueBg=r===0?'черно':r===255?'бяло':'сиво';hueEn=r===0?'black':r===255?'white':'gray';
    return {hex:'#'+value.toUpperCase(),rgb,hueBg,hueEn,bg:r===0||r===255?hueBg:toneBg+' '+hueBg,en:r===0||r===255?hueEn:toneEn+' '+hueEn};
