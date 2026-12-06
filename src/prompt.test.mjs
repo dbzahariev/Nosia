@@ -251,9 +251,10 @@ for (const [hex, enHue, bgHue] of colors) for (const style of ['preserve', 'illu
       assert.match(bg, /Не гледай право към зрителя/);
       if (hex !== '#273731') { assert.ok(!en.includes('#273731')); assert.ok(!bg.includes('#273731')); }
       if (style === 'illustrated') {
-        assert.match(en, /Completely redraw the entire person from scratch/);
+        assert.match(en, /Redraw only the face and hair/);
         assert.match(en, /Do not retain photographic textures/);
-        assert.match(bg, /Прерисувай целия човек от нулата/);
+        assert.match(bg, /Прерисувай само лицето и косата/);
+        assert.doesNotMatch(bg, /Прерисувай целия човек от нулата|Изгради наново лицето, косата, тялото и облеклото/);
         assert.doesNotMatch(en, /Aim for a realistic appearance/);
       } else {
         assert.match(en, /Aim for a realistic appearance/);
@@ -294,7 +295,7 @@ test('changing style restores its automatic prompt; selecting the same style ret
   const a = fixture(); a.promptEdit.set('Manual');
   a.setRenderMode('preserve'); assert.equal(a.englishPrompt(), 'Manual');
   a.setRenderMode('illustrated'); assert.equal(a.promptEdit(), null);
-  assert.match(a.englishPrompt(), /Completely redraw/);
+  assert.match(a.englishPrompt(), /Redraw only the face and hair/);
   a.promptEdit.set('Another manual prompt'); a.setRenderMode('preserve');
   assert.equal(a.promptEdit(), null); assert.match(a.englishPrompt(), /Aim for a realistic appearance/);
 });
@@ -872,3 +873,50 @@ for (const [hex,legacy] of [['#D4FF00','Use medium vivid and highly saturated gr
     assert.equal(record.prompt,original);
   });
 }
+
+
+for (const language of ['bg', 'en']) for (const hex of ['#212A18', '#FF0000', '#FFFFFF']) {
+  for (const [mode, detected] of currentEyewear) test('NOS-22 bounded illustration ' + [language, hex, mode, detected].join('/'), () => {
+    const a = fixture(); a.renderMode.set('illustrated'); a.color.set(hex);
+    a.glassesMode.set(mode); a.glassesStatus.set(detected); a.promptLang.set(language);
+    const en = a.defaultPrompt('en'), bg = a.defaultPrompt('bg');
+    assert.match(en, /Redraw only the face and hair/);
+    assert.match(en, /mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories/);
+    assert.match(en, /without redrawing, redesigning or replacing them/);
+    assert.match(en, /selected color never applies to the flag/);
+    assert.match(en, /white, green and red from top to bottom/);
+    assert.match(en, /without yellow, green or blue tint/);
+    assert.match(bg, /Прерисувай само лицето и косата/);
+    assert.match(bg, /бяла, зелена и червена отгоре надолу/);
+    assert.match(bg, /без жълт, зелен или син оттенък/);
+    assert.ok(en.includes(a.glassesInstruction('en'))); assert.ok(bg.includes(a.glassesInstruction('bg')));
+    assert.ok(en.includes(hex)); assert.ok(bg.includes(hex));
+    assert.doesNotMatch(en, /entire person from scratch|Recreate the face, hair, body and clothing/);
+    assert.equal(a.interfaceLanguage, 'bg'); assert.equal(a.englishPrompt(), en);
+  });
+}
+
+for (const lang of ['bg','en']) for (const legacyColor of [false,true]) for (const legacyClothing of [false,true]) {
+  test('NOS-22 migrates exact historical identity and preserves manual text ' + [lang,legacyColor,legacyClothing].join('/'), () => {
+    const a=fixture(); a.renderMode.set('illustrated'); a.color.set('#212A18');
+    const manual='\n\nKeep the expression dignified.';
+    const record=savedSettings(a,{prompt:a.defaultPrompt('en',legacyColor,legacyClothing,true)+manual});
+    a.promptLang.set(lang); a.color.set('#FF0000');
+    assert.equal(a.reuseAlbumPrompt(record),true);
+    assert.equal(a.englishPrompt(),a.defaultPrompt('en')+manual);
+    assert.equal(a.albumPromptWarnings().length,0); assert.equal(a.promptLang(),lang);
+  });
+}
+for (const lang of ['bg','en']) test('NOS-22 warns on modified historical identity without losing edits '+lang,()=>{
+  const a=fixture(); a.renderMode.set('illustrated'); a.promptLang.set(lang);
+  const record=savedSettings(a,{prompt:a.defaultPrompt('en',false,false,true).replace('entire person','whole person')+'\n\nKeep my custom detail.'});
+  a.reuseAlbumPrompt(record); assert.equal(a.englishPrompt(),record.prompt);
+  assert.ok(a.albumPromptWarnings().length>0); assert.equal(a.promptLang(),lang);
+});
+for(const legacyIdentity of [false,true])test('NOS-22 color adaptation retains known illustrated identity '+legacyIdentity,()=>{
+  const a=fixture();a.renderMode.set('illustrated');
+  const record=savedSettings(a,{prompt:a.defaultPrompt('en',false,false,legacyIdentity)});
+  a.reuseAlbumSettings(record);a.setColor('#212A18');
+  assert.equal(a.reuseWarning(),false);
+  assert.equal(a.englishPrompt(),a.defaultPrompt('en',false,false,legacyIdentity));
+});

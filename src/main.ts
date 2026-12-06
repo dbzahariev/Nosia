@@ -297,12 +297,12 @@ class App implements OnDestroy {
  albumPromptWarnings=signal<string[]>([]);
  private reuseBaseline:string|null=null;
  resetPrompt(){this.albumPromptWarnings.set([]);this.reuseWarning.set(false);this.reuseBaseline=null;this.promptEdit.set(null);}
- private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false):string {
+ private albumPromptTemplate(record:AlbumRecord, legacyColor=false, legacyClothing=false, legacyIdentity=false):string {
   // Read-only view for the existing generators; never apply saved settings to App.
   const model:App=Object.create(this);
   Object.assign(model,{color:()=>record.colorHex,renderMode:()=>record.style,
    glassesMode:()=>record.glasses.mode,glassesStatus:()=>record.glasses.detected});
-  return model.defaultPrompt('en',legacyColor,legacyClothing);
+  return model.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity);
  }
  reuseAlbumPrompt(record:AlbumRecord):boolean {
   if(this.processing())return false;
@@ -324,6 +324,9 @@ class App implements OnDestroy {
     const candidate=this.albumPromptTemplate(record,legacyColor,legacyClothing).split('\n\n');
     if(text.split(candidate[4]+'\n\n'+candidate[5]).length===2){before[4]=candidate[4];before[5]=candidate[5];}
    }
+   // Only an exact historical identity block is safe to migrate.
+   const oldIdentity=this.albumPromptTemplate(record,false,false,true).split('\n\n')[1];
+   if(text.split(oldIdentity).length===2)before[1]=oldIdentity;
    const uniqueColor=text.split(before[4]).length===2 && text.split(before[5]).length===2;
    before[4]+='\n\n'+before[5];after[4]+='\n\n'+after[5];
    const custom=text.split('\n').filter(line=>line.trim() && !before.join('\n\n').split('\n').includes(line));
@@ -383,10 +386,10 @@ class App implements OnDestroy {
   const edited=this.promptEdit();
   let previous=this.defaultPrompt('en');
   let paragraph=previous.split('\n\n').slice(4,6).join('\n\n');
-  for(const legacyColor of [false,true])for(const legacyClothing of [false,true]){
-   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing);
+  for(const legacyColor of [false,true])for(const legacyClothing of [false,true])for(const legacyIdentity of [false,true]){
+   const candidate=this.defaultPrompt('en',legacyColor,legacyClothing,legacyIdentity);
    const section=candidate.split('\n\n').slice(4,6).join('\n\n');
-   if(edited!==null && edited.split(section).length===2){previous=candidate;paragraph=section;}
+   if(edited!==null && edited.split(section).length===2 && edited.includes(candidate.split('\n\n')[1])){previous=candidate;paragraph=section;}
   }
   this.color.set(hex);
   if(!this.reusingSettings() || edited===null)return;
@@ -469,14 +472,16 @@ class App implements OnDestroy {
    this.glassesMessage.update(v=>v+' Анализът отне '+((performance.now()-started)/1000).toFixed(1)+' сек.');
   }catch(e){if(token!==this.pending)return;this.glassesStatus.set('uncertain');this.glassesMessage.set('Локалният анализ не успя: '+(e instanceof Error?e.message:'неизвестна грешка')+'. Можеш да избереш ръчно.');}
  }
- defaultPrompt(lang:string,legacyColor=false,legacyClothing=false):string {
+ defaultPrompt(lang:string,legacyColor=false,legacyClothing=false,legacyIdentity=false):string {
  const color=this.colorInfo(legacyColor),glasses=this.glassesInstruction(lang as 'bg'|'en');
  const illustrated=this.renderMode()==='illustrated';
  const identityBg=illustrated
-  ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
+  ? legacyIdentity ? 'Използвай първото изображение единствено като референция за идентичността на човека – лицето, формата на главата, прическата и разпознаваемите му черти. Прерисувай целия човек от нулата като единна, висококачествена, полу-реалистична дигитална илюстрация. Изгради наново лицето, косата, тялото и облеклото в единен художествен стил, съответстващ на стила, линиите, засенчването и детайлността на второто изображение. Не запазвай фотографската текстура и не поставяй изрязано фотографско лице върху илюстрирано тяло. Запази силната прилика с оригиналния човек.'
+  : 'Използвай първото изображение само за идентичността на лицето и косата. Прерисувай само лицето и косата като висококачествена полу-реалистична дигитална илюстрация в стила на второто изображение, като запазиш разпознаваемите черти, формата на главата и прическата. Не запазвай фотографската текстура на лицето и косата и не поставяй изрязано фотографско лице върху илюстрираното тяло. Спазвай избраното правило за очила. Второто референтно изображение е задължителната основа за тялото, точната поза, носията, кройката, шевиците и аксесоарите: запази ги без прерисуване, преработване или замяна. Единственото изключение е изричното оцветяване на основния плат на цялата риза и панталона по правилата по-долу. Избраният цвят не се прилага към знамето: запази точно три равни хоризонтални ивици - бяла, зелена и червена отгоре надолу; бялата остава неутрално бяла, без жълт, зелен или син оттенък. Запази оригиналните цветове и дизайн на всички останали елементи.'
   : 'Запази максимално точно лицето, формата на главата, прическата, пропорциите и характерните черти на човека от първото изображение. Стреми се към реалистичен външен вид и не променяй неговата идентичност.';
  const identityEn=illustrated
-  ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
+  ? legacyIdentity ? 'Use the first image only as an identity reference for the person: facial structure, head shape, hairstyle and recognizable features. Completely redraw the entire person from scratch as one cohesive, high-quality semi-realistic digital illustration. Recreate the face, hair, body and clothing in one consistent artistic style matching the style, linework, shading and level of detail of the second reference image. Do not retain photographic textures or paste a cut-out photographic face onto an illustrated body. Preserve a strong recognizable resemblance to the original person.'
+  : "Use the first image only for the identity of the face and hair. Redraw only the face and hair as a high-quality semi-realistic digital illustration matching the second image, preserving recognizable facial features, head shape and hairstyle. Do not retain photographic textures on the face and hair or paste a cut-out photographic face onto the illustrated body. Follow the selected eyewear instruction. The second reference image is the mandatory base for the body, exact pose, costume, garment cuts, embroidery and accessories: preserve them without redrawing, redesigning or replacing them. The only exception is the explicitly selected coloring of the entire base fabric of the shirt and trousers according to the rules below. The selected color never applies to the flag: preserve exactly three equal horizontal stripes: white, green and red from top to bottom; keep the white stripe neutral white without yellow, green or blue tint. Preserve the original colors and designs of all other elements."
   : 'Preserve the person from the first image as accurately as possible: facial structure, head shape, hairstyle, proportions and distinctive features. Aim for a realistic appearance and do not change the person’s identity.';
  return lang==='bg'?
  `Преобразувай човека от първото референтно изображение в български народен знаменосец.
