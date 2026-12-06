@@ -1,0 +1,11 @@
+> Building...
+√ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main.js             | main          | 493.21 kB |               116.90 kB
+styles.css          | styles        |  17.88 kB |                 3.80 kB
+
+                    | Initial total | 511.09 kB |               120.70 kB
+
+Application bundle generation complete. [6.548 seconds] - 2026-12-06T21:39:02.275Z
+
+Output location: <workspace>\dist\nosia

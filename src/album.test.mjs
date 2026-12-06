@@ -124,13 +124,18 @@ const draft = (id = crypto.randomUUID()) => ({
 
 test('album creates/reads original Blob records and whitelists metadata without credentials or original photos', async () => {
   const f = indexedDatabase(), album = f.create(), input = draft();
-  const saved = await album.add({ ...input, originalPhoto: 'must not persist', API_KEY: 'must not persist' });
+  const context={shirt:'#123456',trousers:'#654321',API_KEY:'must not persist',vest:'invalid'};
+  const saved = await album.add({ ...input, promptBg:'Запазен контекст, не превод',editorColors:context, originalPhoto: 'must not persist', API_KEY: 'must not persist' });
+  context.shirt='#FFFFFF';
   assert.equal(saved.name, 'Знаменосец 001'); assert.equal(saved.id, input.id);
   const actual = await album.get(input.id);
   assert.equal(actual.mimeType, 'image/webp'); assert.equal(await actual.image.text(), 'original encoded bytes');
   for (const key of ['generatedAt', 'pose', 'colorHex', 'style', 'seed', 'prompt', 'appVersion']) assert.equal(actual[key], input[key]);
   assert.equal(actual.glasses.mode, 'auto'); assert.equal(actual.glasses.detected, 'yes');
   assert.equal(actual.API_KEY, undefined); assert.equal(actual.originalPhoto, undefined);
+  assert.equal(actual.promptBg,'Запазен контекст, не превод');
+  assert.deepEqual(JSON.parse(JSON.stringify(actual.editorColors)),{shirt:'#123456',trousers:'#654321'});
+  const reopened=await f.create().get(input.id);assert.equal(reopened.promptBg,actual.promptBg);assert.deepEqual(reopened.editorColors,actual.editorColors);
   assert.equal((await album.getAll()).length, 1); assert.equal(await album.get('missing'), undefined);
 });
 

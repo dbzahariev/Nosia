@@ -26,6 +26,13 @@ export function reconcileDocument(document:PromptDocument,texts:TextPair):Prompt
 export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:EditorControls):PromptDocument {
   const doc:PromptDocument={texts:clone(texts),catalog:clone(catalog),controls:clone(controls),bindings:[]};
   if(languages.every(lang=>unique(texts[lang],catalog.colorBlock[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:clone(catalog.colorBlock),kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target])))});
+  // Album snapshots may contain the editor's exact independent garment block.
+  if(!doc.bindings.length&&controls.colors.shirt&&controls.colors.trousers) {
+    try {
+      const block=renderGarmentColors(doc);
+      if(languages.every(lang=>unique(texts[lang],block[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:block,kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target])))});
+    } catch { /* Custom catalogs need not contain a garment template. */ }
+  }
   const modes=[controls.glassesMode,...(['auto','yes','no'] as const).filter(mode=>mode!==controls.glassesMode)];
   const candidates=[...(controls.colors.glasses?modes.filter(mode=>glassesPresence(catalog,mode)!=='absent').map(mode=>({mode,hex:controls.colors.glasses})):[]),...modes.map(mode=>({mode,hex:undefined}))];
   for(const {mode,hex} of candidates)if(!doc.bindings.some(binding=>binding.id==='glasses')) {
