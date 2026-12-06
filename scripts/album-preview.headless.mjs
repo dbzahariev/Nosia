@@ -7,6 +7,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const root = path.resolve('dist/nosia/browser');
+const reviewOnly = process.argv.includes('--reuse-review');
+const withoutBgOnly = process.argv.includes('--without-bg-only');
 const server = createServer(async (req, res) => {
   if (req.url === '/seed') { res.end('<!doctype html><title>Isolated album test</title>'); return; }
   const file = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).replace(/^\/Nosia\//, '');
@@ -45,7 +47,7 @@ try {
     return result.result.value;
   };
   await send('Network.enable');
-  await send('Network.setBlockedURLs',{urls:['https://*']});
+  await send('Network.setBlockedURLs',{urls:['https://*','*/api/*']});
   await send('Page.navigate',{url:origin+'/seed'});
   await until(()=>evaluate('location.pathname === "/seed"'),'seed origin');
   await evaluate(`(async()=>{
@@ -63,7 +65,8 @@ try {
       for(const [number,name] of [[1,'Първи запис'],[2,'Втори запис']])tx.objectStore('images').put({
         id:'record-'+number,number,name,nameKey:name.toLowerCase(),image,mimeType:'image/png',originalId:'shared',
         generatedAt:'2026-12-05T10:00:00Z',pose:'templates/pose-01.png',colorHex:'#FF0000',style:'preserve',
-        glasses:{mode:'auto',detected:'uncertain'},prompt:'Long saved English prompt. '.repeat(300)+'X'.repeat(2000),appVersion:'0.14.2',seed:'42'});
+        glasses:{mode:'auto',detected:'uncertain'},prompt:'Long saved English prompt. '.repeat(300)+'X'.repeat(2000),appVersion:'0.14.2',seed:'42',
+        ...(number===1||${reviewOnly}?{colorHex:'#123456',prompt:'Make shirt #123456. Make trousers #654321.',...(number===1?{promptBg:'Промени ризата в #123456. Промени панталона в #654321.'}:{}),editorColors:{shirt:'#123456',trousers:'#654321'}}:{})});
       tx.objectStore('meta').put({key:'sequence',value:2});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
     });db.close();return true;
   })()`);
@@ -78,6 +81,44 @@ try {
   const state = ()=>evaluate(`(()=>{const d=document.querySelector('dialog');return{open:d.open,original:!!d.querySelector('details'),title:d.getAttribute('aria-label')};})()`);
   const before = await evaluate(`(async()=>{const r=await new Promise(resolve=>{const q=indexedDB.open('nosia-album',3);q.onsuccess=()=>resolve(q.result)});const records=await new Promise(resolve=>{const q=r.transaction('images').objectStore('images').getAll();q.onsuccess=()=>resolve(q.result)});r.close();return records.map(({image,...record})=>record);})()`);
   const results=[];
+  if(reviewOnly) {
+    // Expose the shared color control through normal UI, then choose a conflicting setting.
+    await evaluate(`document.querySelectorAll('nosia-album article')[1].querySelector('button').click()`);
+    await until(()=>evaluate(`!!document.querySelector('dialog[open] img')`),'review setup preview');
+    await click('Възстанови промпта и настройките');
+    await until(()=>evaluate(`!!document.querySelector('input[aria-label="Характерен цвят"]')`),'review setup shared control');
+    await evaluate(`(()=>{const e=document.querySelector('input[aria-label="Характерен цвят"]');e.value='#abcdef';e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+    await until(()=>evaluate(`document.querySelector('[data-color-target="trousers"]').value==='#abcdef'`),'conflicting current setting');
+    for(const [index,hasBg] of (withoutBgOnly?[[0,false]]:[[1,true],[0,false]])) {
+      const shared=await evaluate(`document.querySelector('input[aria-label="Характерен цвят"]').value`);
+      await evaluate(`document.querySelectorAll('nosia-album article')[${index}].querySelector('button').click()`);
+      await until(()=>evaluate(`!!document.querySelector('dialog[open] img')`),'review preview');
+      await click('Използвай промпта с текущите настройки');
+      await until(()=>evaluate(`!!document.querySelector('#prompt-editor')`),'review editor');
+      await evaluate(`(()=>{const e=document.querySelector('[data-testid="editor-prompt-language"]');e.value='en';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      const text='Make shirt #123456. Make trousers #654321.';
+      await until(()=>evaluate(`document.querySelector('#prompt-editor').value===${JSON.stringify(text)}`),'review exact retained EN');
+      assert.equal(await evaluate(`document.querySelector('input[aria-label="Характерен цвят"]').value`),shared);
+      for(const [target,hex] of [['shirt','#123456'],['trousers','#654321']])assert.equal(await evaluate(`document.querySelector('[data-color-target="${target}"]').value`),hex);
+      assert.ok(await evaluate(`document.querySelector('app-root').textContent.includes('Запазените цветове в промпта се различават от текущите настройки')`));
+      if(!hasBg)assert.ok(await evaluate(`document.querySelector('app-root').textContent.includes('Липсва запазен BG контекст')`));
+      await evaluate(`(()=>{const e=document.querySelector('#local-command-input');e.value=${JSON.stringify(hasBg?'Make shirt #ABCDEF':'Add blue ornaments')};e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+      await until(()=>evaluate(`!document.querySelector('[data-testid="apply-local-edit"]').disabled`),'review Apply enabled');
+      await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').click()`);
+      await until(()=>evaluate(`document.querySelector('#prompt-editor').value!==${JSON.stringify(text)}&&!document.querySelector('[data-testid="undo-local-edit"]').disabled`),'review Apply');
+      await evaluate(`document.querySelector('[data-testid="undo-local-edit"]').click()`);
+      await until(()=>evaluate(`document.querySelector('#prompt-editor').value===${JSON.stringify(text)}`),'review Undo');
+      assert.equal(await evaluate(`document.querySelector('input[aria-label="Характерен цвят"]').value`),shared);
+      assert.equal(await evaluate(`document.querySelector('[data-color-target="trousers"]').value`),'#654321');
+      assert.ok(await evaluate(`document.querySelector('app-root').textContent.includes('Запазените цветове в промпта се различават от текущите настройки')`));
+      await evaluate(`(()=>{const e=document.querySelector('[data-testid="editor-prompt-language"]');e.value='bg';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await until(()=>evaluate(`document.querySelector('#prompt-editor').value===${JSON.stringify(hasBg?'Промени ризата в #123456. Промени панталона в #654321.':'')}`),'review exact BG context');
+      results.push({scenario:'refused adaptation, retained colors, explicit conflict, Apply/Undo',hasBg,status:'PASS'});
+    }
+    const unchanged=await evaluate(`(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('nosia-album',3);q.onsuccess=()=>resolve(q.result)});const records=await new Promise(resolve=>{const q=db.transaction('images').objectStore('images').getAll();q.onsuccess=()=>resolve(q.result)});db.close();return records.map(({image,...record})=>record);})()`);
+    assert.deepEqual(unchanged,before);
+    console.log(JSON.stringify({pass:true,checks:results,originalsUnchanged:true,aiRequests:'blocked',qaBrowserUntouched:true}));
+  } else {
   for(const [width,height] of [[1280,900],[360,640]]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
     await open(); const title=(await state()).title;
@@ -121,7 +162,38 @@ try {
   }
   const after=await evaluate(`(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('nosia-album',3);q.onsuccess=()=>resolve(q.result)});const values=await new Promise(resolve=>{const q=db.transaction('images').objectStore('images').getAll();q.onsuccess=()=>resolve(q.result)});db.close();return values.map(({image,...record})=>record);})()`);
   assert.deepEqual(after,before);
-  console.log(JSON.stringify({pass:true,checks:results,profile,qaBrowserUntouched:true}));
+  const albumChecks=[];
+  await open();
+  assert.ok(await evaluate(`document.querySelector('dialog[open]').textContent.includes('Липсва запазен BG контекст')`));
+  await click('Възстанови промпта и настройките');
+  await until(()=>evaluate(`!!document.querySelector('#prompt-editor')`),'legacy prompt restore');
+  assert.equal(await evaluate(`document.querySelector('#prompt-editor').value`),'');
+  assert.ok(await evaluate(`document.querySelector('app-root').textContent.includes('Липсва запазен BG контекст')`));
+  await evaluate(`(()=>{const e=document.querySelector('[data-testid="editor-prompt-language"]');e.value='en';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await until(()=>evaluate(`document.querySelector('#prompt-editor').value.startsWith('Long saved English prompt.')`),'exact legacy EN');
+  albumChecks.push({scenario:'legacy EN, missing BG, no automatic translation',status:'PASS'});
+  await evaluate(`document.querySelectorAll('nosia-album article')[1].querySelector('button').click()`);
+  await until(()=>evaluate(`!!document.querySelector('dialog[open] img')`),'paired preview');
+  assert.ok(await evaluate(`document.querySelector('dialog[open]').textContent.includes('Запазен BG контекст')`));
+  await click('Възстанови промпта и настройките');
+  await until(()=>evaluate(`document.querySelector('#prompt-editor').value==='Make shirt #123456. Make trousers #654321.'`),'paired exact EN restore');
+  assert.equal(await evaluate(`document.querySelector('[data-testid="editor-prompt-language"]').value`),'en');
+  assert.equal(await evaluate(`document.querySelector('[data-color-target="trousers"]').value`),'#654321');
+  await evaluate(`(()=>{const e=document.querySelector('#local-command-input');e.value='Make shirt #ABCDEF';e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await until(()=>evaluate(`!document.querySelector('[data-testid="apply-local-edit"]').disabled`),'restored local proposal');
+  await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').click()`);
+  await until(()=>evaluate(`document.querySelector('#prompt-editor').value!=='Make shirt #123456. Make trousers #654321.'&&document.querySelector('[data-testid="undo-local-edit"]').disabled===false`),'restored Apply');
+  assert.equal(await evaluate(`document.querySelector('[data-color-target="shirt"]').value`),'#abcdef');
+  assert.ok(await evaluate(`document.querySelector('#prompt-editor').value.includes('#654321')`));
+  await evaluate(`document.querySelector('[data-testid="undo-local-edit"]').click()`);
+  await until(()=>evaluate(`document.querySelector('#prompt-editor').value==='Make shirt #123456. Make trousers #654321.'`),'restored Undo');
+  await evaluate(`(()=>{const e=document.querySelector('[data-testid="editor-prompt-language"]');e.value='bg';e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await until(()=>evaluate(`document.querySelector('#prompt-editor').value==='Промени ризата в #123456. Промени панталона в #654321.'`),'exact BG context');
+  const unchanged=await evaluate(`(async()=>{const db=await new Promise(resolve=>{const q=indexedDB.open('nosia-album',3);q.onsuccess=()=>resolve(q.result)});const values=await new Promise(resolve=>{const q=db.transaction('images').objectStore('images').getAll();q.onsuccess=()=>resolve(q.result)});db.close();return values.map(({image,...record})=>record);})()`);
+  assert.deepEqual(unchanged,before);
+  albumChecks.push({scenario:'paired restore, independent colors/language, Apply/Undo, immutable originals',status:'PASS'});
+  console.log(JSON.stringify({pass:true,checks:results,albumChecks,profile,qaBrowserUntouched:true,aiRequests:'blocked'}));
+  }
 } finally {
   if(send)await Promise.race([send('Browser.close').catch(()=>{}),sleep(1000)]);
   socket?.close();browser.kill();server.close();

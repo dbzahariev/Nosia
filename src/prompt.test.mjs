@@ -16,7 +16,7 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
   ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
-  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
+  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorColor','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -229,7 +229,7 @@ for (const language of ['bg','en']) test(`NOS-30 application, copy, album restor
   assert.ok(accepted);assert.equal(a.promptLang(),language);assert.ok(a.bgPrompt().includes('#123456'));assert.ok(a.englishPrompt().includes('#123456'));
   await a.copyPrompt();assert.equal(copied[0],language==='bg'?a.bgPrompt():a.englishPrompt());assert.equal(a.promptStatus(),'Копирано');
   const en=a.englishPrompt();a.cloudReference=async()=>new Blob(['mock reference'],{type:'image/png'});await a.generateCloud();assert.deepEqual(sent,[en]);
-  assert.equal(a.reuseAlbumSettings(record),true);assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),a.defaultPrompt('bg'));assert.equal(a.promptLang(),language);assert.equal(a.interfaceLanguage,'bg');
+  assert.equal(a.reuseAlbumSettings(record),true);assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),'');assert.equal(a.promptLang(),language);assert.equal(a.interfaceLanguage,'bg');
 });
 
 test('NOS-30 parent refuses stale/invalid transactions before any mutation',()=>{
@@ -240,13 +240,13 @@ test('NOS-30 parent refuses stale/invalid transactions before any mutation',()=>
   next.controls.colors.shirt='#008000';a.commitEditor({kind:'apply',base:'stale',next,accept:()=>accepted=true});assert.equal(accepted,false);assert.equal(a.englishPrompt(),original.en);
 });
 
-const applyLocal=(a,source)=>{
-  const before=a.editorDocument(),proposal=editorEngine.proposeEdit(before,source);
+const applyLocal=(a,source,options)=>{
+  const before=a.editorDocument(),proposal=editorEngine.proposeEdit(before,source,options);
   assert.deepEqual(proposal.issues,[]);const next=editorEngine.applyEdit(before,proposal);let accepted=false;
   a.commitEditor({kind:'apply',base:editorEngine.documentKey(before),next,accept:()=>accepted=true});assert.ok(accepted);return before;
 };
 const undoLocal=(a,before)=>{let accepted=false;a.commitEditor({kind:'undo',base:editorEngine.documentKey(a.editorDocument()),next:before,accept:()=>accepted=true});assert.ok(accepted);};
-const semanticState=a=>({promptEdit:a.promptEdit(),promptBgEdit:a.promptBgEdit(),editorOwned:a.editorOwned(),editorStyle:a.editorStyle,
+const semanticState=a=>({promptEdit:a.promptEdit(),promptBgEdit:a.promptBgEdit(),editorOwned:a.editorOwned(),editorStyle:a.editorStyle,editorColor:a.editorColor,
   reusingSettings:a.reusingSettings(),reuseBaseline:a.reuseBaseline,reuseWarning:a.reuseWarning(),albumPromptWarnings:[...a.albumPromptWarnings()],promptStatus:a.promptStatus(),color:a.color(),glassesMode:a.glassesMode()});
 
 test('review 10115 P1: shared color control updates BOTH garments when choosing the current shirt color',()=>{
@@ -261,11 +261,11 @@ test('review 10115 P1: Undo restores automatic nulls, semantic state and warning
 });
 for(const origin of ['loaded','manual'])test(`review 10115 P1: Undo restores the complete ${origin} prompt state`,()=>{
   const a=fixture();
-  if(origin==='loaded')a.reuseAlbumSettings(savedSettings(a));
+  if(origin==='loaded')a.reuseAlbumSettings(savedSettings(a,{promptBg:a.defaultPrompt('bg')}));
   a.promptEdit.set(a.englishPrompt()+'\n\nKeep this manual sentence.');a.promptStatus.set('Previous status');a.reuseWarning.set(true);a.albumPromptWarnings.set(['Previous warning']);
   const state=semanticState(a),before=applyLocal(a,'Make shirt #123456');assert.equal(a.reuseWarning(),false);assert.equal(a.albumPromptWarnings().length,0);
   undoLocal(a,before);assert.deepEqual(semanticState(a),state);
-  a.setColor('#2457A6');assert.equal(a.editorOwned(),null);assert.equal(a.reusingSettings(),origin==='loaded');
+  a.setColor('#2457A6');assert.equal(!!a.editorOwned(),origin==='loaded');assert.equal(a.reusingSettings(),origin==='loaded');
   assert.ok(a.englishPrompt().endsWith('Keep this manual sentence.'));
   if(origin==='loaded')assert.ok(a.englishPrompt().includes('#2457A6'));else assert.equal(a.promptEdit(),state.promptEdit);
 });
@@ -464,18 +464,18 @@ test('package and lock versions drive browser title and application header', asy
 
 
 function successfulGeneration(options = {}) {
-  const saved = []; const revoked = []; let resolveResponse;
+  const saved = []; const revoked = []; const sent=[]; let resolveResponse;
   const response = new Promise(resolve => { resolveResponse = resolve; });
   const a = fixture({
     window: { setInterval: () => 1, clearInterval() {} },
-    fetch: async () => response,
+    fetch: async (url,options) => {sent.push(options.body.get('prompt'));return response;},
     URL: { createObjectURL: () => 'blob:fixture', revokeObjectURL: url => revoked.push(url) },
     Image: class { naturalWidth=10; naturalHeight=10; async decode() { if(options.decodeFailure) throw new Error('Bad image'); } },
     document: { getElementById: () => null, createElement: () => ({ getContext: () => ({drawImage(){}}), toDataURL: () => 'data:image/png;base64,preview' }) }
   });
   a.cloudReference = async () => new Blob(['mock reference'],{type:'image/png'});
   a.album = { add: async input => { if(options.storageFailure) throw new Error('QuotaExceededError'); saved.push(input); } };
-  return {a,saved,revoked,finish: (status=200) => resolveResponse(new Response(new Blob(['original result bytes'],{type:'image/webp'}),{
+  return {a,saved,revoked,sent,finish: (status=200) => resolveResponse(new Response(new Blob(['original result bytes'],{type:'image/webp'}),{
     status,headers:{'Content-Type':'image/webp','X-Nosia-Request-Id':'stable-operation-id','X-Nosia-Seed':'42'}
   }))};
 }
@@ -491,6 +491,7 @@ test('successful generation saves the original Blob and request-time metadata ex
   assert.equal(record.colorHex,'#273731');assert.equal(record.style,'preserve');
   assert.equal(record.glasses.mode,'yes');assert.equal(record.glasses.detected,'uncertain');
   assert.equal(record.pose,'templates/pose-01.png');assert.equal(record.prompt,'Actual manually edited EN');
+  assert.equal(record.promptBg,undefined,'An arbitrary manual EN prompt has no fabricated BG translation');
   assert.equal(record.appVersion,'0.14.2');assert.ok(Number.isFinite(Date.parse(record.generatedAt)));
   assert.equal(record.image.type,'image/webp');assert.equal(await record.image.text(),'original result bytes');
   assert.equal(Object.keys(record).some(key=>/original|secret|token|key/i.test(key)),false);
@@ -507,6 +508,57 @@ test('generation after reuse submits restored EN settings and saves a separate r
   assert.equal(saved[0].colorHex,'#2457A6'); assert.equal(saved[0].id,'stable-operation-id');
   assert.notEqual(saved[0].id,record.id); assert.equal(saved[0].seed,'42');
   assert.notEqual(saved[0].image,record.image); assert.equal(record.seed,'old-seed');
+});
+
+for(const style of ['preserve','illustrated'])for(const language of ['bg','en'])test(`NOS-32 paired request snapshot, restoration and Apply/Undo (${style}/${language})`,async()=>{
+  const {a,saved,finish,sent}=successfulGeneration();a.renderMode.set(style);a.promptLang.set(language);
+  applyLocal(a,'Make shirt #123456. Make trousers #654321. Add #112233 glasses.');
+  const en=a.englishPrompt(),bg=a.bgPrompt(),colors=structuredClone(a.editorDocument().controls.colors);
+  const work=a.generateCloud();
+  a.promptBgEdit.set('Later BG');a.promptEdit.set('Later EN');a.editorOwned().controls.colors.trousers='#FFFFFF';
+  finish();await work;
+  assert.equal(saved.length,1);assert.equal(saved[0].prompt,en);assert.equal(saved[0].promptBg,bg);assert.deepEqual(structuredClone(saved[0].editorColors),colors);
+  assert.deepEqual(sent,[saved[0].prompt]);
+  const record=Object.freeze({...saved[0],name:'Snapshot',number:1}),original=structuredClone(record);
+  a.promptEdit.set(null);a.reuseAlbumSettings(record);
+  assert.equal(a.englishPrompt(),en);assert.equal(a.bgPrompt(),bg);assert.equal(a.promptLang(),language);
+  assert.deepEqual(structuredClone(a.editorDocument().controls.colors),colors);assert.equal(a.renderMode(),style);
+  const state=semanticState(a),before=applyLocal(a,'Make trousers #ABCDEF');
+  assert.ok(a.bgPrompt().includes('#ABCDEF'));assert.ok(a.englishPrompt().includes('#ABCDEF'));assert.ok(a.englishPrompt().includes('#123456'));
+  undoLocal(a,before);assert.deepEqual(semanticState(a),state);assert.deepEqual(structuredClone(record),original);assert.equal(saved.length,1);
+});
+
+test('NOS-32 reuse adapts available BG context and never translates a manual EN edit',()=>{
+  const a=fixture(),record=savedSettings(a,{promptBg:a.defaultPrompt('bg')});a.color.set('#ABCDEF');
+  a.reuseAlbumPrompt(record);assert.ok(a.bgPrompt().includes('#ABCDEF'));assert.ok(a.englishPrompt().includes('#ABCDEF'));
+  a.promptEdit.set('Unrelated handwritten English');assert.equal(a.bgPrompt(),'');
+  a.promptEdit.set(null);a.reuseAlbumSettings({...record,promptBg:undefined});assert.equal(a.bgPrompt(),'');
+  const legacyState=semanticState(a),before=applyLocal(a,'Add blue ornaments',{missing:{ornaments:'add'}});
+  assert.ok(a.bgPrompt());assert.ok(a.englishPrompt().startsWith(record.prompt));
+  undoLocal(a,before);assert.equal(a.bgPrompt(),'');assert.deepEqual(semanticState(a),legacyState);
+  a.promptEdit.set(null);a.reuseAlbumSettings({...record,promptBg:undefined,editorColors:{shirt:record.colorHex,trousers:'#654321'}});
+  assert.equal(a.bgPrompt(),'');assert.equal(a.editorDocument().controls.colors.trousers,'#654321');assert.equal(a.englishPrompt(),record.prompt);
+  a.resetPrompt();assert.equal(a.bgPrompt(),a.defaultPrompt('bg'));
+});
+
+for(const style of ['preserve','illustrated'])for(const hasBg of [true,false])test(`NOS-32 review 10128: refused adaptation preserves colors and Apply/Undo (${style}/BG=${hasBg})`,()=>{
+  const a=fixture();a.renderMode.set(style);
+  applyLocal(a,'Make shirt #123456. Make trousers #654321.');
+  const record=savedSettings(a,{prompt:a.englishPrompt(),promptBg:hasBg?a.bgPrompt():undefined,editorColors:structuredClone(a.editorDocument().controls.colors)});
+  const original=structuredClone(record);
+  a.resetPrompt();a.color.set('#ABCDEF');a.promptLang.set('en');
+  assert.equal(a.reuseAlbumPrompt(record),true);
+  assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),record.promptBg??'');
+  assert.equal(a.color(),'#ABCDEF');assert.equal(a.promptLang(),'en');
+  assert.deepEqual(structuredClone(a.editorDocument().controls.colors),record.editorColors);
+  assert.ok(a.albumPromptWarnings().some(warning=>warning.includes('цветове')&&warning.includes('текущ')));
+  const state=semanticState(a),before=hasBg?applyLocal(a,'Make trousers #112233'):applyLocal(a,'Add blue ornaments',{missing:{ornaments:'add'}});
+  assert.ok(a.bgPrompt());assert.ok(a.englishPrompt().includes('#123456'));
+  if(hasBg)assert.equal(a.editorDocument().controls.colors.trousers,'#112233');
+  undoLocal(a,before);assert.deepEqual(semanticState(a),state);
+  assert.deepEqual(structuredClone(a.editorDocument().controls.colors),record.editorColors);
+  assert.equal(a.color(),'#ABCDEF');assert.equal(a.englishPrompt(),record.prompt);assert.equal(a.bgPrompt(),record.promptBg??'');
+  assert.deepEqual(structuredClone(record),original);
 });
 
 test('album failure leaves the successful current result downloadable and shows a warning', async () => {
@@ -539,6 +591,7 @@ for (const language of ['bg', 'en']) test(`input original is fixed at request st
   assert.equal(await saved[0].original.image.text(), 'unmodified uploaded JPEG bytes');
   assert.equal(saved[0].original.name, 'original.jpg'); assert.equal(saved[0].original.image.type, 'image/jpeg');
   assert.equal(saved[0].prompt, submitted); assert.equal(a.promptLang(), language);
+  assert.equal(saved[0].promptBg,a.defaultPrompt('bg'));
   assert.equal(a.interfaceLanguage, 'bg');
 });
 

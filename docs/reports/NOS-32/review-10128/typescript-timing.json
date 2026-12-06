@@ -1,0 +1,7 @@
+{
+  "command": "npx.cmd tsc --noEmit",
+  "start": "2026-12-06T22:07:42.5278238+00:00",
+  "end": "2026-12-06T22:07:45.8621824+00:00",
+  "elapsedSeconds": 3.330317,
+  "exitCode": 0
+}
