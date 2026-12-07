@@ -168,7 +168,7 @@ the command line. The first call is read-only. Run the second separately **only
 after step 3**, replacing the UUID/time with the exact returned values:
 
 ```js
-const url = 'https://nosia-ai-test-1141.dbzahariev.workers.dev/admin/slots';
+const url = 'https://nosia.dbzahariev.workers.dev/api/nosia/admin/slots';
 const headers = { Authorization: 'Bearer ' + process.env.NOSIA_ADMIN_SECRET };
 console.log(await (await fetch(url, { headers })).json());
 // Separate, manually approved recovery after affirmative stopped-operation evidence:

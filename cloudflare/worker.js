@@ -413,11 +413,11 @@ function renderTestPage() {
     const status = document.getElementById('status');
     const button = this.querySelector('button'); button.disabled = true;
     try {
-      const response = await fetch('/', { method: 'POST', headers: { Authorization: 'Bearer ' + document.getElementById('credential').value }, body: new FormData(this) });
+      const response = await fetch('/api/nosia/generate', { method: 'POST', headers: { Authorization: 'Bearer ' + document.getElementById('credential').value }, body: new FormData(this) });
       if (!response.ok) { const data = await response.json(); throw new Error(data.error || ('HTTP ' + response.status)); }
       const link = document.createElement('a'); const url = URL.createObjectURL(await response.blob());
       link.href = url; link.download = response.headers.get('X-Nosia-Filename') || 'nosia-hero.png';
-      link.textContent = 'Download PNG'; status.replaceChildren(link);
+      link.textContent = 'Изтегли PNG'; status.replaceChildren(link);
       link.addEventListener('click', () => setTimeout(() => URL.revokeObjectURL(url), 1000), { once: true });
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }

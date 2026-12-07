@@ -3,7 +3,7 @@ import { readIncoming, createLocalGate, positive } from './proxy-security.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = 4201;
-const UPSTREAM = 'https://nosia-ai-test-1141.dbzahariev.workers.dev';
+const UPSTREAM = 'https://nosia.dbzahariev.workers.dev';
 const SECRET = process.env.NOSIA_DEV_GENERATION_SECRET;
 const ADMIN_SECRET = process.env.NOSIA_ADMIN_SECRET;
 const MAX_BODY_BYTES = positive(process.env.MAX_REQUEST_BYTES, 24 * 1024 * 1024);
@@ -63,7 +63,7 @@ const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (r
         slot = gate.acquire('admin');
         if (slot.retry) { tooMany(slot.retry); return; }
         const body = req.method === 'PUT' ? await readIncoming(req, 1024, UPLOAD_TIMEOUT_MS) : undefined;
-        const upstream = await fetch(UPSTREAM + '/admin/limits', {
+        const upstream = await fetch(UPSTREAM + '/api/nosia/admin/limits', {
           method: req.method,
           headers: { Authorization: 'Bearer ' + ADMIN_SECRET, 'Content-Type': 'application/json' },
           ...(req.method === 'PUT' ? { body } : {}),
@@ -94,7 +94,7 @@ const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (r
       slot = gate.acquire('generation');
       if (slot.retry) { tooMany(slot.retry); return; }
       const body = await readIncoming(req, MAX_BODY_BYTES, UPLOAD_TIMEOUT_MS);
-      const upstream = await fetch(UPSTREAM + '/', {
+      const upstream = await fetch(UPSTREAM + '/api/nosia/generate', {
         method: 'POST',
         headers: {
           'Content-Type': contentType,

@@ -136,3 +136,67 @@ test('legacy local usage is included in DEV without duplicating counters', async
   assert.equal((await f.reserve('test_user_dev')).status, 429);
   assert.equal((await f.reserve('test_user_prod')).status, 200);
 });
+
+
+test('unified entrypoint serves assets and SPA routes without AI bindings or API quotas', async () => {
+  const { default: main } = await import('./main.js');
+  const requests = [];
+  const env = { ASSETS: { fetch: async request => {
+    requests.push(request);
+    return new Response(request.method === 'HEAD' ? null : 'asset', { headers: { 'Content-Type': 'text/html' } });
+  } } };
+  for (const path of ['/', '/main-ABC.js', '/templates/pose-01.json', '/album']) {
+    const request = new Request('https://nosia.example' + path);
+    assert.equal(await (await main.fetch(request, env)).text(), 'asset');
+    assert.equal(requests.at(-1), request);
+  }
+  assert.equal((await main.fetch(new Request('https://nosia.example/', { method: 'HEAD' }), env)).status, 200);
+  assert.equal((await main.fetch(new Request('https://nosia.example/'), {})).status, 503);
+  for (const path of ['/api/unknown', '/api/nosia/missing']) {
+    const response = await main.fetch(new Request('https://nosia.example' + path), env);
+    assert.equal(response.status, 404);
+    assert.match(response.headers.get('Content-Type'), /json/);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), null);
+  }
+  assert.equal(requests.length, 5);
+});
+
+test('unified API aliases preserve authorization, limits, health and recovery isolation', async () => {
+  const { default: main } = await import('./main.js');
+  const f = fixture();
+  f.env.ASSETS = { fetch() { assert.fail('API must not fall through to assets'); } };
+  const send = (path, method = 'GET', token) => main.fetch(new Request('https://nosia.example' + path, {
+    method, headers: token ? { Authorization: 'Bearer ' + token } : {}
+  }), f.env);
+  assert.equal((await send('/api/nosia/admin/limits')).status, 401);
+  const limits = await send('/api/nosia/admin/limits', 'GET', 'admin-only');
+  assert.equal(limits.status, 200);
+  assert.deepEqual(await limits.json(), await (await f.limits()).json());
+  assert.equal((await send('/api/nosia/admin/slots', 'GET', 'admin-only')).status, 200);
+  assert.equal((await send('/api/nosia/admin/stats', 'GET', 'generation-only')).status, 401);
+  assert.equal((await send('/api/nosia/generate', 'POST')).status, 401);
+  assert.equal((await send('/', 'POST')).status, 401);
+  assert.equal((await send('/api/nosia/generate')).status, 405);
+  assert.equal((await send('/ai-test', 'POST')).status, 405);
+  assert.equal((await send('/main.js', 'POST')).status, 405);
+  assert.equal((await send('/api/nosia/health')).status, 200);
+  const form = await (await send('/ai-test')).text();
+  assert.ok(form.includes("fetch('/api/nosia/generate'"));
+  assert.ok(form.includes('Изтегли PNG'));
+});
+
+test('deployment config transfers state and routes assets through the unified entrypoint', async () => {
+  const config = await readFile(new URL('./wrangler.toml', import.meta.url), 'utf8');
+  const example = await readFile(new URL('./wrangler.example.toml', import.meta.url), 'utf8');
+  assert.equal(example, config);
+  assert.match(config, /name = "nosia"/);
+  assert.match(config, /main = "main.js"/);
+  assert.match(config, /directory = "\.\.\/dist\/nosia-cloudflare\/browser"/);
+  assert.match(config, /binding = "ASSETS"/);
+  assert.match(config, /run_worker_first = true/);
+  assert.match(config, /not_found_handling = "single-page-application"/);
+  assert.doesNotMatch(config, /new_sqlite_classes|deleted_classes|script_name/);
+  for (const name of ['UsageLimiter', 'RequestGate']) {
+    assert.ok(config.includes(`{ from = "${name}", from_script = "nosia-ai-test-1141", to = "${name}" }`));
+  }
+});
