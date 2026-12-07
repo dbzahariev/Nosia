@@ -41,7 +41,7 @@ test('local administration forwards only server-held credentials and rejects ext
   try {
     const read = await send('/api/nosia/admin/limits');
     assert.equal(read.status, 200);
-    assert.equal(upstream.url.endsWith('/admin/limits'), true);
+    assert.equal(upstream.url, 'https://nosia.dbzahariev.workers.dev/api/nosia/admin/limits');
     assert.equal(upstream.headers.Authorization, 'Bearer test-admin-credential');
     assert.equal(read.text.includes('credential'), false);
     const input = JSON.stringify({ revision: 1, limits: { test_user_dev: 20, test_user_prod: 7 } });
@@ -54,6 +54,7 @@ test('local administration forwards only server-held credentials and rejects ext
     assert.equal((await send('/api/nosia/admin/limits', 'PUT', 'x'.repeat(1025))).status, 413);
     const form = new FormData(); form.set('prompt', 'test');
     assert.equal((await send('/api/nosia/generate', 'POST', form, {Authorization:'Bearer spoofed-prod-key', 'X-Nosia-User-Id':'test_user_prod'})).status, 200);
+    assert.equal(upstream.url, 'https://nosia.dbzahariev.workers.dev/api/nosia/generate');
     assert.equal(upstream.headers.Authorization, 'Bearer test-generation-credential');
     assert.equal(upstream.headers['X-Nosia-User-Id'], undefined);
     assert.equal(upstream.headers['X-Nosia-Local-User-Limit'], undefined);

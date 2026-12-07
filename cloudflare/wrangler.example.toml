@@ -1,8 +1,14 @@
-# Copy this file to wrangler.toml and replace the Worker name with the
-# exact existing Worker name from Cloudflare Dashboard.
-name = "REPLACE_WITH_EXISTING_WORKER_NAME"
-main = "worker.js"
+name = "nosia"
+main = "main.js"
 compatibility_date = "2026-12-02"
+workers_dev = true
+
+[assets]
+directory = "../dist/nosia-cloudflare/browser"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# API routing must take precedence even over matching assets and SPA fallback.
+run_worker_first = true
 
 [ai]
 binding = "AI"
@@ -27,13 +33,7 @@ MAX_CONCURRENT_ADMIN = "2"
 name = "USAGE_LIMITER"
 class_name = "UsageLimiter"
 
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["UsageLimiter"]
-
-# Set secrets separately; never put their values in this file:
-# npx wrangler secret put TEST_SECRET
-# npx wrangler secret put ADMIN_SECRET
+# Secrets are configured manually on nosia; see README.md.
 
 # Approximate IP protection for invalid/public traffic only; authenticated roles bypass it. Confirm this namespace ID is unused in your account.
 [[ratelimits]]
@@ -45,10 +45,13 @@ simple = { limit = 5, period = 60 }
 name = "REQUEST_GATE"
 class_name = "RequestGate"
 
-# Additive migration: preserve UsageLimiter and its v1 namespace/data.
+# Transfer existing namespaces, including all state; never create fresh classes first.
 [[migrations]]
-tag = "v2"
-new_sqlite_classes = ["RequestGate"]
+tag = "nos37-transfer-v1"
+transferred_classes = [
+  { from = "UsageLimiter", from_script = "nosia-ai-test-1141", to = "UsageLimiter" },
+  { from = "RequestGate", from_script = "nosia-ai-test-1141", to = "RequestGate" }
+]
 
 # Generation roles are distinct; TEST_SECRET is no longer accepted.
 # npx wrangler secret put DEV_GENERATION_SECRET

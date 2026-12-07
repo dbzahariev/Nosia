@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { UsageLimiter, RequestGate } from './worker.js';
+import worker, { UsageLimiter, RequestGate } from './main.js';
 import { readBody } from './security.mjs';
 
 function storage() {
@@ -45,7 +45,7 @@ function fixture(t, options = {}) {
     generate(token = 'dev-fixture', spoof = 'test_user_prod', fields = {}) {
       const body = new FormData(); body.set('prompt', 'fixture only'); body.set('userId', spoof);
       for (const [key, value] of Object.entries(fields)) body.set(key, value);
-      return worker.fetch(new Request('https://worker/', {
+      return worker.fetch(new Request('https://worker/api/nosia/generate', {
         method: 'POST', headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), 'X-Nosia-User-Id': spoof, 'CF-Connecting-IP': '192.0.2.1' }, body
       }), env);
     },
@@ -64,7 +64,7 @@ test('DEV/PROD identity comes only from the generation credential, ignoring head
 test('missing, invalid, legacy and administrative generation credentials are rejected before multipart parsing', async t => {
   const f = fixture(t, { RATE_AUTH_IP_PER_WINDOW: 100 });
   for (const credential of [undefined, 'wrong', 'legacy-test-key', 'limits-fixture', 'stats-fixture']) {
-    const request = new Request('https://worker/', { method: 'POST', headers: credential ? { Authorization: 'Bearer ' + credential } : {}, body: 'not multipart' });
+    const request = new Request('https://worker/api/nosia/generate', { method: 'POST', headers: credential ? { Authorization: 'Bearer ' + credential } : {}, body: 'not multipart' });
     assert.equal((await worker.fetch(request, f.env)).status, 401);
   }
   assert.equal((await f.generate(null, 'test_user_dev', { secret: 'dev-fixture' })).status, 401);
@@ -127,7 +127,7 @@ test('strict concurrency survives gate restart and releases only when work finis
 test('request size is enforced without Content-Length and rejected bodies do not reach AI', async t => {
   const f = fixture(t, { MAX_REQUEST_BYTES: 32 });
   const stream = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(33)); c.close(); } });
-  const request = new Request('https://worker/', {
+  const request = new Request('https://worker/api/nosia/generate', {
     method: 'POST', headers: { Authorization: 'Bearer dev-fixture', 'Content-Type': 'multipart/form-data; boundary=fixture' }, body: stream, duplex: 'half'
   });
   assert.equal(request.headers.has('Content-Length'), false);
@@ -137,7 +137,7 @@ test('request size is enforced without Content-Length and rejected bodies do not
 
 test('absolute upload deadline rejects slow streams and releases concurrency', async t => {
   const f = fixture(t, { UPLOAD_TIMEOUT_MS: 15 });
-  const request = new Request('https://worker/', {
+  const request = new Request('https://worker/api/nosia/generate', {
     method: 'POST', headers: { Authorization: 'Bearer dev-fixture', 'Content-Type': 'multipart/form-data; boundary=fixture' },
     body: new ReadableStream({ start() {} }), duplex: 'half'
   });
@@ -193,7 +193,7 @@ test('unauthorized/public floods and global generation cap do not block valid ad
 
 test('unknown paths, wrong methods and missing protection fail closed', async t => {
   const f = fixture(t);
-  assert.equal((await worker.fetch(new Request('https://worker/unknown', {method:'POST'}), f.env)).status, 404);
+  assert.equal((await worker.fetch(new Request('https://worker/api/nosia/unknown', {method:'POST'}), f.env)).status, 404);
   assert.equal((await worker.fetch(new Request('https://worker/admin/limits', {method:'POST'}), f.env)).status, 405);
   delete f.env.REQUEST_GATE;
   assert.equal((await f.generate()).status, 503);
@@ -211,14 +211,14 @@ test('generation failure frees concurrency and daily zero limits cannot be bypas
 });
 
 test('declared oversize is rejected without consuming a stream', async () => {
-  const request = new Request('https://worker/', { method: 'POST', headers: { 'Content-Length': '100' }, body: 'x' });
+  const request = new Request('https://worker/api/nosia/generate', { method: 'POST', headers: { 'Content-Length': '100' }, body: 'x' });
   await assert.rejects(readBody(request, 10, 100), error => error.status === 413);
   assert.equal(request.bodyUsed, false);
 });
 
 test('malformed authenticated multipart frees its slot without touching daily counters', async t => {
   const f = fixture(t);
-  const request = new Request('https://worker/', { method:'POST', headers:{Authorization:'Bearer dev-fixture','Content-Type':'multipart/form-data; boundary=fixture'}, body:'broken' });
+  const request = new Request('https://worker/api/nosia/generate', { method:'POST', headers:{Authorization:'Bearer dev-fixture','Content-Type':'multipart/form-data; boundary=fixture'}, body:'broken' });
   assert.equal((await worker.fetch(request,f.env)).status,400);
   assert.equal((await f.stats()).total,0);
   assert.equal((await f.generate()).status,200);
