@@ -62,13 +62,13 @@ transferred_classes = [
 [[d1_databases]]
 binding = "DICTIONARY_DEV"
 database_name = "nosia-dictionary-dev"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_id = "ddb87389-4a3f-4528-afa4-57e4171168dd"
 migrations_dir = "migrations"
 
 [[d1_databases]]
 binding = "DICTIONARY_PROD"
 database_name = "nosia-dictionary-prod"
-database_id = "00000000-0000-0000-0000-000000000002"
+database_id = "93e099a5-ba7c-4359-ac3a-36059bcc510f"
 migrations_dir = "migrations"
 
 # Separate secret: DICTIONARY_ADMIN_SECRET; see README.md.
