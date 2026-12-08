@@ -137,10 +137,10 @@ document.title = 'Nosia – v' + version;
   <p class="text-xs text-green-400 mt-2">Настройката за очилата и избраният цвят важат и за двата режима.</p>
  </div>
  @if(promptOpen()){
- <div class="flex items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span>@for(lang of ['bg','en'];track lang){<button type="button" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
+ <div class="flex flex-wrap items-center gap-2 mt-4"><span class="mr-auto text-green-200">Автоматично генериран prompt</span><button #editorOpenButton type="button" data-testid="open-prompt-editor" [disabled]="processing()" aria-haspopup="dialog" aria-controls="prompt-edit-dialog" class="border border-green-500 rounded px-3 py-2" (click)="openPromptEditor(editorOpenButton,localEditor)">Редактирай промпта</button>@for(lang of ['bg','en'];track lang){<button type="button" [attr.data-original-language]="lang" (click)="promptLang.set(lang)" [attr.aria-pressed]="promptLang()===lang" [style.background-color]="promptLang()===lang?'#47944e':'transparent'" class="border border-green-700 rounded px-4 py-2">{{lang==='bg'?'БГ':'EN'}}</button>}</div>
  <textarea id="prompt-editor" rows="7" class="mt-3 w-full rounded-lg border border-green-700 bg-[#000a03] p-3 text-green-100" [value]="promptLang()==='bg'?bgPrompt():englishPrompt()" [readOnly]="promptLang()==='bg'" (input)="promptEdit.set($any($event.target).value)" aria-label="Текст за генериране"></textarea>
  @if(!bgPrompt()){<p class="text-sm mt-2" role="status">Липсва запазен BG контекст. Не се създава автоматичен превод на EN текста.</p>}
- <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
+ <div class="flex flex-wrap gap-3 items-center mt-2"><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="copyPrompt()">Копирай</button><button type="button" class="border border-green-700 rounded px-3 py-2" (click)="resetPrompt()">Възстанови шаблона</button><button type="button" data-testid="undo-main-edit" class="border border-green-700 rounded px-3 py-2 disabled:opacity-40" [disabled]="processing()||!localEditor.canUndo()" (click)="localEditor.undo()">Отмени</button><span role="status" class="text-xs">{{promptStatus()}}</span></div>
  <p class="text-xs text-green-300 mt-3">БГ: преглед на шаблона. EN: редактиране на заявката към облака. Ръчните редакции на EN не се превеждат автоматично.</p>
  <p class="text-xs text-green-300 mt-2">Референции: оригинал + Знаменосец · Резолюция: автоматична · Начална стойност: случаен · FLUX.2 Klein 4B</p>
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
@@ -148,8 +148,8 @@ document.title = 'Nosia – v' + version;
  @for(warning of albumPromptWarnings(); track warning){<p role="alert" class="text-amber-300 mt-3">{{warning}}</p>}
  <p role="status" class="text-sm text-amber-200">{{dictionaryMessage()}}</p>
  <button type="button" class="text-sm underline" [disabled]="dictionaryBusy()" (click)="loadDictionary()">Обнови речника</button>
- <nosia-prompt-editor [dictionary]="commandDictionary()" [document]="editorDocument()" [busy]="processing()" [promptLanguage]="promptLang()==='en'?'en':'bg'" (languageChange)="promptLang.set($event)" (change)="commitEditor($event)" />
  }
+ <dialog id="prompt-edit-dialog" aria-labelledby="local-editor-title" (cancel)="cancelPromptEditor($event,localEditor)"><nosia-prompt-editor #localEditor [dictionary]="commandDictionary()" [document]="editorDocument()" [busy]="processing()" [promptLanguage]="promptLang()==='en'?'en':'bg'" (dismiss)="closePromptEditor(localEditor)" (applied)="promptStatus.set('Промените са приложени.'); closePromptEditor(localEditor)" (undone)="promptStatus.set('Последното прилагане е отменено.')" (change)="commitEditor($event)" /></dialog>
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
  <section class="rounded-xl border border-green-700 bg-green-950/70 p-5"><h2 class="text-lime-300 font-bold tracking-wider mb-4">04 / РЕЗУЛТАТ</h2><div class="min-h-64 flex flex-col items-center justify-center border border-green-800 rounded-lg bg-black/20 text-green-300">@if(resultUrl()){<img [src]="resultUrl()" alt="Генериран герой" class="max-h-[720px] max-w-full object-contain"><a [href]="resultUrl()" download="nosia-hero.png" class="my-3 underline">Изтегли PNG</a><p class="text-xs mb-3">Начална стойност: {{cloudSeed()}} · {{elapsed()}} сек.</p>}@else{<span class="text-5xl text-green-700">◇</span><p class="mt-3">Тук ще се появи твоят герой</p>}</div></section>
@@ -157,7 +157,8 @@ document.title = 'Nosia – v' + version;
  <nosia-album #albumView [language]="interfaceLanguage" [generating]="processing()" (reuse)="reuseAlbumSettings($event) && albumView.closePreview()" (reusePrompt)="reuseAlbumPrompt($event) && albumView.closePreview()" (useOriginal)="reuseAlbumOriginal($event)" />
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
- </main>`
+ </main>`,
+ styles:[`#prompt-edit-dialog{position:fixed;inset:0;margin:auto;width:min(54rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);padding:0;overflow-y:auto;overflow-x:hidden;background:linear-gradient(135deg,#052e16,#001c0b);color:#f0fdf4;border:1px solid #47944e;border-radius:.9rem;box-shadow:0 1.5rem 5rem #0009;overscroll-behavior:contain}#prompt-edit-dialog::backdrop{background:#000b}`]
 })
 class App implements OnDestroy {
  readonly version = version;
@@ -349,6 +350,21 @@ class App implements OnDestroy {
  // Track the shared setting separately from the retained prompt's garment colors.
  private editorColor='';
  private editorUndoState:{before:EditorSnapshot;beforeKey:string;afterKey:string}|null=null;
+ private promptEditorOpener:HTMLButtonElement|null=null;
+ openPromptEditor(button:HTMLButtonElement,editor:PromptEditorComponent):void {
+  if(this.processing())return;
+  const dialog=document.getElementById('prompt-edit-dialog') as HTMLDialogElement|null;
+  if(!dialog||dialog.open)return;
+  this.promptEditorOpener=button;editor.beginPreview();dialog.showModal();
+ }
+ closePromptEditor(editor:PromptEditorComponent):void {
+  const dialog=document.getElementById('prompt-edit-dialog') as HTMLDialogElement|null;
+  editor.discard();
+  if(dialog?.open)dialog.close();
+  if(this.promptEditorOpener?.isConnected)this.promptEditorOpener.focus({preventScroll:true});
+  this.promptEditorOpener=null;
+ }
+ cancelPromptEditor(event:Event,editor:PromptEditorComponent):void {event.preventDefault();this.closePromptEditor(editor);}
  readonly editorDocument=computed(()=>{
   const texts={bg:this.bgPrompt(),en:this.englishPrompt()},owned=this.editorOwned();
   if(owned&&this.editorColor===this.color()&&owned.controls.glassesMode===this.glassesMode()&&this.editorStyle===this.renderMode())

@@ -16,8 +16,8 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['loadDictionary', 'defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
-  (ts.isPropertyDeclaration(node) && ['commandDictionary','dictionaryIndex','dictionaryMessage','dictionaryBusy','dictionaryRepository','dictionaryAbort','dictionaryDestroyed','dictionaryReloadQueued','interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorColor','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
+  ['openPromptEditor','closePromptEditor','cancelPromptEditor','loadDictionary', 'defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
+  (ts.isPropertyDeclaration(node) && ['promptEditorOpener','commandDictionary','dictionaryIndex','dictionaryMessage','dictionaryBusy','dictionaryRepository','dictionaryAbort','dictionaryDestroyed','dictionaryReloadQueued','interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorColor','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -80,6 +80,30 @@ test('NOS-34 a timed-out refresh still reports fallback in Bulgarian',async()=>{
     fetch:async(_url,options)=>{assert.equal(options.signal.aborted,true);throw Error('Timeout');}});
   a.devAdmin=false;await a.loadDictionary();assert.match(a.dictionaryMessage(),/Облачният речник е недостъпен/);
   assert.equal(a.commandDictionary().revision,dictionaryEngine.fallbackDictionary.revision);assert.equal(a.dictionaryBusy(),false);
+});
+
+test('NOS-35 native modal opens once, cancels without mutation and restores opener focus',()=>{
+  let opened=0,closed=0,focused=0,started=0,discarded=0,prevented=0;
+  const dialog={open:false,showModal(){this.open=true;opened++;},close(){this.open=false;closed++;}};
+  const a=fixture({document:{getElementById:id=>id==='prompt-edit-dialog'?dialog:null}});
+  const button={isConnected:true,focus(options){assert.equal(options.preventScroll,true);focused++;}};
+  const editor={beginPreview(){started++;},discard(){discarded++;}};
+  const before={bg:a.bgPrompt(),en:a.englishPrompt(),color:a.color(),lang:a.promptLang()};
+  a.openPromptEditor(button,editor);a.openPromptEditor(button,editor);assert.equal(opened,1);assert.equal(started,1);
+  a.cancelPromptEditor({preventDefault(){prevented++;}},editor);assert.equal(prevented,1);assert.equal(closed,1);assert.equal(focused,1);assert.equal(discarded,1);
+  assert.deepEqual({bg:a.bgPrompt(),en:a.englishPrompt(),color:a.color(),lang:a.promptLang()},before);
+  a.processing.set(true);a.openPromptEditor(button,editor);assert.equal(opened,1);
+});
+
+test('NOS-35 editor is contained in an accessible native dialog and Undo remains outside it',()=>{
+  const start=source.indexOf('<dialog id="prompt-edit-dialog"'),end=source.indexOf('</dialog>',start);
+  const editor=source.indexOf('<nosia-prompt-editor');assert.ok(start<editor&&editor<end);
+  assert.equal(source.match(/<nosia-prompt-editor/g).length,1);
+  assert.ok(source.indexOf('data-testid="undo-main-edit"')<start);
+  assert.match(source,/aria-haspopup="dialog"/);assert.match(source,/\(cancel\)="cancelPromptEditor/);
+  assert.match(source,/\(applied\)="promptStatus\.set\('Промените са приложени\.'/);
+  assert.match(editorComponentSource,/data-testid="proposal-preview"/);
+  assert.doesNotMatch(editorComponentSource,/data-testid="proposal-bg"|data-testid="proposal-en"|t\(\)\.hint/);
 });
 
 function savedSettings(a, overrides = {}) {
@@ -247,8 +271,10 @@ test('prompt preview language is wired only to editor content, language tabs and
     'Unexpected coupling of prompt language: ' + line);
   assert.ok(source.includes('[language]="interfaceLanguage"'));
   const editorSource = editorComponentSource;
-  assert.ok(editorSource.includes("readonly uiLanguage=signal<Language>('bg')"));
-  assert.ok(!editorSource.includes('uiLanguage.set(this.promptLanguage'));
+  assert.ok(editorSource.includes('t(){return editorLabels.bg;}'));
+  assert.ok(editorSource.includes("readonly previewLanguage=signal<Language>('bg')"));
+  assert.ok(!editorSource.includes('editor-ui-language'));
+  assert.ok(!source.includes('(languageChange)="promptLang.set($event)"'));
   const warning = source.split('\n').find(line => line.includes('@if(reuseWarning())'));
   const saveError = source.split('\n').find(line => line.includes('@if(albumSaveFailed()'));
   assert.match(warning, /Цветовите инструкции не могат да се обновят безопасно/);

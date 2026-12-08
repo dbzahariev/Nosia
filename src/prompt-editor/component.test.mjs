@@ -42,9 +42,11 @@ test('manual external edits invalidate both a pending analysis and an already pr
   const f=fixture();f.c.edit('Make shirt green');const next=structuredClone(f.doc());next.texts.en+=' Custom text.';f.replace(next);f.tick(500);assert.equal(f.c.proposal(),null);
   f.c.edit('Make shirt blue');f.tick(500);assert.ok(f.c.proposal());f.replace({...f.doc(),texts:{...f.doc().texts,en:f.doc().texts.en+' More.'}});assert.equal(f.c.proposal(),null);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
 });
-test('UI language is separate from preview language, statuses and validation messages are localized',()=>{
-  const f=fixture();assert.equal(f.c.t().apply,'Приложи промените');f.c.uiLanguage.set('en');assert.equal(f.c.t().apply,'Apply changes');assert.equal(f.c.promptLanguage(),'bg');
-  f.c.edit('Add glasses. Remove glasses.');f.tick(500);assert.equal(f.c.issueLabel('conflict'),'Conflicting instructions. Applying changes is blocked.');f.c.uiLanguage.set('bg');assert.match(f.c.issueLabel('conflict'),/противоречиви/);f.c.ngOnDestroy();
+test('NOS-35 proposal preview language preserves both texts and proposal; controls and errors remain Bulgarian',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.edit('Make shirt green');f.tick(500);
+  const proposal=f.c.proposal(),bg=f.c.preview('bg'),en=f.c.preview('en');
+  for(const lang of ['en','bg','en']){f.c.previewLanguage.set(lang);assert.equal(f.c.proposal(),proposal);assert.equal(f.c.preview('bg'),bg);assert.equal(f.c.preview('en'),en);assert.equal(f.c.t().apply,'Приложи промените');assert.equal(f.c.promptLanguage(),'bg');}
+  assert.deepEqual(f.doc(),before);f.c.edit('Add glasses. Remove glasses.');f.tick(500);assert.match(f.c.issueLabel('conflict'),/противоречиви/);f.c.ngOnDestroy();
 });
 test('color input stages a proposal without loops or early mutation',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.stageColor('shirt','#212a18');f.tick(500);assert.deepEqual(f.doc(),before);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#212A18');assert.equal(f.timers.size,0);f.c.ngOnDestroy();
@@ -74,7 +76,22 @@ test('NOS-34 dictionary refresh invalidates pending/ready proposals without edit
   assert.equal(f.c.proposal(),null);f.c.apply();assert.deepEqual(f.doc(),before);
   f.c.edit('Make shirt blue');assert.equal(f.timers.size,1);
   f.c.dictionary.set({...structuredClone(fallbackDictionary),revision:'d1-prod-3'});f.effects();
-  assert.equal(f.timers.size,0);assert.equal(f.c.promptLanguage(),'bg');assert.equal(f.c.uiLanguage(),'bg');f.c.ngOnDestroy();
+  assert.equal(f.timers.size,0);assert.equal(f.c.promptLanguage(),'bg');assert.equal(f.c.t().apply,'Приложи промените');f.c.ngOnDestroy();
+});
+
+test('NOS-35 cancelling discards pending/ready drafts and consent without losing the last Undo',()=>{
+  const f=fixture();f.c.edit('Make shirt green');f.tick(500);f.c.apply();const applied=structuredClone(f.doc());
+  f.c.edit('Make shirt blue. Fly to Mars.');f.tick(500);f.c.confirm(true);f.c.discard();
+  assert.deepEqual(f.doc(),applied);assert.equal(f.c.source(),'');assert.equal(f.c.proposal(),null);assert.equal(f.c.options().confirmPartial,false);assert.equal(f.c.canUndo(),true);
+  f.c.edit('Make shirt red');assert.equal(f.timers.size,1);f.c.promptLanguage.set('en');f.c.beginPreview();
+  assert.equal(f.c.previewLanguage(),'en');assert.equal(f.timers.size,0);assert.equal(f.c.proposal(),null);
+  f.c.undo();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
+});
+
+test('NOS-35 only accepted Apply/Undo emit completion signals; rejected Apply keeps its proposal',()=>{
+  const f=fixture();let applied=0,undone=0;f.c.applied.emit=()=>applied++;f.c.undone.emit=()=>undone++;
+  f.c.edit('Make shirt green');f.tick(500);const accept=f.c.change.emit;f.c.change.emit=()=>{};f.c.apply();
+  assert.equal(applied,0);assert.ok(f.c.proposal());f.c.change.emit=accept;f.c.apply();assert.equal(applied,1);f.c.undo();assert.equal(undone,1);f.c.ngOnDestroy();
 });
 
 test('NOS-31 highlights publish only after debounce and invalidate immediately on edit',()=>{

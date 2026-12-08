@@ -1,91 +1,83 @@
-// Jira QA-01–QA-07: real DOM only; no Angular internals or AI requests.
+// Jira QA-01–QA-07, adapted for NOS-35. Production DOM only; no AI requests.
 import assert from 'node:assert/strict';
 import {headlessSession} from './headless-session.mjs';
+import {editorDom} from './prompt-editor-dom.mjs';
 const session=await headlessSession(),{send,evaluate,until,origin}=session;
-const results=[];
-let navigation=0;
-const css=id=>`[data-testid="${id}"]`;
-const input=(selector,value,event='input')=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing input');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event(${JSON.stringify(event)},{bubbles:true}));})()`);
-const click=selector=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled)throw Error('Missing/disabled button');e.click();})()`);
-const value=selector=>evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
-const enabled=id=>evaluate(`!document.querySelector(${JSON.stringify(css(id))}).disabled`);
-const language=async lang=>{await input(css('editor-prompt-language'),lang,'change');await until(()=>evaluate(`document.querySelector('#prompt-editor').readOnly===${lang==='bg'}`),'prompt language');};
-const pair=async()=>{const selected=await value(css('editor-prompt-language'));const texts={};for(const lang of ['bg','en']){await language(lang);texts[lang]=await value('#prompt-editor');}await language(selected);return texts;};
-const colors=()=>evaluate(`Object.fromEntries([...document.querySelectorAll('[data-color-target]')].map(e=>[e.dataset.colorTarget,{value:e.value,hex:document.querySelector('[data-color-hex="'+e.dataset.colorTarget+'"]').textContent.trim()}]))`);
-const semantics=()=>evaluate(`({shared:document.querySelector('input[aria-label="Характерен цвят"]')?.value??null,glasses:[...document.querySelectorAll('[aria-label="Потвърди наличие на очила"] button')].map(e=>e.getAttribute('aria-pressed'))})`);
-const command=async text=>{await input('#local-command-input',text);await until(()=>evaluate(`!document.querySelector('[data-testid="analysis-waiting"]')&&document.querySelector('[data-testid="analysis-summary"]')?.dataset.analysisSource===document.querySelector('#local-command-input').value`),'analysis');};
-const apply=async()=>{assert.equal(await enabled('apply-local-edit'),true);await click(css('apply-local-edit'));await until(()=>evaluate(`!document.querySelector('[data-testid="proposal-en"]')`),'Apply accepted');};
-const reset=async()=>{const search='?acceptance='+ ++navigation;await send('Page.navigate',{url:origin+'/Nosia/'+search});await until(()=>evaluate(`location.search===${JSON.stringify(search)}&&!!document.querySelector('#local-command-input')`),'fresh document');};
+const {css,modal,click,value,enabled,open,cancel,input,command,language,preview,pair,colors,apply,undo}=editorDom(session);
+const results=[];let navigation=0;
 const check=(actual,expected,message)=>assert.deepEqual(actual,expected,message);
 const hasColors=(texts,...hexes)=>{for(const lang of ['bg','en'])for(const hex of hexes)assert.ok(texts[lang].includes(hex),`${lang} missing ${hex}`);};
 const visible=(state,target,hex)=>check(state[target],{value:hex.toLowerCase(),hex},target+' picker and visible HEX');
+const semantics=()=>evaluate(`({shared:document.querySelector('input[aria-label="Характерен цвят"]')?.value??null,glasses:[...document.querySelectorAll('[aria-label="Потвърди наличие на очила"] button')].map(e=>e.getAttribute('aria-pressed'))})`);
+const reset=async()=>{const search='?acceptance='+ ++navigation;await send('Page.navigate',{url:origin+'/Nosia/'+search});await until(()=>evaluate(`location.search===${JSON.stringify(search)}&&!!document.querySelector('[data-testid="open-prompt-editor"]')`),'fresh document');assert.equal(await modal(),false);};
 const run=async(id,fn)=>{try{await reset();await fn();results.push({id,status:'PASS'});}catch(error){results.push({id,status:'FAIL',error:error.stack});}};
 try{
   await run('QA-01',async()=>{
-    const before=await pair();await command('Направи ризата червена и панталона син');
-    check(await pair(),before,'both originals before Apply');check(await enabled('apply-local-edit'),true);
-    await apply();const texts=await pair();hasColors(texts,'#FF0000','#0000FF');
-    assert.match(texts.en,/shirt/i);assert.match(texts.en,/trousers/i);assert.match(texts.bg,/риза/i);assert.match(texts.bg,/панталон/i);
+    const before=await pair(),selected=await value('#prompt-editor');await command('Направи ризата червена и панталона син');
+    check(await value('#prompt-editor'),selected,'original unchanged before Apply');check(await enabled('apply-local-edit'),true);
+    assert.ok((await preview('en')).includes('#FF0000'));await apply();
+    assert.equal(await evaluate(`document.activeElement===document.querySelector('[data-testid="open-prompt-editor"]')`),true,'Apply restores opener focus');
+    const texts=await pair();hasColors(texts,'#FF0000','#0000FF');
+    assert.notDeepEqual(texts,before);assert.match(texts.en,/shirt/i);assert.match(texts.en,/trousers/i);assert.match(texts.bg,/риза/i);assert.match(texts.bg,/панталон/i);
     const fields=await colors();visible(fields,'shirt','#FF0000');visible(fields,'trousers','#0000FF');
+    assert.ok(await evaluate(`document.querySelector('main').textContent.includes('Промените са приложени.')`));
   });
   await run('QA-02',async()=>{
     const before={texts:await pair(),colors:await colors(),semantics:await semantics()};
-    await command('Направи ризата червена и панталона син');await apply();check(await enabled('undo-local-edit'),true);
-    await click(css('undo-local-edit'));await until(async()=>!await enabled('undo-local-edit'),'Undo consumed');
-    check({texts:await pair(),colors:await colors(),semantics:await semantics()},before,'full paired/controls/semantic Undo');
-    // Automatic template state must still react to a subsequent settings change.
+    await command('Направи ризата червена и панталона син');await apply();check(await enabled('undo-main-edit'),true);
+    await undo();check({texts:await pair(),colors:await colors(),semantics:await semantics()},before,'full paired/controls/semantic Undo outside modal');
     await command('Make shirt #123456');await apply();hasColors(await pair(),'#123456');
   });
   await run('QA-03',async()=>{
-    for(const ui of ['bg','en']){
-      await input(css('editor-ui-language'),ui,'change');const before=await pair();
-      await command('Добави green glasses и направи ризата yellow');check(await pair(),before);
-      await apply();const texts=await pair();hasColors(texts,'#008000','#FFFF00');
-      assert.match(texts.en,/glasses/i);assert.match(texts.bg,/очила/i);
-      visible(await colors(),'shirt','#FFFF00');
-      check((await semantics()).glasses,['false','true','false'],'glasses present');
-      await click(css('undo-local-edit'));await until(async()=>!await enabled('undo-local-edit'),'Undo mixed');check(await pair(),before);
+    for(const lang of ['bg','en']){
+      const before=await pair();await command('Добави green glasses и направи ризата yellow');await preview(lang);
+      check(await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').textContent.trim()`),'✓ Приложи промените');
+      assert.equal(await evaluate(`!!document.querySelector('[data-testid="editor-ui-language"]')`),false);
+      await apply();const texts=await pair();hasColors(texts,'#008000','#FFFF00');assert.match(texts.en,/glasses/i);assert.match(texts.bg,/очила/i);
+      visible(await colors(),'shirt','#FFFF00');check((await semantics()).glasses,['false','true','false']);await undo();check(await pair(),before);
     }
   });
   await run('QA-04',async()=>{
-    const before=await pair();await command('Направи ризата зелена и добави дракон на рамото');
-    check(await enabled('apply-local-edit'),false);check(await pair(),before);
-    assert.ok(await evaluate(`!!document.querySelector('nosia-prompt-editor [role="alert"]')`),'visible warning');
+    const before=await pair(),selected=await value('#prompt-editor');await command('Направи ризата зелена и добави дракон на рамото');
+    check(await enabled('apply-local-edit'),false);check(await value('#prompt-editor'),selected);
     check(await evaluate(`document.querySelector('[data-testid="partial-confirm"]').checked`),false);
-    assert.ok(await evaluate(`document.querySelector('nosia-prompt-editor').textContent.includes('дракон')`),'unsupported fragment visible');
-    await click(css('partial-confirm'));check(await pair(),before);await apply();
-    const texts=await pair();hasColors(texts,'#008000');for(const text of Object.values(texts))assert.doesNotMatch(text,/дракон|dragon/i);
-    visible(await colors(),'shirt','#008000');
+    const statuses=await evaluate(`Array.from(document.querySelectorAll('[data-command-status]'),e=>({status:e.dataset.commandStatus,text:e.textContent}))`);
+    assert.ok(statuses.some(s=>s.status==='recognized'&&s.text.includes('✓')&&s.text.includes('Разпознато')));
+    assert.ok(statuses.some(s=>s.status==='unsupported'&&s.text.includes('×')&&s.text.includes('Неподдържано')));
+    await click(css('partial-confirm'));check(await value('#prompt-editor'),selected);await apply();
+    const texts=await pair();hasColors(texts,'#008000');assert.notDeepEqual(texts,before);for(const text of Object.values(texts))assert.doesNotMatch(text,/дракон|dragon/i);visible(await colors(),'shirt','#008000');
   });
   await run('QA-05',async()=>{
     const before={texts:await pair(),colors:await colors(),semantics:await semantics()};await command('Добави очила и премахни очилата');
-    check(await enabled('apply-local-edit'),false);assert.ok(await evaluate(`!!document.querySelector('nosia-prompt-editor [role="alert"]')`),'conflict warning');
-    check(await evaluate(`!!document.querySelector('[data-testid="partial-confirm"]')`),false,'cannot override conflict with partial consent');
-    check({texts:await pair(),colors:await colors(),semantics:await semantics()},before);
+    check(await enabled('apply-local-edit'),false);assert.ok(await evaluate(`!!document.querySelector('nosia-prompt-editor [role="alert"]')`));
+    check(await evaluate(`!!document.querySelector('[data-testid="partial-confirm"]')`),false);
+    await cancel();check({texts:await pair(),colors:await colors(),semantics:await semantics()},before);
+    await command('Make shirt red and blue');assert.ok(await evaluate(`!!document.querySelector('[data-command-status="ambiguous"]')`));check(await enabled('apply-local-edit'),false);
   });
   await run('QA-06',async()=>{
-    const before=await pair();await input('[data-color-target="shirt"]','#123456');await until(()=>enabled('apply-local-edit'),'individual proposal');
-    visible(await colors(),'shirt','#123456');check(await pair(),before);await apply();hasColors(await pair(),'#123456');
+    const before=await pair(),selected=await value('#prompt-editor');await input('[data-color-target="shirt"]','#123456');await until(()=>enabled('apply-local-edit'),'individual proposal');
+    visible(await colors(),'shirt','#123456');check(await value('#prompt-editor'),selected);
+    assert.ok(await evaluate(`document.querySelector('[data-current-color="shirt"]').textContent.match(/^#[0-9A-F]{6}$/)`));await apply();hasColors(await pair(),'#123456');
     await input('[data-color-target="trousers"]','#abcdef');await until(()=>enabled('apply-local-edit'),'trousers proposal');await apply();
     let fields=await colors();visible(fields,'shirt','#123456');visible(fields,'trousers','#ABCDEF');hasColors(await pair(),'#123456','#ABCDEF');
-    // Native picker may emit no event for its current value: use the actual shared-color button.
-    check(await value('input[aria-label="Характерен цвят"]'),'#123456');await click(css('apply-shared-color'));
-    await until(()=>evaluate(`!document.querySelector('[data-testid="apply-shared-color"]')`),'shared current color applied');
-    fields=await colors();visible(fields,'shirt','#123456');visible(fields,'trousers','#123456');hasColors(await pair(),'#123456');
-    for(const text of Object.values(await pair()))assert.ok(!text.includes('#ABCDEF'),'old trousers color removed');
+    check(await value('input[aria-label="Характерен цвят"]'),'#123456');await click(css('apply-shared-color'));await until(()=>evaluate(`!document.querySelector('[data-testid="apply-shared-color"]')`),'shared color');
+    fields=await colors();visible(fields,'shirt','#123456');visible(fields,'trousers','#123456');for(const text of Object.values(await pair()))assert.ok(!text.includes('#ABCDEF'));
     await input('input[aria-label="Характерен цвят"]','#654321');await until(()=>evaluate(`document.querySelector('[data-color-target="trousers"]').value==='#654321'`),'new shared color');
-    fields=await colors();visible(fields,'shirt','#654321');visible(fields,'trousers','#654321');hasColors(await pair(),'#654321');
+    fields=await colors();visible(fields,'shirt','#654321');visible(fields,'trousers','#654321');hasColors(await pair(),'#654321');assert.notDeepEqual(await pair(),before);
   });
   await run('QA-07',async()=>{
     await language('en');const manual=(await value('#prompt-editor'))+'\nKeep this manual QA sentence.';await input('#prompt-editor',manual);
-    const source='Направи ризата червена и панталона син';await command(source);const before=await pair();
-    for(const ui of ['en','bg'])for(const prompt of ['bg','en']){
-      await input(css('editor-ui-language'),ui,'change');await language(prompt);
-      check(await value(css('editor-ui-language')),ui);check(await value(css('editor-prompt-language')),prompt);
-      check(await value('#local-command-input'),source,'command retained');check(await value('#prompt-editor'),before[prompt],'manual/current text retained');
-      check(await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').textContent`),ui==='bg'?'Приложи промените':'Apply changes');
-      check(await enabled('apply-local-edit'),true,'proposal retained');
+    const before=await pair(),selected=await value('#prompt-editor'),source='Направи ризата червена и панталона син';await command(source);
+    const proposal={bg:await preview('bg'),en:await preview('en')};
+    for(const lang of ['bg','en','bg']){check(await preview(lang),proposal[lang]);check(await value('#local-command-input'),source);check(await value('#prompt-editor'),selected);check(await enabled('apply-local-edit'),true);}
+    await cancel();assert.equal(await evaluate(`document.activeElement===document.querySelector('[data-testid="open-prompt-editor"]')`),true);check(await pair(),before);
+    await open();check(await value('#local-command-input'),'');check(await enabled('apply-local-edit'),false);await click(css('close-prompt-editor'));check(await pair(),before);
+    await command(source);await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await until(async()=>!await modal(),'Escape cancels');check(await pair(),before);
+    await command(source);for(const [width,height]of [[1280,900],[360,640]]){
+      await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+      assert.ok(await evaluate(`(()=>{const d=document.querySelector('#prompt-edit-dialog');return d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().width<=innerWidth&&d.getBoundingClientRect().height<=innerHeight;})()`),'modal fits viewport');
     }
+    for(let i=0;i<24;i++){await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});assert.ok(await evaluate(`document.querySelector('#prompt-edit-dialog').contains(document.activeElement)||document.activeElement===document.body`));}
     await apply();assert.ok((await pair()).en.endsWith('Keep this manual QA sentence.'));
   });
   console.log(JSON.stringify({pass:results.every(r=>r.status==='PASS'),scenarios:results,externalRequestsBlocked:true},null,2));
