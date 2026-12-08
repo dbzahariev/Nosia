@@ -1,5 +1,144 @@
 # НосиЯ — общ Cloudflare Worker (NOS-37)
 
+## Динамичен речник D1 — NOS-34 / цел v0.15.6
+
+Динамичният речник се управлява в localhost → „Административен панел · DEV“ →
+„Речник“. GitHub пази кода, схемата и началния seed, а D1 е източникът на текущите
+записи. Вграденият JSON остава само fallback и начална база за празни D1 бази.
+Не обновявай миграцията за ежедневни речникови редакции.
+
+### Еднократна настройка от Артър (от C:\projects\Nosia)
+
+Следните команди са инструкции и **не са изпълнявани** при разработката.
+Използвай същия Cloudflare account като Worker `nosia`. При вече съществуващи бази
+първо провери имената, ID и таблиците; не изтривай и не презаписвай данни.
+
+1. В Cloudflare Dashboard → Storage & databases → D1 провери наличните бази и
+   потреблението/лимитите на плана. Създай **две отделни** бази, с Wrangler:
+
+   ```powershell
+   npx wrangler d1 create nosia-dictionary-dev
+   npx wrangler d1 create nosia-dictionary-prod
+   ```
+
+2. Запиши върнатите UUID в съответните `database_id` полета на
+   `cloudflare/wrangler.toml`: `DICTIONARY_DEV` → `nosia-dictionary-dev`,
+   `DICTIONARY_PROD` → `nosia-dictionary-prod`. Наличните `00000000-...0001/0002`
+   са **заместители, не реални ID**. Двете стойности задължително са различни.
+   Не сменяй AI/DO bindings и миграцията за NOS-37. Ако използваш примерната
+   конфигурация, попълни и нея със същото съответствие.
+
+3. Приложи началната миграция **отделно** върху всяка нова празна база:
+
+   ```powershell
+   npx wrangler d1 migrations list nosia-dictionary-dev --remote --config cloudflare/wrangler.toml
+   npx wrangler d1 migrations apply nosia-dictionary-dev --remote --config cloudflare/wrangler.toml
+   npx wrangler d1 migrations list nosia-dictionary-prod --remote --config cloudflare/wrangler.toml
+   npx wrangler d1 migrations apply nosia-dictionary-prod --remote --config cloudflare/wrangler.toml
+   ```
+
+   `cloudflare/migrations/0001_dictionary.sql` създава `dictionary_state` с един
+   запис (`id=1`, `revision=0`, JSON `payload`) и еднакъв начален одобрен речник
+   в двете бази. Wrangler пази приложените миграции в `d1_migrations`.
+   При конфликт със съществуваща таблица спри и съгласувай миграцията;
+   не изпълнявай DROP/DELETE или повторно ръчно зареждане на seed-а.
+
+4. Създай нов отделен случаен секретен ключ за речника. Той трябва да се
+   различава от всички generation/admin ключове. Въведи го интерактивно:
+
+   ```powershell
+   npx wrangler secret put DICTIONARY_ADMIN_SECRET --config cloudflare/wrangler.toml
+   ```
+
+   В игнорирания локален `.env` добави
+   `NOSIA_DICTIONARY_ADMIN_SECRET=<същата стойност>`. Не поставяй истинската
+   стойност в командни аргументи, Jira, frontend, repository или логове.
+   Артър рестартира локалното proxy след промяната на `.env`.
+   Съществуващите ключове и лимити остават със същите стойности.
+
+5. При следващата разрешена публикация провери в Worker `nosia` → Settings →
+   Bindings: двата D1 binding-а сочат различните бази; съществуват `AI`,
+   `REQUEST_GATE`, `USAGE_LIMITER`, `EDGE_RATE_LIMITER`, `ASSETS` и всички
+   досегашни secrets. Общият entrypoint остава `cloudflare/main.js`.
+   Еднократното внедряване на кода се изпълнява от Артър; последващите
+   речникови редакции/публикувания не изискват build или deployment.
+
+6. Провери началното състояние без извеждане на secrets:
+
+   ```powershell
+   npx wrangler d1 execute nosia-dictionary-dev --remote --config cloudflare/wrangler.toml --command "SELECT id, revision, json_array_length(payload) AS records FROM dictionary_state;"
+   npx wrangler d1 execute nosia-dictionary-prod --remote --config cloudflare/wrangler.toml --command "SELECT id, revision, json_array_length(payload) AS records FROM dictionary_state;"
+   ```
+
+### Работа и QA
+
+- Добави „дракон“ / `dragon`, идентификатор `dragon`, категория „Аксесоар / обект“,
+  синоними BG `дракон`, `дракона` и EN `dragon`. Запази първо като чернова в DEV.
+  Обновяването на страницата трябва да зареди същия D1 запис. Пробвай редакция,
+  деактивация и възстановяване. Деактивацията отваря диалог за потвърден запис.
+- Редакцията автоматично сваля одобрението. За публикуване отбележи
+  „Одобрен за публикуване в PROD“, запази, натисни „Публикувай в PROD“,
+  прегледай пълните стойности преди/след и потвърди. Пренасят се само одобрени
+  записи и одобрени деактивации. Неодобреният DEV запис не заменя PROD запис.
+- При конфликт на DEV/PROD ревизия няма презаписване. Затвори диалога,
+  обнови и прегледай новото състояние. Публикуването проверява и двете ревизии;
+  атомарният условен UPDATE в PROD пази паралелните публикации.
+  Публикува се точно избраният DEV snapshot; по-късни DEV редакции остават за
+  следваща публикация. Няма разпределена транзакция между двете бази.
+- В D1 Console или чрез `d1 execute` провери конкретния запис:
+
+  ```sql
+  SELECT revision,
+         json_extract(value, '$.lexeme.bg') AS bg,
+         json_extract(value, '$.lexeme.en') AS en,
+         json_extract(value, '$.active') AS active,
+         json_extract(value, '$.approved') AS approved
+  FROM dictionary_state, json_each(dictionary_state.payload)
+  WHERE json_extract(value, '$.lexeme.id') = 'dragon';
+  ```
+
+- Провери два едновременни прозореца, дублиран ID/нормализиран синоним,
+  невалиден HEX, родителска връзка и непълно одобряване на свързани записи.
+  Невалидните данни не променят ревизията. Нов модификатор извън
+  `bright/shorter/longer` не е граматическо разширение и се отхвърля.
+- Публичните сайтове четат само PROD през `GET /api/nosia/dictionary`.
+  Само този GET има CORS `*`, без cookies/credentials; административните
+  маршрути нямат cross-origin достъп. DEV се чете през локалното защитено
+  proxy → `/api/nosia/admin/dictionary/read`. Администрацията използва
+  `/api/nosia/admin/dictionary`, `/preview`, `/publish`, отделен Bearer ключ
+  и съществуващия request gate; секретът никога не се връща в браузъра.
+- Всеки старт зарежда речника; бутон „Обнови речника“ го презарежда без deployment.
+  HTTP кешът на PROD GET е до 60 секунди. Няма polling или заявки към AI/Neurons.
+  Валидираният localStorage кеш е отделен за DEV/PROD и за новия D1 източник;
+  старият GitHub кеш не се използва. При недостъпен Worker/D1 остава последният
+  валиден локален snapshot или вграденият fallback с българско съобщение.
+  Затова офлайн клиент може временно да използва по-стар речник.
+- Провери „Добави дракон“ / `Add dragon` в редактора, прегледа и прилагането,
+  както и BG/EN, възстановяване от албума и изпращането на EN към AI.
+  Смяната на речника отхвърля неприетото предложение, без да променя prompt-а.
+
+### Ограничения и бъдещи таблици
+
+За тази задача речникът е един валидиран JSON snapshot, максимум 1000 записа
+и 256 KiB за запис/административна заявка, с първичен ключ и една ревизия за
+целия речник. Това позволява атомарна проверка на всички синоними/родители и
+конфликти без междинно невалидно състояние. Предложенията на NOS-36 ще са в
+отделни таблици; не са добавени събиране, статистика или нови облачни бази за тях.
+Типичен DEV GET чете един ред; записът чете един ред и прави един условен UPDATE;
+preview чете по един ред от двете бази, publish добавя един PROD UPDATE.
+Public GET е защитен с edge limiter и има кратък браузърен HTTP кеш.
+Следи D1 rows read/written, размерите и Worker requests/CPU в Dashboard;
+реалното потребление и квотите на акаунта не са проверявани.
+
+Тестовете за D1 използват SQLite в паметта (`node:sqlite`, Node 24 като CI) и
+реалната миграция, с адаптер за D1 интерфейса. Те не доказват реалните Cloudflare
+bindings, права или мрежова свързаност. Тестове, build и QA не са изпълнявани
+при разработката. Артър изпълнява необходимите проверки.
+
+Референции: [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/),
+[Wrangler D1 команди](https://developers.cloudflare.com/d1/cli-commands/),
+[D1Result и meta.changes](https://developers.cloudflare.com/d1/worker-api/return-object/).
+
 Основен Worker: `nosia`, https://nosia.dbzahariev.workers.dev/.
 `main.js` обслужва Angular чрез ASSETS и делегира защитения API на `worker.js`.
 Версиите остават непроменени. Старият `nosia-ai-test-1141` се запазва за rollback.
@@ -21,7 +160,8 @@ API има приоритет пред assets; непознат API път не 
 остават изключени; няма вграден адрес или ключ за стария Worker.
 Cloudflare сайтът използва същия Angular код. Външни операторски клиенти за
 stats/slots трябва ръчно да сменят домейна; извън repository не са установявани.
-CORS е непроменен: API не разрешава cross-origin достъп. Localhost запазва
+CORS за AI/администрацията е непроменен: те не разрешават cross-origin достъп.
+Само публичният PROD речников GET разрешава CORS, както е описано по-горе. Localhost запазва
 same-origin проксито и проверките Host/Origin/X-Nosia-Local. Не поставяй ключове в Angular.
 
 ## Ръчни настройки за Артър

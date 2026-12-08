@@ -54,6 +54,29 @@ test('rejected transaction leaves original and Undo untouched',()=>{
 });
 test('destroy cancels owned debounce timer',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,1);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
 
+test('NOS-34 dynamic dragon reaches analysis, preview and Apply without changing preview/UI language',()=>{
+  const {fallbackDictionary}=loadTypeScript('src/command-analysis/dictionary.ts');
+  const dictionary=structuredClone(fallbackDictionary);dictionary.revision='d1-dev-1';
+  dictionary.entries.push({id:'dragon',category:'accessory',bg:'дракон',en:'dragon',articleEn:'a',aliases:{bg:['дракон'],en:['dragon']}});
+  const f=fixture(),before=structuredClone(f.doc());f.c.dictionary=signal(dictionary);f.effects();
+  f.c.promptLanguage.set('en');f.c.edit('Добави дракон');f.tick(500);
+  assert.equal(f.c.proposal().analysis.status,'recognized');assert.match(f.c.preview('en'),/dragon/);
+  assert.deepEqual(f.doc(),before);assert.equal(f.c.t().apply,'Приложи промените');
+  f.c.apply();assert.match(f.doc().texts.en,/dragon/);assert.match(f.doc().texts.bg,/дракон/);assert.equal(f.c.promptLanguage(),'en');
+  f.c.undo();assert.deepEqual(f.doc(),before);f.c.ngOnDestroy();
+});
+
+test('NOS-34 dictionary refresh invalidates pending/ready proposals without editing prompt or language',()=>{
+  const {fallbackDictionary}=loadTypeScript('src/command-analysis/dictionary.ts');
+  const f=fixture(),before=structuredClone(f.doc());
+  f.c.edit('Make shirt green');f.tick(500);assert.ok(f.c.proposal());
+  f.c.dictionary=signal({...structuredClone(fallbackDictionary),revision:'d1-prod-2'});f.effects();
+  assert.equal(f.c.proposal(),null);f.c.apply();assert.deepEqual(f.doc(),before);
+  f.c.edit('Make shirt blue');assert.equal(f.timers.size,1);
+  f.c.dictionary.set({...structuredClone(fallbackDictionary),revision:'d1-prod-3'});f.effects();
+  assert.equal(f.timers.size,0);assert.equal(f.c.promptLanguage(),'bg');assert.equal(f.c.uiLanguage(),'bg');f.c.ngOnDestroy();
+});
+
 test('NOS-31 highlights publish only after debounce and invalidate immediately on edit',()=>{
   const f=fixture();f.c.edit('Make shirt blue. Add dragon. Make shirt red and blue');f.tick(499);assert.equal(f.c.highlightSpans().length,1);assert.equal(f.c.highlightSpans()[0].status,null);
   f.tick(1);assert.deepEqual(f.c.highlightSpans().filter(s=>s.commandIndex!==null).map(s=>s.status),['recognized','unsupported','ambiguous']);

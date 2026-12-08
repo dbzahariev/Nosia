@@ -14,7 +14,7 @@ export function loadTypeScript(file, cache = new Map()) {
   const require=specifier=>{
     if(!specifier.startsWith('.'))throw Error('Only local TS dependencies are allowed: '+specifier);
     const target=path.resolve(path.dirname(file),specifier);
-    return loadTypeScript(target.endsWith('.json')?target:target+'.ts',cache);
+    return loadTypeScript(/\.(json|mjs)$/.test(target)?target:target+'.ts',cache);
   };
   vm.runInThisContext(`(function(require,module,exports){${source}\n})`,{filename:file})(require,module,module.exports);
   cache.set(file,module.exports);return module.exports;

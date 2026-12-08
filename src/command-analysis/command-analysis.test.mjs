@@ -198,12 +198,12 @@ test('Dictionary validates schema, colors, collisions, parents and isolates muta
   const d=structuredClone(fallbackDictionary),index=new DictionaryIndex(d);d.entries.length=0;
   assert.equal(analyzeCommands('Add glasses',index).status,'recognized');
 });
-test('Explicit dictionary load is separate from offline analysis; correct GitHub branches and caching',async()=>{
-  assert.match(dictionaryUrl('development'),/\/develop\//);assert.match(dictionaryUrl('production'),/\/main\//);
+test('Explicit dictionary load is separate from offline analysis; separate D1 environments and caching',async()=>{
+  assert.equal(dictionaryUrl('development'),'/api/nosia/admin/dictionary/read');assert.equal(dictionaryUrl('production'),'https://nosia.dbzahariev.workers.dev/api/nosia/dictionary');
   const data=new Map(),cache={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
   const repo=new DictionaryRepository('development',cache);let calls=0;
   const s=new CommandAnalysisService(repo.snapshot());s.analyze('Add glasses');assert.equal(calls,0);
-  assert(await repo.refresh(async url=>{calls++;assert.match(url,/\/develop\//);return structuredClone(fallbackDictionary);}));
+  assert(await repo.refresh(async url=>{calls++;assert.equal(url,'/api/nosia/admin/dictionary/read');return structuredClone(fallbackDictionary);}));
   assert.equal(calls,1);assert.equal(data.size,1);
   assert.equal(new DictionaryRepository('development',cache).snapshot().revision,fallbackDictionary.revision);
   assert.equal(await repo.refresh(async()=>({broken:true})),false);assert.equal(repo.snapshot().revision,fallbackDictionary.revision);

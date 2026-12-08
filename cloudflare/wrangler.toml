@@ -57,3 +57,18 @@ transferred_classes = [
 # npx wrangler secret put DEV_GENERATION_SECRET
 # npx wrangler secret put PROD_GENERATION_SECRET
 # Keep DEV_ADMIN_SECRET, ADMIN_SECRET and analytics secrets unchanged.
+
+# NOS-34: replace BOTH IDs with the distinct databases created in this account.
+[[d1_databases]]
+binding = "DICTIONARY_DEV"
+database_name = "nosia-dictionary-dev"
+database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "migrations"
+
+[[d1_databases]]
+binding = "DICTIONARY_PROD"
+database_name = "nosia-dictionary-prod"
+database_id = "00000000-0000-0000-0000-000000000002"
+migrations_dir = "migrations"
+
+# Separate secret: DICTIONARY_ADMIN_SECRET; see README.md.

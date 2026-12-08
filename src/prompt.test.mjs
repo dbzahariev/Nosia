@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { loadTypeScript } from '../scripts/load-typescript.mjs';
 import { fileURLToPath } from 'node:url';
 const { describeColor } = loadTypeScript(fileURLToPath(new URL('./color-description.ts', import.meta.url)));
+const dictionaryEngine = loadTypeScript(fileURLToPath(new URL('./command-analysis/dictionary.ts', import.meta.url)));
 const editorEngine = loadTypeScript(fileURLToPath(new URL('./prompt-editor/editor.ts', import.meta.url)));
 
 const source = await readFile(new URL('./main.ts', import.meta.url), 'utf8');
@@ -15,8 +16,8 @@ const app = tree.statements.find(node => ts.isClassDeclaration(node) && node.nam
 // Execute the actual component methods without bootstrapping Angular, loading models,
 // or making network requests. No production prompt logic is duplicated here.
 const methods = app.members.filter(node => (ts.isMethodDeclaration(node) &&
-  ['defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
-  (ts.isPropertyDeclaration(node) && ['interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorColor','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
+  ['loadDictionary', 'defaultPrompt', 'glassesInstruction', 'englishPrompt', 'colorInfo', 'setRenderMode', 'generateCloud', 'cloudReference', 'adminRequest', 'resetPrompt', 'setColor', 'reuseAlbumSettings', 'reuseAlbumPrompt', 'albumPromptTemplate', 'reuseAlbumOriginal', 'choose', 'analyze', 'analyzeGlasses', 'bgPrompt', 'commitEditor', 'editorControl', 'setGlassesMode', 'copyPrompt', 'editorSnapshot', 'restoreEditorSnapshot'].includes(node.name.getText(tree))) ||
+  (ts.isPropertyDeclaration(node) && ['commandDictionary','dictionaryIndex','dictionaryMessage','dictionaryBusy','dictionaryRepository','dictionaryAbort','dictionaryDestroyed','dictionaryReloadQueued','interfaceLanguage','promptBgEdit','editorOwned','editorStyle','editorColor','editorDocument','editorUndoState'].includes(node.name.getText(tree))));
 const js = ts.transpileModule(`class PromptApp { ${methods.map(node => node.getText(tree)).join('\n')} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
 }).outputText;
@@ -28,7 +29,7 @@ const signal = initial => {
 };
 function fixture(globals = {}) {
   const App = vm.runInNewContext(js + '\nPromptApp;', {
-    FormData, Blob, Date, Error, crypto, queueMicrotask, performance, describeColor, signal, computed: fn => fn, ...editorEngine,
+    FormData, Blob, Date, Error, crypto, queueMicrotask, performance, describeColor, signal, computed: fn => fn, ...editorEngine, ...dictionaryEngine,
     document: { getElementById: () => null }, confirm: () => true,
     fetch() { throw new Error('Unmocked network request forbidden'); },
     ...globals
@@ -46,6 +47,40 @@ function fixture(globals = {}) {
     originalReuseSequence: 0, pending: 1, templateToken: 1, localCloud: true
   });
 }
+
+test('NOS-34 runtime reads DEV through proxy and PROD through public Worker; failure keeps validated cache and prompt language',async()=>{
+  const cached=new Map(),storage={getItem:key=>cached.get(key)??null,setItem:(key,value)=>cached.set(key,value)};
+  const dictionary={...structuredClone(dictionaryEngine.fallbackDictionary),revision:'7'};
+  dictionary.entries.push({id:'dragon',category:'accessory',bg:'дракон',en:'dragon',aliases:{bg:['дракон'],en:['dragon']}});
+  for(const dev of [true,false]){
+    let failed=false;const requests=[];
+    const a=fixture({Headers,AbortController,setTimeout,clearTimeout,localStorage:storage,fetch:async(url,options)=>{
+      requests.push({url,...options});if(failed)throw Error('Network unavailable');return Response.json(dictionary);
+    }});
+    a.devAdmin=dev;a.promptLang.set('en');
+    const before={en:a.englishPrompt(),bg:a.bgPrompt()};await a.loadDictionary();
+    assert.equal(requests[0].url,dev?'/api/nosia/admin/dictionary/read':'https://nosia.dbzahariev.workers.dev/api/nosia/dictionary');
+    assert.equal(requests[0].headers.get('X-Nosia-Local'),dev?'1':null);assert.equal(requests[0].headers.get('Authorization'),null);
+    assert.equal(a.commandDictionary().revision,'7');assert.ok(a.dictionaryIndex().byId.has('dragon'));assert.equal(a.dictionaryBusy(),false);
+    failed=true;await a.loadDictionary();assert.equal(a.commandDictionary().revision,'7');assert.match(a.dictionaryMessage(),/последният валиден/);
+    assert.equal(a.promptLang(),'en');assert.deepEqual({en:a.englishPrompt(),bg:a.bgPrompt()},before);
+  }
+  assert.equal(cached.size,2);
+  assert.ok([...cached.keys()].every(key=>key.startsWith('nosia-command-dictionary-d1-v1-')));
+});
+
+test('NOS-34 missing Worker and invalid cache retain built-in dictionary with a Bulgarian warning',async()=>{
+  const a=fixture({Headers,AbortController,setTimeout,clearTimeout,localStorage:{getItem:()=>'{invalid',setItem(){throw Error('quota');}},fetch:async()=>Response.json({invalid:true})});
+  a.devAdmin=false;await a.loadDictionary();assert.equal(a.commandDictionary().revision,dictionaryEngine.fallbackDictionary.revision);
+  assert.match(a.dictionaryMessage(),/вграден речник/);assert.equal(a.dictionaryBusy(),false);
+});
+
+test('NOS-34 a timed-out refresh still reports fallback in Bulgarian',async()=>{
+  const a=fixture({Headers,AbortController,setTimeout:callback=>{callback();return 1;},clearTimeout(){},localStorage:{getItem:()=>null,setItem(){}},
+    fetch:async(_url,options)=>{assert.equal(options.signal.aborted,true);throw Error('Timeout');}});
+  a.devAdmin=false;await a.loadDictionary();assert.match(a.dictionaryMessage(),/Облачният речник е недостъпен/);
+  assert.equal(a.commandDictionary().revision,dictionaryEngine.fallbackDictionary.revision);assert.equal(a.dictionaryBusy(),false);
+});
 
 function savedSettings(a, overrides = {}) {
   return Object.freeze({ id: 'legacy-v0140', name: 'Saved', number: 7,

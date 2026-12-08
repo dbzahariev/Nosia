@@ -8,13 +8,13 @@ import { glassesCommands, glassesPresence, glassesText } from './glasses-state';
 import type { EditOptions, EditorControls, Language, PromptBinding, PromptDocument, PromptProposal, TemplateCatalog, TextPair } from './models';
 
 const languages:Language[]=['bg','en'];
-const index=new DictionaryIndex(fallbackDictionary);
+const defaultIndex=new DictionaryIndex(fallbackDictionary);
 const clone=<T>(value:T):T=>JSON.parse(JSON.stringify(value));
 export const documentKey=(document:PromptDocument):string=>JSON.stringify(document);
 const unique=(text:string,part:string)=>!!part&&text.split(part).length===2;
 const semantics=(c:StructuredCommand)=>[c.target,c.action,c.value.negated,c.value.color?.hex,c.value.previousColor?.hex,[...c.value.modifiers].sort(),c.value.relatedTarget];
 const sameValue=(a:StructuredCommand,b:StructuredCommand)=>JSON.stringify(semantics(a))===JSON.stringify(semantics(b));
-const colorCommand=(target:string,hex:string)=>analyzeCommands(`Make ${target} ${hex}`).commands[0];
+const colorCommand=(target:string,hex:string,index=defaultIndex)=>analyzeCommands(`Make ${target} ${hex}`,index).commands[0];
 
 /** Preserve known spans after manual edits; never re-identify a changed span by guessing. */
 export function reconcileDocument(document:PromptDocument,texts:TextPair):PromptDocument {
@@ -23,14 +23,14 @@ export function reconcileDocument(document:PromptDocument,texts:TextPair):Prompt
   return next;
 }
 
-export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:EditorControls):PromptDocument {
+export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:EditorControls,index=defaultIndex):PromptDocument {
   const doc:PromptDocument={texts:clone(texts),catalog:clone(catalog),controls:clone(controls),bindings:[]};
-  if(languages.every(lang=>unique(texts[lang],catalog.colorBlock[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:clone(catalog.colorBlock),kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target])))});
+  if(languages.every(lang=>unique(texts[lang],catalog.colorBlock[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:clone(catalog.colorBlock),kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target],index)))});
   // Album snapshots may contain the editor's exact independent garment block.
   if(!doc.bindings.length&&controls.colors.shirt&&controls.colors.trousers) {
     try {
       const block=renderGarmentColors(doc);
-      if(languages.every(lang=>unique(texts[lang],block[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:block,kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target])))});
+      if(languages.every(lang=>unique(texts[lang],block[lang])))doc.bindings.push({id:'garment-colors',targets:['shirt','trousers'],text:block,kind:'colors',commands:clone(['shirt','trousers'].map(target=>colorCommand(target,controls.colors[target],index)))});
     } catch { /* Custom catalogs need not contain a garment template. */ }
   }
   const modes=[controls.glassesMode,...(['auto','yes','no'] as const).filter(mode=>mode!==controls.glassesMode)];
@@ -41,7 +41,7 @@ export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:E
   }
   // A manual prompt is editable only through unambiguous corresponding BG/EN commands.
   if(texts.bg.length>20000||texts.en.length>20000)return doc;
-  const bg=analyzeCommands(texts.bg),en=analyzeCommands(texts.en);
+  const bg=analyzeCommands(texts.bg,index),en=analyzeCommands(texts.en,index);
   for(const command of en.commands.filter(command=>command.status==='recognized')) {
     if(!command.value.negated&&doc.bindings.some(binding=>binding.targets.includes(command.target!)))continue;
     const peers=bg.commands.filter(other=>other.status==='recognized'&&sameValue(other,command));
@@ -60,7 +60,7 @@ export function createDocument(texts:TextPair,catalog:TemplateCatalog,controls:E
   return doc;
 }
 
-function safeBinding(doc:PromptDocument,binding:PromptBinding,target:string):boolean {
+function safeBinding(doc:PromptDocument,binding:PromptBinding,target:string,index=defaultIndex):boolean {
   for(const lang of languages) {
     if(!unique(doc.texts[lang],binding.text[lang]))return false;
     let residual=doc.texts[lang],baseline=doc.catalog.prompt[lang];
@@ -98,15 +98,15 @@ function replaceGlasses(doc:PromptDocument,binding:PromptBinding,mode:'auto'|'ye
   if(hex&&presence!=='absent')doc.controls.colors.glasses=hex;else delete doc.controls.colors.glasses;
 }
 /** The explicit auto UI choice is distinct from the instruction to preserve the current glasses. */
-export function setGlassesModeDocument(document:PromptDocument,mode:'auto'|'yes'|'no'):PromptDocument {
+export function setGlassesModeDocument(document:PromptDocument,mode:'auto'|'yes'|'no',index=defaultIndex):PromptDocument {
   const next=clone(document),binding=next.bindings.find(binding=>binding.kind==='glasses');
-  if(!binding||!safeBinding(next,binding,'glasses'))throw Error('ambiguous');
+  if(!binding||!safeBinding(next,binding,'glasses',index))throw Error('ambiguous');
   replaceGlasses(next,binding,mode);return next;
 }
-function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditOptions):void {
+function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditOptions,index=defaultIndex):void {
   const target=command.target!;
   const binding=doc.bindings.find(binding=>binding.kind!=='prohibition'&&binding.targets.includes(target));
-  if(binding&&!safeBinding(doc,binding,target))throw Error('ambiguous');
+  if(binding&&!safeBinding(doc,binding,target,index))throw Error('ambiguous');
   if(command.value.negated&&binding?.kind==='glasses'&&binding.presence==='unknown')throw Error('ambiguous');
   // Existing prohibitions must remain compatible; a new prohibition cannot contradict current state.
   const comparisons=doc.bindings.filter(other=>command.value.negated||other.kind==='prohibition').flatMap(other=>other.commands);
@@ -123,7 +123,7 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
     if(command.action==='change') {
       const entry=index.byId.get(target)!;
       const words=command.value.modifiers.map(id=>index.byId.get(id)!.en).join(' ');
-      addition=analyzeCommands(`Add ${words} ${command.value.color?.hex??''} ${entry.aliases.en[0]}`).commands[0];
+      addition=analyzeCommands(`Add ${words} ${command.value.color?.hex??''} ${entry.aliases.en[0]}`,index).commands[0];
       if(addition.status!=='recognized')throw Error('unsupported');
     }
     appendBinding(doc,addition,'command');if(command.value.color)doc.controls.colors[target]=command.value.color.hex;return;
@@ -137,7 +137,7 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
     if(doc.controls.colors[target]===command.value.color.hex)return;
     doc.controls.colors[target]=command.value.color.hex;
     replaceBinding(doc,binding,renderGarmentColors(doc));
-    binding.commands=clone(['shirt','trousers'].map(id=>colorCommand(id,doc.controls.colors[id])));return;
+    binding.commands=clone(['shirt','trousers'].map(id=>colorCommand(id,doc.controls.colors[id],index)));return;
   }
   if(binding.kind==='glasses') {
     if(command.value.modifiers.some(modifier=>modifier!=='bright'))throw Error('unsupported');
@@ -174,22 +174,22 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
   else if(command.value.color)doc.controls.colors[target]=command.value.color.hex;
 }
 
-export function proposeEdit(document:PromptDocument,source:string,options:EditOptions={confirmPartial:false,missing:{}}):PromptProposal {
-  const analysis=analyzeCommands(source),proposal:PromptProposal={source,analysis,base:documentKey(document),options:clone(options),issues:[]};
+export function proposeEdit(document:PromptDocument,source:string,options:EditOptions={confirmPartial:false,missing:{}},index=defaultIndex):PromptProposal {
+  const analysis=analyzeCommands(source,index),proposal:PromptProposal={source,analysis,base:documentKey(document),options:clone(options),issues:[]};
   if(analysis.conflicts.length){proposal.issues.push({code:'conflict'});return proposal;}
   if(!analysis.commands.some(command=>command.status==='recognized')){proposal.issues.push({code:'unsupported'});return proposal;}
   if(analysis.requiresConfirmation&&!options.confirmPartial){proposal.issues.push({code:'partial'});return proposal;}
   const next=clone(document);
   for(const command of analysis.commands.filter(command=>command.status==='recognized')) {
-    try { applyCommand(next,command,options); }
+    try { applyCommand(next,command,options,index); }
     catch(error) { proposal.issues.push({code:(error as Error).message as 'ambiguous',target:command.target!}); }
   }
   if(!proposal.issues.length)proposal.next=next;
   return proposal;
 }
-export function applyEdit(document:PromptDocument,proposal:PromptProposal,currentSource=proposal.source):PromptDocument {
+export function applyEdit(document:PromptDocument,proposal:PromptProposal,currentSource=proposal.source,index=defaultIndex):PromptDocument {
   if(proposal.base!==documentKey(document)||currentSource!==proposal.source)throw Error('stale');
-  const checked=proposeEdit(document,proposal.source,proposal.options);
+  const checked=proposeEdit(document,proposal.source,proposal.options,index);
   if(!checked.next||checked.issues.length)throw Error(checked.issues[0]?.code??'unsupported');
   return checked.next;
 }

@@ -20,6 +20,18 @@ function fixture(style='preserve',hex='#FFFF00',glasses='yes',detected='uncertai
   return createDocument(prompt,catalog,{colors:{shirt:hex,trousers:hex},glassesMode:glasses});
 }
 const apply=(doc,text,options)=>{const p=proposeEdit(doc,text,options);assert.deepEqual(p.issues,[],JSON.stringify(p.issues));return applyEdit(doc,p);};
+test('NOS-34 dynamic dictionary is used for applying and reloading a custom object binding',()=>{
+  const {DictionaryIndex,fallbackDictionary}=loadTypeScript('src/command-analysis/dictionary.ts');
+  const dictionary=structuredClone(fallbackDictionary);
+  dictionary.entries.push({id:'dragon',category:'accessory',bg:'дракон',en:'dragon',articleEn:'a',aliases:{bg:['дракон'],en:['dragon']}});
+  const index=new DictionaryIndex(dictionary),doc=fixture(),proposal=proposeEdit(doc,'Add dragon',undefined,index);
+  assert.deepEqual(proposal.issues,[]);const next=applyEdit(doc,proposal,proposal.source,index);assert.match(next.texts.en,/Add a dragon/);
+  const reloaded=createDocument(next.texts,next.catalog,next.controls,index);
+  assert.ok(reloaded.bindings.some(binding=>binding.targets.includes('dragon')));
+  const remove=proposeEdit(reloaded,'Remove dragon',undefined,index);assert.deepEqual(remove.issues,[]);
+  assert.match(applyEdit(reloaded,remove,remove.source,index).texts.en,/Remove dragon/);
+  assert.throws(()=>applyEdit(doc,proposal),/unsupported/);
+});
 for(const style of ['preserve','illustrated'])test(`QA 10117 QA-01/02: shared-verb changes apply together without touching the original (${style})`,()=>{
   const doc=fixture(style),before=documentKey(doc),source='Направи ризата червена и панталона син',proposal=proposeEdit(doc,source);
   assert.deepEqual(proposal.issues,[]);assert.equal(documentKey(doc),before);const next=applyEdit(doc,proposal);

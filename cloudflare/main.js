@@ -1,4 +1,5 @@
 import api from './worker.js';
+import { dictionaryRequest } from './dictionary.mjs';
 export { UsageLimiter, RequestGate } from './worker.js';
 
 const API_PATHS = new Map([
@@ -12,6 +13,8 @@ const API_PATHS = new Map([
 
 export default {
   async fetch(request, env) {
+    const dictionary = await dictionaryRequest(request, env);
+    if (dictionary) return dictionary;
     const url = new URL(request.url);
     const mapped = API_PATHS.get(url.pathname);
     if (mapped !== undefined) {

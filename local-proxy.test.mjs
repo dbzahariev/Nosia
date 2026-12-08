@@ -8,8 +8,10 @@ test('local administration forwards only server-held credentials and rejects ext
   const nativeFetch = globalThis.fetch;
   const savedAdmin = process.env.NOSIA_ADMIN_SECRET;
   const savedGeneration = process.env.NOSIA_DEV_GENERATION_SECRET;
+  const savedDictionary = process.env.NOSIA_DICTIONARY_ADMIN_SECRET;
   process.env.NOSIA_ADMIN_SECRET = 'test-admin-credential';
   process.env.NOSIA_DEV_GENERATION_SECRET = 'test-generation-credential';
+  process.env.NOSIA_DICTIONARY_ADMIN_SECRET = 'test-dictionary-credential';
   let upstream;
   let upstreamStatus = 200;
   globalThis.fetch = async (url, options) => {
@@ -58,7 +60,26 @@ test('local administration forwards only server-held credentials and rejects ext
     assert.equal(upstream.headers.Authorization, 'Bearer test-generation-credential');
     assert.equal(upstream.headers['X-Nosia-User-Id'], undefined);
     assert.equal(upstream.headers['X-Nosia-Local-User-Limit'], undefined);
+    for (const [path,method,body] of [
+      ['/api/nosia/admin/dictionary','GET'],
+      ['/api/nosia/admin/dictionary','PUT',JSON.stringify({revision:0,rows:[]})],
+      ['/api/nosia/admin/dictionary/read','GET'],
+      ['/api/nosia/admin/dictionary/preview','GET'],
+      ['/api/nosia/admin/dictionary/publish','POST',JSON.stringify({devRevision:0,prodRevision:0,confirm:true})]
+    ]) {
+      const response=await send(path,method,body,{Authorization:'Bearer spoofed-key'});
+      assert.equal(response.status,200);
+      assert.equal(upstream.url,'https://nosia.dbzahariev.workers.dev'+path);
+      assert.equal(upstream.headers.Authorization,'Bearer test-dictionary-credential');
+      assert.equal(response.text.includes('credential'),false);
+    }
+    assert.equal((await send('/api/nosia/admin/dictionary/unknown')).status,404);
     assert.equal((await send('/api/nosia/admin/slots')).status,404);
+    for(const headers of [{Origin:'https://outside.example'},{Host:'outside.example'},{'X-Nosia-Local':''}])
+      assert.ok([403,429].includes((await send('/api/nosia/admin/dictionary','PUT','{}',headers)).status));
+    assert.ok([403,429].includes((await send('/api/nosia/admin/dictionary/publish','GET')).status));
+    assert.ok([403,429].includes((await send('/api/nosia/admin/dictionary/preview','POST','{}')).status));
+    assert.equal((await send('/api/nosia/admin/dictionary','PUT','x'.repeat(262145))).status,413);
     // Exhaust both anonymous local quotas without consuming trusted admin capacity.
     for (let i=0;i<140;i++) await send('/health');
     for (let i=0;i<20;i++) await send('/api/nosia/admin/limits','GET',undefined,{Origin:'https://outside.example'});
@@ -73,6 +94,7 @@ test('local administration forwards only server-held credentials and rejects ext
     globalThis.fetch = nativeFetch;
     if (savedAdmin === undefined) delete process.env.NOSIA_ADMIN_SECRET; else process.env.NOSIA_ADMIN_SECRET = savedAdmin;
     if (savedGeneration === undefined) delete process.env.NOSIA_DEV_GENERATION_SECRET; else process.env.NOSIA_DEV_GENERATION_SECRET = savedGeneration;
+    if (savedDictionary === undefined) delete process.env.NOSIA_DICTIONARY_ADMIN_SECRET; else process.env.NOSIA_DICTIONARY_ADMIN_SECRET = savedDictionary;
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
   }
 });

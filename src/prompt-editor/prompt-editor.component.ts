@@ -1,6 +1,7 @@
 import { Component, OnDestroy, effect, input, output, signal } from '@angular/core';
 import { CommandAnalysisService } from '../command-analysis/command-analysis.service';
-import { fallbackDictionary } from '../command-analysis/dictionary';
+import type { CommandDictionary } from '../command-analysis/models';
+import { DictionaryIndex, fallbackDictionary } from '../command-analysis/dictionary';
 import { applyEdit, documentKey, proposeEdit } from './editor';
 import { editorLabels } from './labels';
 import { corrections, highlights, problemReasons, replaceCorrection, type Correction } from './analysis-view';
@@ -72,17 +73,23 @@ export class PromptEditorComponent implements OnDestroy {
   readonly correctionChoices=signal<Correction[]>([]);
   readonly scrollTransform=signal('translate(0px,0px)');
   private readonly pendingColors=signal<Record<string,string>>({});
+  readonly dictionary=input<CommandDictionary>(fallbackDictionary);
+  private dictionaryIndex=new DictionaryIndex(fallbackDictionary);
+  private knownDictionary=fallbackDictionary;
   private readonly analyzer=new CommandAnalysisService();
   private knownKey='';
   private previous:PromptDocument|null=null;
   constructor(){effect(()=>{
+    const dictionary=this.dictionary();if(dictionary===this.knownDictionary)return;
+    this.knownDictionary=dictionary;this.dictionaryIndex=new DictionaryIndex(dictionary);this.analyzer.setDictionary(dictionary);this.invalidate();
+  });effect(()=>{
     const key=documentKey(this.document());
     if(key!==this.knownKey){this.knownKey=key;this.previous=null;this.canUndo.set(false);this.invalidate();}
   });}
   t(){return editorLabels[this.uiLanguage()];}
   issueLabel(key:string):string{return (this.t() as Record<string,string>)[key]??this.t().ambiguous;}
   statusLabel(key:string){return this.issueLabel(key);}
-  targetLabel(id:string){return fallbackDictionary.entries.find(entry=>entry.id===id)?.[this.uiLanguage()]??id;}
+  targetLabel(id:string){return this.dictionary().entries.find(entry=>entry.id===id)?.[this.uiLanguage()]??id;}
   colorTargets(){return Object.keys(this.document().controls.colors);}
   private invalidate(){this.analyzer.cancel();this.proposal.set(null);this.selectedIndex.set(null);this.correctionChoices.set([]);this.waiting.set(false);this.pendingColors.set({});this.missingTargets.set([]);this.options.set({confirmPartial:false,missing:{}});this.message.set('');}
   edit(text:string){
@@ -92,7 +99,7 @@ export class PromptEditorComponent implements OnDestroy {
     this.analyzer.edit(text,()=>{if(key!==documentKey(this.document()))return;this.waiting.set(false);this.recompute();});
   }
   private recompute(){
-    const proposal=proposeEdit(this.document(),this.source(),this.options());
+    const proposal=proposeEdit(this.document(),this.source(),this.options(),this.dictionaryIndex);
     this.proposal.set(proposal);
     this.missingTargets.set([...new Set([...this.missingTargets(),...proposal.issues.filter(issue=>issue.code==='missing').map(issue=>issue.target!)])]);
   }
@@ -123,7 +130,7 @@ export class PromptEditorComponent implements OnDestroy {
   apply(){
     const p=this.proposal();if(!p||this.busy())return;
     try {
-      const before=this.document(),next=applyEdit(before,p,this.source());
+      const before=this.document(),next=applyEdit(before,p,this.source(),this.dictionaryIndex);
       if(documentKey(next)===documentKey(before)){this.message.set('unchanged');return;}
       let accepted=false;
       this.change.emit({kind:'apply',base:documentKey(before),next,accept:()=>{

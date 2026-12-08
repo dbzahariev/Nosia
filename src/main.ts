@@ -6,6 +6,9 @@ import packageInfo from '../package.json';
 import { AlbumComponent, OriginalReuseRequest } from './album.component';
 import { AlbumMetadata, AlbumRecord, AlbumService } from './album.service';
 import { PromptEditorComponent } from './prompt-editor/prompt-editor.component';
+import { DictionaryAdminComponent } from './dictionary-admin/dictionary-admin.component';
+import { DictionaryIndex, DictionaryRepository, fallbackDictionary } from './command-analysis/dictionary';
+import type { CommandDictionary } from './command-analysis/models';
 import { applyEdit, createDocument, documentKey, proposeEdit, reconcileDocument, setGlassesModeDocument } from './prompt-editor/editor';
 import type { EditorTransaction, PromptDocument, TemplateCatalog, TextPair } from './prompt-editor/models';
 type OrtSession = {inputNames:string[];outputNames:string[];run(feeds:Record<string,unknown>):Promise<Record<string,{data:ArrayLike<number>}>>};
@@ -43,7 +46,7 @@ document.title = 'Nosia – v' + version;
 
 @Component({
  selector: 'app-root',
- imports: [AlbumComponent,PromptEditorComponent],
+ imports: [AlbumComponent,PromptEditorComponent,DictionaryAdminComponent],
  template: `
  <main class="min-h-screen text-green-50" style="background:#000a03;">
  <header class="border-b border-green-800 px-6 py-5 flex justify-between items-center w-full">
@@ -54,6 +57,7 @@ document.title = 'Nosia – v' + version;
   <button type="button" class="block w-full rounded-xl p-5 text-left font-bold text-amber-200" [attr.aria-expanded]="adminOpen()" aria-controls="dev-admin-content" (click)="toggleAdmin()">Административен панел · DEV</button>
   @if(adminOpen()){
    <div id="dev-admin-content" class="px-5 pb-5">
+   <nosia-dictionary-admin (changed)="loadDictionary()" />
    <p class="mt-3 text-sm text-green-200">Отделни дневни лимити за DEV и PROD. Промените важат веднага и запазват използваните генерации. Въведи 0, за да спреш даден профил.</p>
    @if(adminSnapshot(); as snapshot){
     <p class="mt-3 text-sm text-green-200">Ден: {{snapshot.day}} (UTC) · Общ бюджет: {{snapshot.total}} / {{snapshot.dailyLimit}}. Защитата за Neurons продължава да важи.</p>
@@ -142,7 +146,9 @@ document.title = 'Nosia – v' + version;
  @if(promptEdit()!==null && !reusingSettings()){<p class="text-amber-300 text-xs mt-2">Използва се ръчно редактиран EN prompt. При смяна на цвета възстанови шаблона, ако искаш автоматично обновяване.</p>}
  @if(reuseWarning()){<p role="alert" class="text-amber-300 mt-3">Цветовите инструкции не могат да се обновят безопасно. Провери и редактирай английския prompt ръчно преди генериране.</p>}
  @for(warning of albumPromptWarnings(); track warning){<p role="alert" class="text-amber-300 mt-3">{{warning}}</p>}
- <nosia-prompt-editor [document]="editorDocument()" [busy]="processing()" [promptLanguage]="promptLang()==='en'?'en':'bg'" (languageChange)="promptLang.set($event)" (change)="commitEditor($event)" />
+ <p role="status" class="text-sm text-amber-200">{{dictionaryMessage()}}</p>
+ <button type="button" class="text-sm underline" [disabled]="dictionaryBusy()" (click)="loadDictionary()">Обнови речника</button>
+ <nosia-prompt-editor [dictionary]="commandDictionary()" [document]="editorDocument()" [busy]="processing()" [promptLanguage]="promptLang()==='en'?'en':'bg'" (languageChange)="promptLang.set($event)" (change)="commitEditor($event)" />
  }
  </section>
  <div class="text-center my-7"><button [disabled]="!preview() || !templateUrl() || processing() || !localCloud" (click)="generateCloud()" type="button" class="rounded-lg border border-lime-500 bg-[#47944e] px-10 py-4 font-black text-[#000a03] disabled:opacity-50 disabled:cursor-not-allowed">⚔ {{processing() ? 'ГЕНЕРИРАНЕ…' : 'СЪЗДАЙ СВОЯ ГЕРОЙ'}}</button>@if(processing()){<p role="status" class="text-green-200 mt-2">{{stage()}} · {{elapsed()}} сек.</p>}@if(!localCloud){<p class="text-xs text-amber-300 mt-2">Облачният генератор е достъпен само при локален тест.</p>}@if(cloudError()){<p role="alert" class="text-red-300 mt-2">{{cloudError()}}</p>}</div>
@@ -187,6 +193,43 @@ class App implements OnDestroy {
  readonly albumSaveFailed = signal(false);
  readonly localCloud = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  readonly devAdmin = isDevMode() && this.localCloud;
+ readonly commandDictionary=signal<CommandDictionary>(fallbackDictionary);
+ readonly dictionaryIndex=computed(()=>new DictionaryIndex(this.commandDictionary()));
+ readonly dictionaryMessage=signal('');
+ readonly dictionaryBusy=signal(false);
+ private dictionaryRepository:DictionaryRepository|null=null;
+ private dictionaryAbort:AbortController|null=null;
+ private dictionaryDestroyed=false;
+ private dictionaryReloadQueued=false;
+ ngOnInit(){void this.loadDictionary();}
+ async loadDictionary(){
+   if(this.dictionaryDestroyed)return;
+   if(this.dictionaryBusy()){this.dictionaryReloadQueued=true;return;}
+   this.dictionaryBusy.set(true);
+   if(!this.dictionaryRepository){
+     let cache:Storage|undefined;
+     try{cache=localStorage;}catch{/* Storage may be disabled; the built-in dictionary remains usable. */}
+     this.dictionaryRepository=new DictionaryRepository(this.devAdmin?'development':'production',cache);
+     this.commandDictionary.set(this.dictionaryRepository.snapshot());
+   }
+   this.dictionaryAbort=new AbortController();
+   const timeout=setTimeout(()=>this.dictionaryAbort?.abort(),12000);
+   try{
+     const loaded=await this.dictionaryRepository.refresh(async url=>{
+       const response=await fetch(url,{headers:this.devAdmin?new Headers({'X-Nosia-Local':'1'}):new Headers(),credentials:'omit',signal:this.dictionaryAbort!.signal});
+       if(!response.ok)throw Error('Речникът е недостъпен.');
+       const text=await response.text();
+       if(text.length>262144)throw Error('Речникът е твърде голям.');
+       return JSON.parse(text);
+     });
+     if(this.dictionaryDestroyed)return;
+     this.commandDictionary.set(this.dictionaryRepository.snapshot());
+     this.dictionaryMessage.set(loaded?'Речникът е обновен от облака.':'Облачният речник е недостъпен. Използва се последният валиден локален или вграден речник.');
+   }finally{
+     clearTimeout(timeout);this.dictionaryBusy.set(false);
+     if(this.dictionaryReloadQueued&&!this.dictionaryDestroyed){this.dictionaryReloadQueued=false;void this.loadDictionary();}
+   }
+ }
  adminOpen = signal(false);
  adminBusy = signal(false);
  adminLoaded = signal(false);
@@ -317,7 +360,7 @@ class App implements OnDestroy {
   };
   const catalog:TemplateCatalog={prompt,colorBlock:{bg:prompt.bg.split('\n\n').slice(4,6).join('\n\n'),en:prompt.en.split('\n\n').slice(4,6).join('\n\n')},
     glasses:{auto:pair('auto'),yes:pair('yes'),no:pair('no')},baseColor:this.color()};
-  return createDocument(texts,catalog,{colors:{shirt:this.color(),trousers:this.color()},glassesMode:this.glassesMode()});
+  return createDocument(texts,catalog,{colors:{shirt:this.color(),trousers:this.color()},glassesMode:this.glassesMode()},this.dictionaryIndex?.());
  });
  bgPrompt(){
   if(this.promptEdit()===null)return this.defaultPrompt('bg');
@@ -357,15 +400,15 @@ class App implements OnDestroy {
   this.editorUndoState={before,beforeKey:transaction.base,afterKey:documentKey(next)};transaction.accept();
  }
  private editorControl(source:string):boolean {
-  const before=this.editorDocument(),proposal=proposeEdit(before,source);
+  const before=this.editorDocument(),proposal=proposeEdit(before,source,undefined,this.dictionaryIndex?.());
   if(!proposal.next){this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');return false;}
-  const next=applyEdit(before,proposal);let accepted=false;
+  const next=applyEdit(before,proposal,proposal.source,this.dictionaryIndex?.());let accepted=false;
   this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{accepted=true;}});return accepted;
  }
  setGlassesMode(mode:'auto'|'yes'|'no'){
   if(mode===this.glassesMode())return;
   if(this.editorOwned()){
-   try{const before=this.editorDocument(),next=setGlassesModeDocument(before,mode);this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{}});}
+   try{const before=this.editorDocument(),next=setGlassesModeDocument(before,mode,this.dictionaryIndex?.());this.commitEditor({kind:'apply',base:documentKey(before),next,accept:()=>{}});}
    catch{this.promptStatus.set('Промяната не може да се приложи еднозначно. Използвай локалния редактор.');}
    return;
   }
@@ -446,7 +489,7 @@ class App implements OnDestroy {
     if(next===text&&Object.entries(colors).some(([target,hex])=>hex.toLowerCase()!==(['shirt','trousers'].includes(target)?this.color():current.controls.colors[target])?.toLowerCase()))
      warnings.push('Запазените цветове в промпта се различават от текущите настройки. Текстът и индивидуалните цветове са запазени без адаптация; текущият общ цвят не е променен. Проверете ги в локалния редактор.');
     this.editorStyle=this.renderMode();this.editorColor=this.color();
-    this.editorOwned.set(createDocument({bg,en:next},current.catalog,{colors,glassesMode:this.glassesMode()}));
+    this.editorOwned.set(createDocument({bg,en:next},current.catalog,{colors,glassesMode:this.glassesMode()},this.dictionaryIndex?.()));
    }
   }
   this.reuseWarning.set(false);this.albumPromptWarnings.set(warnings);
@@ -485,7 +528,7 @@ class App implements OnDestroy {
     if(/^#[0-9a-f]{6}$/i.test(hex))colors[target]=hex;
    }
    this.editorStyle=this.renderMode();this.editorColor=this.color();
-   this.editorOwned.set(createDocument({bg,en:record.prompt},current.catalog,{colors,glassesMode:this.glassesMode()}));
+   this.editorOwned.set(createDocument({bg,en:record.prompt},current.catalog,{colors,glassesMode:this.glassesMode()},this.dictionaryIndex?.()));
   }
   this.reuseBaseline=record.prompt;
   this.reusingSettings.set(true);this.reuseWarning.set(false);this.promptStatus.set('');
@@ -954,6 +997,6 @@ Show the entire character, including the complete flag and traditional footwear,
  }
  private release() { if (this.preview()) URL.revokeObjectURL(this.preview()); }
  clear() { if(this.processing())return; this.pendingUpload?.cancel(); this.cloudError.set(''); this.resultUrl.set(''); this.picking.set(false); ++this.pending; this.release(); this.preview.set(''); this.originalFile=undefined; this.filename.set(''); this.palette.set([]); this.setColor('#059669'); this.error.set(''); this.notice.set(false); this.glassesStatus.set('uncertain'); if(!this.reusingSettings())this.glassesMode.set('auto'); this.glassesConfidence.set(0); this.glassesMessage.set('Качи снимка, за да проверя лицето локално.'); }
- ngOnDestroy() { this.pendingUpload?.cancel(); ++this.pending; ++this.templateToken; this.release(); }
+ ngOnDestroy() { this.dictionaryDestroyed=true; this.dictionaryAbort?.abort(); this.pendingUpload?.cancel(); ++this.pending; ++this.templateToken; this.release(); }
 }
 bootstrapApplication(App).catch(console.error);
