@@ -42,11 +42,20 @@ test('manual external edits invalidate both a pending analysis and an already pr
   const f=fixture();f.c.edit('Make shirt green');const next=structuredClone(f.doc());next.texts.en+=' Custom text.';f.replace(next);f.tick(500);assert.equal(f.c.proposal(),null);
   f.c.edit('Make shirt blue');f.tick(500);assert.ok(f.c.proposal());f.replace({...f.doc(),texts:{...f.doc().texts,en:f.doc().texts.en+' More.'}});assert.equal(f.c.proposal(),null);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
 });
-test('NOS-35 proposal preview language preserves both texts and proposal; controls and errors remain Bulgarian',()=>{
+test('NOS-35 internal proposal preserves both languages; controls and errors remain Bulgarian',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.edit('Make shirt green');f.tick(500);
   const proposal=f.c.proposal(),bg=f.c.preview('bg'),en=f.c.preview('en');
   for(const lang of ['en','bg','en']){f.c.previewLanguage.set(lang);assert.equal(f.c.proposal(),proposal);assert.equal(f.c.preview('bg'),bg);assert.equal(f.c.preview('en'),en);assert.equal(f.c.t().apply,'Приложи промените');assert.equal(f.c.promptLanguage(),'bg');}
   assert.deepEqual(f.doc(),before);f.c.edit('Add glasses. Remove glasses.');f.tick(500);assert.match(f.c.issueLabel('conflict'),/противоречиви/);f.c.ngOnDestroy();
+});
+
+test('NOS-35 successful fragments hide clarification while warnings and corrections stay accessible',()=>{
+  const f=fixture();f.c.edit('Make shirt green. Make shrit blue.');f.tick(500);
+  f.c.selectFragment(1);assert.ok(f.c.selectedFragment());assert.ok(f.c.correctionChoices().some(choice=>choice.text==='shirt'));
+  f.c.selectFragment(0);assert.equal(f.c.selectedFragment(),undefined);assert.deepEqual(f.c.correctionChoices(),[]);
+  f.c.selectAt(5);assert.equal(f.c.selectedFragment(),undefined);
+  f.c.edit('Add glasses. Remove glasses.');f.tick(500);f.c.selectFragment(0);
+  assert.ok(f.c.selectedFragment().conflicts.length);assert.ok(f.c.reasons().length);f.c.ngOnDestroy();
 });
 test('color input stages a proposal without loops or early mutation',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.stageColor('shirt','#212a18');f.tick(500);assert.deepEqual(f.doc(),before);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#212A18');assert.equal(f.timers.size,0);f.c.ngOnDestroy();

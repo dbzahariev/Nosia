@@ -5,7 +5,7 @@ import {headlessSession} from './headless-session.mjs';
 import {editorDom} from './prompt-editor-dom.mjs';
 const session=await headlessSession();
 const{send,evaluate,until,origin}=session;
-const {css:selector,input,click,value,command,language,preview,open,cancel,enabled:buttonEnabled}=editorDom(session);
+const {css:selector,input,click,value,command,language,open,cancel,enabled:buttonEnabled}=editorDom(session);
 const enabled=()=>buttonEnabled('apply-local-edit');
 try{
   await send('Page.navigate',{url:origin+'/Nosia/'});
@@ -25,9 +25,9 @@ try{
   const before=await value('#prompt-editor');
   await command('Make shirt #212A18. Remove glasses.');await until(enabled,'ready proposal');
   assert.equal(await value('#prompt-editor'),before);
-  await preview('en');assert.ok((await value(selector('proposal-preview'))).includes('very dark olive green, almost black'));
+  assert.equal(await evaluate(`!!document.querySelector('[data-testid="proposal-preview"]')`),false);
   await click(selector('apply-local-edit'));await until(()=>evaluate(`document.querySelector('[data-color-target="shirt"]').value==='#212a18'`),'color synchronization');
-  const applied=await value('#prompt-editor');assert.ok(applied.endsWith('Keep the smile.'));assert.ok(applied.includes('Completely remove the glasses'));
+  const applied=await value('#prompt-editor');assert.ok(applied.includes('very dark olive green, almost black'));assert.ok(applied.endsWith('Keep the smile.'));assert.ok(applied.includes('Completely remove the glasses'));
   await language('bg');await until(()=>evaluate(`document.querySelector('#prompt-editor').readOnly`),'BG preview');
   assert.ok((await value('#prompt-editor')).includes('#212A18'));assert.equal(await evaluate(`!!document.querySelector('[data-testid="editor-ui-language"]')`),false);
   await click(selector('undo-main-edit'));await language('en');await until(async()=>await value('#prompt-editor')===before,'Undo paired texts');

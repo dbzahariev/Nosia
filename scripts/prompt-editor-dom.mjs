@@ -15,7 +15,6 @@ export function editorDom({evaluate,until}) {
   const settled=()=>until(()=>evaluate(`!document.querySelector('[data-testid="analysis-waiting"]')&&document.querySelector('[data-testid="analysis-summary"]')?.dataset.analysisSource===document.querySelector('#local-command-input').value`),'analysis');
   const command=async text=>{await input('#local-command-input',text);await settled();};
   const language=async lang=>{await click(`[data-original-language="${lang}"]`);await until(()=>evaluate(`document.querySelector('#prompt-editor').readOnly===${lang==='bg'}`),'original preview language');};
-  const preview=async lang=>{await open();await click(`[data-preview-language="${lang}"]`);await until(()=>evaluate(`document.querySelector('[data-testid="proposal-preview"]').lang===${JSON.stringify(lang)}`),'proposal preview language');return value(css('proposal-preview'));};
   const pair=async()=>{
     assert.equal(await modal(),false,'Read original language tabs only outside modal');
     const selected=await evaluate(`document.querySelector('[data-original-language][aria-pressed="true"]').dataset.originalLanguage`),texts={};
@@ -24,5 +23,5 @@ export function editorDom({evaluate,until}) {
   const colors=()=>evaluate(`Object.fromEntries([...document.querySelectorAll('[data-color-target]')].map(e=>[e.dataset.colorTarget,{value:e.value,hex:document.querySelector('[data-color-hex="'+e.dataset.colorTarget+'"]').textContent.trim()}]))`);
   const apply=async()=>{assert.equal(await modal(),true);assert.equal(await enabled('apply-local-edit'),true);await click(css('apply-local-edit'));await until(async()=>!await modal(),'Apply closes modal');};
   const undo=async()=>{assert.equal(await modal(),false);await click(css('undo-main-edit'));await until(async()=>!await enabled('undo-main-edit'),'Undo consumed');};
-  return{css,modal,click,value,enabled,open,cancel,input,settled,command,language,preview,pair,colors,apply,undo};
+  return{css,modal,click,value,enabled,open,cancel,input,settled,command,language,pair,colors,apply,undo};
 }

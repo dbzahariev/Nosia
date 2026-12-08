@@ -158,7 +158,7 @@ document.title = 'Nosia – v' + version;
  </section>
  <footer class="text-center py-6 border-t border-green-800 text-green-400 text-xs tracking-widest">◆ ◇ ◆ NOSIA · ИИИИХУУУУУУУ! ◆ ◇ ◆</footer>
  </main>`,
- styles:[`#prompt-edit-dialog{position:fixed;inset:0;margin:auto;width:min(54rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);padding:0;overflow-y:auto;overflow-x:hidden;background:linear-gradient(135deg,#052e16,#001c0b);color:#f0fdf4;border:1px solid #47944e;border-radius:.9rem;box-shadow:0 1.5rem 5rem #0009;overscroll-behavior:contain}#prompt-edit-dialog::backdrop{background:#000b}`]
+ styles:[`#prompt-edit-dialog{position:fixed;inset:0;margin:auto;width:min(50rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);padding:0;overflow-y:auto;overflow-x:hidden;background:#062719;color:#dceddf;border:1px solid #356e49;border-radius:.9rem;box-shadow:0 1.5rem 5rem #0009;overscroll-behavior:contain;color-scheme:dark;scrollbar-color:#356e49 #062719;scrollbar-width:thin}#prompt-edit-dialog::backdrop{background:#000b}#prompt-edit-dialog::-webkit-scrollbar{width:8px}#prompt-edit-dialog::-webkit-scrollbar-track{background:#062719}#prompt-edit-dialog::-webkit-scrollbar-thumb{background:#356e49;border-radius:5px}`]
 })
 class App implements OnDestroy {
  readonly version = version;

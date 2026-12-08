@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {headlessSession} from './headless-session.mjs';
 import {editorDom} from './prompt-editor-dom.mjs';
 const session=await headlessSession(),{send,evaluate,until,origin}=session;
-const {css,modal,click,value,enabled,open,cancel,input,command,language,preview,pair,colors,apply,undo}=editorDom(session);
+const {css,modal,click,value,enabled,open,cancel,input,command,language,pair,colors,apply,undo}=editorDom(session);
 const results=[];let navigation=0;
 const check=(actual,expected,message)=>assert.deepEqual(actual,expected,message);
 const hasColors=(texts,...hexes)=>{for(const lang of ['bg','en'])for(const hex of hexes)assert.ok(texts[lang].includes(hex),`${lang} missing ${hex}`);};
@@ -15,7 +15,8 @@ try{
   await run('QA-01',async()=>{
     const before=await pair(),selected=await value('#prompt-editor');await command('Направи ризата червена и панталона син');
     check(await value('#prompt-editor'),selected,'original unchanged before Apply');check(await enabled('apply-local-edit'),true);
-    assert.ok((await preview('en')).includes('#FF0000'));await apply();
+    await click('[data-fragment-index="0"]');check(await evaluate(`!!document.querySelector('#command-clarification')`),false);
+    await apply();
     assert.equal(await evaluate(`document.activeElement===document.querySelector('[data-testid="open-prompt-editor"]')`),true,'Apply restores opener focus');
     const texts=await pair();hasColors(texts,'#FF0000','#0000FF');
     assert.notDeepEqual(texts,before);assert.match(texts.en,/shirt/i);assert.match(texts.en,/trousers/i);assert.match(texts.bg,/риза/i);assert.match(texts.bg,/панталон/i);
@@ -30,7 +31,7 @@ try{
   });
   await run('QA-03',async()=>{
     for(const lang of ['bg','en']){
-      const before=await pair();await command('Добави green glasses и направи ризата yellow');await preview(lang);
+      await language(lang);const before=await pair();await command('Добави green glasses и направи ризата yellow');
       check(await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').textContent.trim()`),'✓ Приложи промените');
       assert.equal(await evaluate(`!!document.querySelector('[data-testid="editor-ui-language"]')`),false);
       await apply();const texts=await pair();hasColors(texts,'#008000','#FFFF00');assert.match(texts.en,/glasses/i);assert.match(texts.bg,/очила/i);
@@ -50,6 +51,7 @@ try{
   await run('QA-05',async()=>{
     const before={texts:await pair(),colors:await colors(),semantics:await semantics()};await command('Добави очила и премахни очилата');
     check(await enabled('apply-local-edit'),false);assert.ok(await evaluate(`!!document.querySelector('nosia-prompt-editor [role="alert"]')`));
+    await click('[data-fragment-index="0"]');assert.ok(await evaluate(`!!document.querySelector('#command-clarification')`));
     check(await evaluate(`!!document.querySelector('[data-testid="partial-confirm"]')`),false);
     await cancel();check({texts:await pair(),colors:await colors(),semantics:await semantics()},before);
     await command('Make shirt red and blue');assert.ok(await evaluate(`!!document.querySelector('[data-command-status="ambiguous"]')`));check(await enabled('apply-local-edit'),false);
@@ -68,8 +70,8 @@ try{
   await run('QA-07',async()=>{
     await language('en');const manual=(await value('#prompt-editor'))+'\nKeep this manual QA sentence.';await input('#prompt-editor',manual);
     const before=await pair(),selected=await value('#prompt-editor'),source='Направи ризата червена и панталона син';await command(source);
-    const proposal={bg:await preview('bg'),en:await preview('en')};
-    for(const lang of ['bg','en','bg']){check(await preview(lang),proposal[lang]);check(await value('#local-command-input'),source);check(await value('#prompt-editor'),selected);check(await enabled('apply-local-edit'),true);}
+    check(await value('#local-command-input'),source);check(await value('#prompt-editor'),selected);check(await enabled('apply-local-edit'),true);
+    check(await evaluate(`!!document.querySelector('#prompt-edit-dialog [data-preview-language],#prompt-edit-dialog [data-testid="proposal-preview"],#prompt-edit-dialog [data-testid="undo-local-edit"]')`),false);
     await cancel();assert.equal(await evaluate(`document.activeElement===document.querySelector('[data-testid="open-prompt-editor"]')`),true);check(await pair(),before);
     await open();check(await value('#local-command-input'),'');check(await enabled('apply-local-edit'),false);await click(css('close-prompt-editor'));check(await pair(),before);
     await command(source);await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});await until(async()=>!await modal(),'Escape cancels');check(await pair(),before);

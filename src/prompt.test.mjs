@@ -102,7 +102,7 @@ test('NOS-35 editor is contained in an accessible native dialog and Undo remains
   assert.ok(source.indexOf('data-testid="undo-main-edit"')<start);
   assert.match(source,/aria-haspopup="dialog"/);assert.match(source,/\(cancel\)="cancelPromptEditor/);
   assert.match(source,/\(applied\)="promptStatus\.set\('Промените са приложени\.'/);
-  assert.match(editorComponentSource,/data-testid="proposal-preview"/);
+  assert.doesNotMatch(editorComponentSource,/data-testid="proposal-preview"|data-preview-language|data-testid="undo-local-edit"/);
   assert.doesNotMatch(editorComponentSource,/data-testid="proposal-bg"|data-testid="proposal-en"|t\(\)\.hint/);
 });
 
