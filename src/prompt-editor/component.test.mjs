@@ -50,9 +50,14 @@ test('NOS-35 internal proposal preserves both languages; controls and errors rem
 });
 
 test('NOS-35 successful fragments hide clarification while warnings and corrections stay accessible',()=>{
-  const f=fixture();f.c.edit('Make shirt green. Make shrit blue.');f.tick(500);
-  f.c.selectFragment(1);assert.ok(f.c.selectedFragment());assert.ok(f.c.correctionChoices().some(choice=>choice.text==='shirt'));
-  f.c.selectFragment(0);assert.equal(f.c.selectedFragment(),undefined);assert.deepEqual(f.c.correctionChoices(),[]);
+const f=fixture();
+f.c.edit('Make pants green. Make shrit blue.');
+f.tick(500);
+
+f.c.selectFragment(1);
+assert.ok(f.c.selectedFragment());
+
+assert.ok(f.c.correctionChoices().some(choice=>choice.text==='shirt'));  f.c.selectFragment(0);assert.equal(f.c.selectedFragment(),undefined);assert.deepEqual(f.c.correctionChoices(),[]);
   f.c.selectAt(5);assert.equal(f.c.selectedFragment(),undefined);
   f.c.edit('Add glasses. Remove glasses.');f.tick(500);f.c.selectFragment(0);
   assert.ok(f.c.selectedFragment().conflicts.length);assert.ok(f.c.reasons().length);f.c.ngOnDestroy();
