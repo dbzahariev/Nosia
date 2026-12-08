@@ -110,7 +110,16 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
     catch { command.warnings.push('Невалиден HEX цвят: '+tokens[i].text); }
   }
   colors.sort((a,b)=>a.first-b.first);
-  const between=(start:number,end:number,words:string[])=>tokens.slice(start,end).some(token=>words.includes(token.normalized));
+  // Copulas are grammatical only between one change target and a following color.
+  const colorTransitions=new Set<number>();
+  if(command.action==='change'&&targets.length===1) {
+    const first=targets[0].last+1;
+    if(tokens[first]?.normalized==='да'&&['е','бъде','стане'].includes(tokens[first+1]?.normalized)&&
+      colors.some(color=>color.first>=first+2&&tokens.slice(first+2,color.first).every((_,offset)=>covered.has(first+2+offset)))) {
+      covered.add(first);covered.add(first+1);colorTransitions.add(first+1);
+    }
+  }
+  const between=(start:number,end:number,words:string[])=>tokens.slice(start,end).some((token,offset)=>words.includes(token.normalized)||words.includes('стане')&&colorTransitions.has(start+offset));
   if(colors.length===1)command.value.color=colors[0].value;
   else if(colors.length===2 && command.action==='change' && targets.length===1 &&
       (colors[0].last<targets[0].first && colors[1].first>targets[0].last &&

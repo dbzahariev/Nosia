@@ -16,6 +16,18 @@ const {colorFromControl,colorChangesForControls}=load('color-adapter');
 const service=()=>new CommandAnalysisService();
 const one=text=>{const r=analyzeCommands(text);assert.equal(r.commands.length,1);return r.commands[0];};
 
+for(const phrase of ['да е','да бъде','да стане'])for(const verb of ['Направи','Смени'])test(`NOS-35 QA 10144: contextual color grammar ${verb} ${phrase}`,()=>{
+  const command=one(`${verb} панталона ${phrase} червен`);
+  assert.equal(command.status,'recognized');assert.equal(command.value.color.hex,'#FF0000');assert.deepEqual(command.warnings,[]);
+  const old=one(`Смени жълтия панталон ${phrase} червен`);
+  assert.equal(old.status,'recognized');assert.equal(old.value.previousColor.hex,'#FFFF00');assert.equal(old.value.color.hex,'#FF0000');
+});
+test('NOS-35 QA 10144: copulas do not become globally ignored words or bypass validation',()=>{
+  for(const text of ['Добави панталона да е червен','Направи да бъде панталона червен','Направи панталона да е','Направи панталона да бъде летящ червен','Направи панталона да е червен и син'])assert.notEqual(analyzeCommands(text).status,'recognized',text);
+  const conflict=analyzeCommands('Направи панталона да е червен. Смени панталона да бъде син.');
+  assert.ok(conflict.conflicts.length);assert.ok(conflict.commands.every(command=>command.status==='ambiguous'));
+});
+
 test('QA 10117 QA-01: coordinated Bulgarian color changes share one explicit verb',()=>{
   const text='Направи ризата червена и панталона син',result=analyzeCommands(text);
   assert.equal(result.status,'recognized');assert.deepEqual(result.commands.map(command=>[command.action,command.target,command.value.color?.hex]),[['change','shirt','#FF0000'],['change','trousers','#0000FF']]);

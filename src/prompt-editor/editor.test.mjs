@@ -21,6 +21,20 @@ function fixture(style='preserve',hex='#FFFF00',glasses='yes',detected='uncertai
 }
 const apply=(doc,text,options)=>{const p=proposeEdit(doc,text,options);assert.deepEqual(p.issues,[],JSON.stringify(p.issues));return applyEdit(doc,p);};
 
+test('NOS-35 QA 10144: contextual color proposals and confirmed partial removal stay consistent',()=>{
+  const doc=fixture(),before=documentKey(doc);
+  for(const text of ['Направи панталона да е червен','Смени панталона да бъде червен','Смени панталона да стане червен']){
+    const p=proposeEdit(doc,text);assert.deepEqual(p.issues,[]);assert.equal(p.next.controls.colors.trousers,'#FF0000');
+  }
+  const source='Махни ризата. Смени панталона на червен';
+  assert.equal(proposeEdit(doc,source).next,undefined);
+  const next=applyEdit(doc,proposeEdit(doc,source,{confirmPartial:true,missing:{}}));
+  assert.equal(next.controls.colors.trousers,'#FF0000');assert.equal(next.controls.colors.shirt,doc.controls.colors.shirt);
+  const yellow=proposeEdit(doc,'Направи панталона да бъде летящ червен');
+  assert.equal(yellow.analysis.commands[0].status,'ambiguous');assert.equal(yellow.issues[0].code,'ambiguous');
+  assert.ok(yellow.analysis.commands[0].warnings.length);assert.equal(documentKey(doc),before);
+});
+
 test('NOS-35 QA 10142: garment removal is unsupported in both highlights and application',()=>{
   const doc=fixture(),before=documentKey(doc),p=proposeEdit(doc,'махни ризата');
   assert.equal(p.analysis.commands[0].status,'unsupported');

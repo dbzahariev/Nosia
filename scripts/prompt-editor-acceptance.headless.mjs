@@ -32,7 +32,7 @@ try{
   await run('QA-03',async()=>{
     for(const lang of ['bg','en']){
       await language(lang);const before=await pair();await command('Добави green glasses и направи ризата yellow');
-      check(await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').textContent.trim()`),'✓ Приложи промените');
+      check(await evaluate(`document.querySelector('[data-testid="apply-local-edit"]').textContent.trim()`),'Приложи промените');
       assert.equal(await evaluate(`!!document.querySelector('[data-testid="editor-ui-language"]')`),false);
       await apply();const texts=await pair();hasColors(texts,'#008000','#FFFF00');assert.match(texts.en,/glasses/i);assert.match(texts.bg,/очила/i);
       visible(await colors(),'shirt','#FFFF00');check((await semantics()).glasses,['false','true','false']);await undo();check(await pair(),before);
@@ -74,6 +74,27 @@ try{
       check(icon,{color,stroke:'1.8px',href:'#editor-status-'+status,text:''});
     }
     await cancel();check(await pair(),before);
+  });
+  await run('QA-10144',async()=>{
+    for(const text of ['Направи панталона да е червен','Смени панталона да бъде червен','Смени панталона да стане червен']){
+      await command(text);check(await enabled('apply-local-edit'),true);
+      check(await evaluate(`document.querySelector('[data-color-hex="trousers"]').textContent.trim()`),'#FF0000');
+      assert.ok(await evaluate(`!!document.querySelector('[data-command-status="recognized"]')`));
+    }
+    await command('Направи панталона да бъде летящ червен');
+    assert.ok(await evaluate(`!!document.querySelector('[data-command-status="ambiguous"]')`));
+    await click('[data-fragment-index="0"]');
+    const explanation=await evaluate(`document.querySelector('#command-clarification').textContent`);
+    assert.match(explanation,/Нужно е уточнение/);assert.match(explanation,/летящ/);
+    check(await evaluate(`[...document.querySelectorAll('nosia-prompt-editor [role="alert"]')].some(e=>e.textContent.includes('Неподдържано'))`),false);
+    await command('Махни ризата. Смени панталона на червен');
+    check(await evaluate(`document.querySelector('nosia-prompt-editor').textContent.split('Приложи само разпознатите команди').length-1`),1);
+    check(await evaluate(`document.querySelector('[data-testid="partial-confirm"]').checked`),false);
+    check(await enabled('apply-local-edit'),false);await click(css('partial-confirm'));
+    check(await enabled('apply-local-edit'),true);
+    check(await evaluate(`document.querySelector('[data-color-hex="trousers"]').textContent.trim()`),'#FF0000');
+    check(await evaluate(`(()=>{const e=document.querySelector('[data-testid="apply-local-edit"]'),s=getComputedStyle(e);return {display:s.display,align:s.alignItems,svg:!!e.querySelector('svg'),text:e.textContent.trim()};})()`),{display:'inline-flex',align:'center',svg:true,text:'Приложи промените'});
+    await cancel();
   });
   await run('QA-06',async()=>{
     const before=await pair(),selected=await value('#prompt-editor');await input('[data-color-target="shirt"]','#123456');await until(()=>enabled('apply-local-edit'),'individual proposal');

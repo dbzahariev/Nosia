@@ -177,7 +177,7 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
 export function proposeEdit(document:PromptDocument,source:string,options:EditOptions={confirmPartial:false,missing:{}},index=defaultIndex):PromptProposal {
   const analysis=analyzeCommands(source,index),proposal:PromptProposal={source,analysis,base:documentKey(document),options:clone(options),issues:[]};
   if(analysis.conflicts.length){proposal.issues.push({code:'conflict'});return proposal;}
-  if(!analysis.commands.some(command=>command.status==='recognized')){analysis.requiresConfirmation=false;proposal.issues.push({code:'unsupported'});return proposal;}
+  if(!analysis.commands.some(command=>command.status==='recognized')){analysis.requiresConfirmation=false;proposal.issues.push({code:analysis.status==='ambiguous'?'ambiguous':'unsupported'});return proposal;}
   const next=clone(document);
   for(const command of analysis.commands.filter(command=>command.status==='recognized')) {
     // A rejected command must not leave mutations in the candidate document.
