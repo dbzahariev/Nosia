@@ -185,10 +185,37 @@ test('unified API aliases preserve authorization, limits, health and recovery is
   assert.ok(form.includes('Изтегли PNG'));
 });
 
+function normalizedDeploymentConfig(source) {
+  let section='';const ids=[];
+  const normalized=source.replace(/\r\n/g,'\n').split('\n').map(line=>{
+    if(line.trim().startsWith('['))section=line.trim();
+    if(section!=='[[d1_databases]]'||!/^\s*database_id\s*=/.test(line))return line;
+    const match=/^(\s*database_id\s*=\s*")([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})("\s*)$/i.exec(line);
+    assert.ok(match,'D1 database_id must be a UUID');
+    ids.push(match[2].toLowerCase());
+    return match[1]+'<D1_UUID>'+match[3];
+  }).join('\n');
+  assert.equal(ids.length,2,'Exactly two D1 database IDs are required');
+  assert.notEqual(ids[0],ids[1],'DEV and PROD must use distinct D1 databases');
+  return normalized;
+}
+
+test('deployment config comparison permits only distinct D1 UUID substitutions', async () => {
+  const example=await readFile(new URL('./wrangler.example.toml',import.meta.url),'utf8');
+  const configured=example.replace('00000000-0000-0000-0000-000000000001','11111111-1111-4111-8111-111111111111')
+    .replace('00000000-0000-0000-0000-000000000002','22222222-2222-4222-8222-222222222222');
+  assert.equal(normalizedDeploymentConfig(configured),normalizedDeploymentConfig(example));
+  assert.throws(()=>normalizedDeploymentConfig(example.replace('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001')),/distinct/);
+  assert.throws(()=>normalizedDeploymentConfig(example.replace('00000000-0000-0000-0000-000000000001','invalid-id')),/UUID/);
+  for(const [before,after] of [['DICTIONARY_DEV','DICTIONARY_OTHER'],['nosia-dictionary-prod','nosia-dictionary-dev'],['migrations_dir = "migrations"','migrations_dir = "other"'],['run_worker_first = true','run_worker_first = false'],['main = "main.js"','main = "worker.js"']]) {
+    assert.notEqual(normalizedDeploymentConfig(example.replace(before,after)),normalizedDeploymentConfig(example));
+  }
+});
+
 test('deployment config transfers state and routes assets through the unified entrypoint', async () => {
   const config = await readFile(new URL('./wrangler.toml', import.meta.url), 'utf8');
   const example = await readFile(new URL('./wrangler.example.toml', import.meta.url), 'utf8');
-  assert.equal(example, config);
+  assert.equal(normalizedDeploymentConfig(example), normalizedDeploymentConfig(config));
   assert.match(config, /name = "nosia"/);
   assert.match(config, /main = "main.js"/);
   assert.match(config, /directory = "\.\.\/dist\/nosia-cloudflare\/browser"/);

@@ -22,7 +22,7 @@ function checkedRows(rows) {
     const e = row.lexeme;
     if (!categories.includes(e.category) || !e.aliases || Object.keys(e.aliases).sort().join(',') !== 'bg,en' ||
         ['bg','en'].some(lang => !Array.isArray(e.aliases[lang]) || e.aliases[lang].length > 40)) throw fail('Невалидни синоними.');
-    if (e.category === 'modifier' && !['bright','shorter','longer'].includes(e.id)) throw fail('Неподдържан модификатор. Нова дума не добавя граматическо правило.');
+    if (e.category === 'modifier' && !['bright','shorter','longer','flagBearer'].includes(e.id)) throw fail('Неподдържан модификатор. Нова дума не добавя граматическо правило.');
     if (e.action !== undefined && e.category !== 'action' || e.negationScope !== undefined && e.category !== 'negation' ||
         e.hex !== undefined && e.category !== 'color' || e.negativeBg !== undefined && e.category !== 'action') throw fail('Неподдържана характеристика за категорията.');
   }

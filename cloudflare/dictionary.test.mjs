@@ -23,9 +23,25 @@ function fixture(t){
     ASSETS:{fetch(){assert.fail('Dictionary API must not reach assets');}}
   };
   const send=(path='',method='GET',body,token='dictionary-fixture-only',headers={})=>main.fetch(new Request('https://nosia.example'+(path.startsWith('/api/')?path:ROOT+path),{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...headers},...(body===undefined?{}:{body:JSON.stringify(body)})}),env);
-  const snapshot=async()=>await (await send()).json();
+  const snapshot=async()=>{
+    const response=await send(),data=await response.json();
+    assert.equal(response.status,200,JSON.stringify(data));
+    assert.ok(Number.isSafeInteger(data.revision));
+    assert.ok(Array.isArray(data.rows));
+    return data;
+  };
   return {env,dev,prod,send,snapshot,ai:()=>ai,gateRequests:()=>gateRequests,releases:()=>releases,setGateStatus:status=>{gateStatus=status;}};
 }
+
+test('seeded dictionary accepts every existing modifier and still rejects new grammar',async t=>{
+  const f=fixture(t),snapshot=await f.snapshot();
+  const modifiers=snapshot.rows.filter(row=>row.lexeme.category==='modifier').map(row=>row.lexeme.id).sort();
+  assert.deepEqual(modifiers,['bright','flagBearer','longer','shorter']);
+  assert.doesNotThrow(()=>validateRows(snapshot.rows));
+  const unsupported=structuredClone(dragon);unsupported.lexeme.category='modifier';unsupported.lexeme.id='fly';
+  assert.throws(()=>validateRows([...snapshot.rows,unsupported]),/Неподдържан модификатор/);
+  assert.equal(f.dev.writes(),0);assert.equal(f.prod.writes(),0);
+});
 
 test('D1 lifecycle: dragon add/edit/disable/restore and reload; PROD changes only after approved publication',async t=>{
   const f=fixture(t),initial=await f.snapshot();
