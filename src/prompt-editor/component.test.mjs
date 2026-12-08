@@ -65,6 +65,15 @@ test('rejected transaction leaves original and Undo untouched',()=>{
 });
 test('destroy cancels owned debounce timer',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,1);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
 
+test('NOS-35 QA 10142: consent appears only for applicable/problematic mixtures',()=>{
+  const f=fixture();
+  for(const [text,consent,applicable] of [['махни риз',false,false],['Добави Марвин',false,false],['Направи ризата зелена',false,true],['Направи ризата зелена. Добави Марвин.',true,false],['Добави очила. Премахни очилата.',false,false]]){
+    f.c.edit(text);f.tick(500);assert.equal(f.c.canConfirmPartial(),consent,text);
+    assert.equal(!!f.c.proposal().next,applicable,text);assert.equal(f.c.options().confirmPartial,false);
+  }
+  f.c.ngOnDestroy();
+});
+
 test('NOS-34 dynamic dragon reaches analysis, preview and Apply without changing preview/UI language',()=>{
   const {fallbackDictionary}=loadTypeScript('src/command-analysis/dictionary.ts');
   const dictionary=structuredClone(fallbackDictionary);dictionary.revision='d1-dev-1';

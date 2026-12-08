@@ -20,6 +20,36 @@ function fixture(style='preserve',hex='#FFFF00',glasses='yes',detected='uncertai
   return createDocument(prompt,catalog,{colors:{shirt:hex,trousers:hex},glassesMode:glasses});
 }
 const apply=(doc,text,options)=>{const p=proposeEdit(doc,text,options);assert.deepEqual(p.issues,[],JSON.stringify(p.issues));return applyEdit(doc,p);};
+
+test('NOS-35 QA 10142: garment removal is unsupported in both highlights and application',()=>{
+  const doc=fixture(),before=documentKey(doc),p=proposeEdit(doc,'махни ризата');
+  assert.equal(p.analysis.commands[0].status,'unsupported');
+  const {highlights}=loadTypeScript('src/prompt-editor/analysis-view.ts');
+  assert.equal(highlights(p.source,p.analysis)[0].status,'unsupported');
+  assert.match(p.analysis.commands[0].warnings.join(' '),/Премахването на основни дрехи/);
+  assert.equal(p.analysis.requiresConfirmation,false);assert.equal(p.next,undefined);
+  assert.throws(()=>applyEdit(doc,p),/unsupported/);assert.equal(documentKey(doc),before);
+});
+
+test('NOS-35 QA 10142: mixed application eligibility requires explicit consent',()=>{
+  const doc=fixture(),source='Направи ризата зелена. Добави Марвин.';
+  const p=proposeEdit(doc,source);assert.equal(p.analysis.requiresConfirmation,true);
+  assert.deepEqual(p.analysis.commands.map(c=>c.status),['recognized','unsupported']);
+  assert.equal(p.next,undefined);assert.equal(p.options.confirmPartial,false);
+  const next=applyEdit(doc,proposeEdit(doc,source,{confirmPartial:true,missing:{}}));
+  assert.equal(next.controls.colors.shirt,'#008000');assert.doesNotMatch(next.texts.en,/Marvin/i);
+  const removal='махни ризата. Направи панталона син.';
+  assert.equal(proposeEdit(doc,removal).next,undefined);
+  const partial=proposeEdit(doc,removal,{confirmPartial:true,missing:{}});
+  assert.deepEqual(partial.analysis.commands.map(c=>c.status),['unsupported','recognized']);
+  assert.equal(applyEdit(doc,partial).controls.colors.trousers,'#0000FF');
+  assert.equal(applyEdit(doc,partial).controls.colors.shirt,doc.controls.colors.shirt);
+  for(const text of ['Добави очила. Премахни очилата. Добави Марвин.','Remove green glasses. Направи ризата зелена. Добави Марвин.']){
+    const blocked=proposeEdit(doc,text,{confirmPartial:true,missing:{}});
+    assert.equal(blocked.next,undefined);assert.ok(blocked.issues.some(issue=>['conflict','ambiguous'].includes(issue.code)));
+    assert.throws(()=>applyEdit(doc,blocked),/conflict|ambiguous/);
+  }
+});
 test('NOS-34 dynamic dictionary is used for applying and reloading a custom object binding',()=>{
   const {DictionaryIndex,fallbackDictionary}=loadTypeScript('src/command-analysis/dictionary.ts');
   const dictionary=structuredClone(fallbackDictionary);

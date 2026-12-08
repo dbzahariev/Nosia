@@ -42,9 +42,9 @@ try{
     const before=await pair(),selected=await value('#prompt-editor');await command('Направи ризата зелена и добави дракон на рамото');
     check(await enabled('apply-local-edit'),false);check(await value('#prompt-editor'),selected);
     check(await evaluate(`document.querySelector('[data-testid="partial-confirm"]').checked`),false);
-    const statuses=await evaluate(`Array.from(document.querySelectorAll('[data-command-status]'),e=>({status:e.dataset.commandStatus,text:e.textContent}))`);
-    assert.ok(statuses.some(s=>s.status==='recognized'&&s.text.includes('✓')&&s.text.includes('Разпознато')));
-    assert.ok(statuses.some(s=>s.status==='unsupported'&&s.text.includes('×')&&s.text.includes('Неподдържано')));
+    const statuses=await evaluate(`Array.from(document.querySelectorAll('[data-command-status]'),e=>({status:e.dataset.commandStatus,text:e.textContent,icon:e.querySelector('svg use')?.getAttribute('href')}))`);
+    assert.ok(statuses.some(s=>s.status==='recognized'&&s.icon==='#editor-status-recognized'&&s.text.includes('Разпознато')));
+    assert.ok(statuses.some(s=>s.status==='unsupported'&&s.icon==='#editor-status-unsupported'&&s.text.includes('Неподдържано')));
     await click(css('partial-confirm'));check(await value('#prompt-editor'),selected);await apply();
     const texts=await pair();hasColors(texts,'#008000');assert.notDeepEqual(texts,before);for(const text of Object.values(texts))assert.doesNotMatch(text,/дракон|dragon/i);visible(await colors(),'shirt','#008000');
   });
@@ -55,6 +55,25 @@ try{
     check(await evaluate(`!!document.querySelector('[data-testid="partial-confirm"]')`),false);
     await cancel();check({texts:await pair(),colors:await colors(),semantics:await semantics()},before);
     await command('Make shirt red and blue');assert.ok(await evaluate(`!!document.querySelector('[data-command-status="ambiguous"]')`));check(await enabled('apply-local-edit'),false);
+  });
+  await run('QA-10142',async()=>{
+    const before=await pair();
+    for(const text of ['махни ризата','махни риз','Добави Марвин']){
+      await command(text);check(await enabled('apply-local-edit'),false);
+      check(await evaluate(`!!document.querySelector('[data-testid="partial-confirm"]')`),false);
+      assert.ok(await evaluate(`!!document.querySelector('[data-highlight-status="unsupported"]')`));
+      check(await evaluate(`document.querySelector('[data-command-status="unsupported"] svg use').getAttribute('href')`),'#editor-status-unsupported');
+    }
+    await command('махни ризата');await click('[data-fragment-index="0"]');
+    assert.match(await evaluate(`document.querySelector('#command-clarification').textContent`),/Премахването на основни дрехи/);
+    await command('Направи ризата зелена');check(await enabled('apply-local-edit'),true);
+    check(await evaluate(`!!document.querySelector('[data-testid="partial-confirm"]')`),false);
+    for(const [text,status,color] of [['Направи ризата зелена','recognized','rgb(98, 206, 131)'],['Добави Марвин','unsupported','rgb(239, 100, 100)'],['Make shirt red and blue','ambiguous','rgb(232, 189, 101)']]){
+      await command(text);
+      const icon=await evaluate(`(()=>{const e=document.querySelector('[data-command-status="${status}"] svg');return {color:getComputedStyle(e).color,stroke:getComputedStyle(e).strokeWidth,href:e.querySelector('use').getAttribute('href'),text:e.textContent};})()`);
+      check(icon,{color,stroke:'1.8px',href:'#editor-status-'+status,text:''});
+    }
+    await cancel();check(await pair(),before);
   });
   await run('QA-06',async()=>{
     const before=await pair(),selected=await value('#prompt-editor');await input('[data-color-target="shirt"]','#123456');await until(()=>enabled('apply-local-edit'),'individual proposal');

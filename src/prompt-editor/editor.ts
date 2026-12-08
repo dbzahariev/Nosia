@@ -177,13 +177,27 @@ function applyCommand(doc:PromptDocument,command:StructuredCommand,options:EditO
 export function proposeEdit(document:PromptDocument,source:string,options:EditOptions={confirmPartial:false,missing:{}},index=defaultIndex):PromptProposal {
   const analysis=analyzeCommands(source,index),proposal:PromptProposal={source,analysis,base:documentKey(document),options:clone(options),issues:[]};
   if(analysis.conflicts.length){proposal.issues.push({code:'conflict'});return proposal;}
-  if(!analysis.commands.some(command=>command.status==='recognized')){proposal.issues.push({code:'unsupported'});return proposal;}
-  if(analysis.requiresConfirmation&&!options.confirmPartial){proposal.issues.push({code:'partial'});return proposal;}
+  if(!analysis.commands.some(command=>command.status==='recognized')){analysis.requiresConfirmation=false;proposal.issues.push({code:'unsupported'});return proposal;}
   const next=clone(document);
   for(const command of analysis.commands.filter(command=>command.status==='recognized')) {
-    try { applyCommand(next,command,options,index); }
-    catch(error) { proposal.issues.push({code:(error as Error).message as 'ambiguous',target:command.target!}); }
+    // A rejected command must not leave mutations in the candidate document.
+    const candidate=clone(next);
+    try { applyCommand(candidate,command,options,index);Object.assign(next,candidate); }
+    catch(error) {
+      const code=(error as Error).message as 'ambiguous'|'unsupported';
+      if(code==='unsupported') {
+        command.status='unsupported';
+        command.warnings.push(command.action==='remove'&&document.bindings.some(binding=>binding.kind==='colors'&&binding.targets.includes(command.target!))
+          ?'Премахването на основни дрехи не се поддържа. Можете да промените цвета им.'
+          :'Тази операция не се поддържа за текущия prompt.');
+      } else proposal.issues.push({code,target:command.target!});
+    }
   }
+  const applicable=analysis.commands.some(command=>command.status==='recognized');
+  analysis.status=analysis.commands.every(command=>command.status==='recognized')?'recognized':analysis.commands.some(command=>command.status!=='unsupported')?'ambiguous':'unsupported';
+  analysis.requiresConfirmation=applicable&&analysis.commands.some(command=>command.status!=='recognized');
+  if(!applicable){analysis.status='unsupported';proposal.issues.push({code:'unsupported'});}
+  if(analysis.requiresConfirmation&&!options.confirmPartial)proposal.issues.push({code:'partial'});
   if(!proposal.issues.length)proposal.next=next;
   return proposal;
 }
