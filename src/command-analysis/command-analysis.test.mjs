@@ -15,8 +15,17 @@ test('NOS-36 unknown tokens use coverage without changing analysis semantics',()
   assert.equal(command.status,'unsupported');assert.equal(command.action,'add');
   assert.equal(command.textEn,'');assert.ok(command.warnings.length);
   assert.deepEqual(analyzeCommands('Добави пелерина #AABBCC').commands[0].unknownTokens.map(token=>token.normalized),['пелерина']);
-  for(const text of ['Make shirt blue','Make shirt #123456','Направи панталона да бъде червен','Make shrit blue','пелерина','Добави премахни пелерина']){
+  for(const text of ['Make shirt blue','Make shirt #123456','Направи панталона да бъде червен']){
     assert.deepEqual(analyzeCommands(text).commands.flatMap(command=>command.unknownTokens),[],text);
+  }
+  const typo=analyzeCommands('Make shrit blue').commands[0];
+  assert.deepEqual(typo.unknownTokens.map(token=>token.normalized),['shrit']);
+  assert.ok(typo.suggestions.some(suggestion=>suggestion.candidates.some(candidate=>candidate.text==='shirt')));
+  assert.equal(typo.status,'unsupported');assert.equal(typo.textEn,'');
+  for(const text of ['телевизор','Добави премахни телевизор']){
+    const result=analyzeCommands(text);
+    assert.deepEqual(result.commands.flatMap(command=>command.unknownTokens).map(token=>token.normalized),['телевизор']);
+    assert.equal(result.commands[0].action,null);assert.equal(result.commands[0].status,'unsupported');assert.equal(result.requiresConfirmation,true);
   }
 });
 

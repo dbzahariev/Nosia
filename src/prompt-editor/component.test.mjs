@@ -199,13 +199,23 @@ test('NOS-36 rejected collection is not retried and DEV uses only local proxy cr
   assert.equal(f.requests[0].headers.Authorization,undefined);assert.ok(f.c.proposal());f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#008000');f.c.undo();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
 });
 
-test('NOS-36 synthetic color edits, stale sources/revisions and spelling candidates never collect',()=>{
-  for(const text of ['Make shrit blue','пелерина','Добави https://example.com/пелерина','Добави sample@example.com','Добави +359 888 123 456']){
+test('NOS-36 synthetic color edits, stale sources/revisions and sensitive fragments never collect',()=>{
+  for(const text of ['Добави https://example.com/пелерина','Добави sample@example.com','Добави +359 888 123 456']){
     const f=fixture();f.c.edit(text);f.tick(3000);assert.equal(f.requests.length,0,text);f.c.ngOnDestroy();
   }
   const f=fixture();f.c.stageColor('shirt','#123456');f.tick(3000);assert.equal(f.requests.length,0);
   f.c.edit('Добави пелерина');f.tick(500);f.c.source.set('new source');f.tick(2500);assert.equal(f.requests.length,0);
   f.c.edit('Добави пелерина');f.tick(500);f.c.dictionary=()=>({...f.c.dictionaryIndex.dictionary,revision:'unflushed-revision'});f.tick(2500);assert.equal(f.requests.length,0);f.c.ngOnDestroy();
+});
+
+test('NOS-36 collects spelling candidates and words with zero or multiple actions without applying commands',()=>{
+  for(const [text,term] of [['Make shrit blue','shrit'],['shrit','shrit'],['телевизор','телевизор'],['Добави премахни телевизор','телевизор']]){
+    const f=fixture(),before=structuredClone(f.doc());f.c.beginPreview();f.c.edit(text);
+    f.tick(2999);assert.equal(f.requests.length,0);const proposal=f.c.proposal();assert.ok(proposal);assert.equal(proposal.next,undefined);
+    f.tick(1);assert.equal(f.requests.length,1);assert.deepEqual(JSON.parse(f.requests[0].body),{terms:[term]});
+    assert.equal(f.c.proposal(),proposal);f.c.apply();assert.deepEqual(f.doc(),before);assert.equal(f.c.canUndo(),false);
+    f.c.edit(text);f.tick(3000);assert.equal(f.requests.length,1);f.c.ngOnDestroy();
+  }
 });
 
 test('NOS-36 notification remains Bulgarian for either prompt preview language',()=>{

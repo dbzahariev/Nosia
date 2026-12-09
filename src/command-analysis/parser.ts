@@ -148,7 +148,7 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
   for(let i=0;i<tokens.length;i++)if(!covered.has(i)) {
     command.warnings.push('Неразпознат текст: '+tokens[i].text);
     const suggestion=suggestSpelling(tokens[i],index);if(suggestion)command.suggestions.push(suggestion);
-    if(actions.length===1 && !suggestion?.candidates.length && normalizeSuggestionTerm(tokens[i].text))command.unknownTokens.push(tokens[i]);
+    if(normalizeSuggestionTerm(tokens[i].text))command.unknownTokens.push(tokens[i]);
   }
   // Symbols and numbers are not silently dropped by tokenization.
   let residue=raw;
