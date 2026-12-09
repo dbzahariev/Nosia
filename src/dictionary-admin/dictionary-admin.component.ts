@@ -13,11 +13,13 @@ const ROOT='/api/nosia/admin/dictionary';
       <button type="button" (click)="edit(null)" [disabled]="busy()||!snapshot()">Добави запис</button>
       <button type="button" (click)="preparePublication()" [disabled]="busy()||!snapshot()">Публикувай в PROD</button>
     </div>
+    <div class="dictionary-filters">
     <label>Търсене <input [value]="query()" (input)="query.set($any($event.target).value)"></label>
     <label>Категория <select [value]="category()" (change)="category.set($any($event.target).value)"><option value="">Всички</option>@for(c of categories;track c){<option [value]="c">{{labels[c]}}</option>}</select></label>
     <label>Статус <select [value]="status()" (change)="status.set($any($event.target).value)"><option value="">Всички</option><option value="active">Активни</option><option value="inactive">Неактивни</option><option value="approved">Одобрени</option><option value="draft">Неодобрени</option></select></label>
+    </div>
     @if(snapshot();as data){<p>Ревизия DEV: {{data.revision}} · Записи: {{data.rows.length}}</p>}
-    <div class="overflow-auto"><table class="w-full text-left"><thead><tr><th>BG</th><th>EN</th><th>Категория</th><th>Синоними BG / EN</th><th>Статус</th><th>Действия</th></tr></thead><tbody>
+    <div class="dictionary-table" role="region" aria-label="Записи в речника" tabindex="0"><table class="w-full text-left"><thead><tr><th>BG</th><th>EN</th><th>Категория</th><th>Синоними BG / EN</th><th>Статус</th><th>Действия</th></tr></thead><tbody>
       @for(row of filtered();track row.lexeme.id){<tr><td>{{row.lexeme.bg}}</td><td>{{row.lexeme.en}}</td><td>{{labels[row.lexeme.category]}}</td><td>{{row.lexeme.aliases.bg.join(', ')}} / {{row.lexeme.aliases.en.join(', ')}}</td><td>{{row.active?'Активен':'Неактивен'}} · {{row.approved?'Одобрен':'Чернова'}}</td><td><button type="button" (click)="edit(row)" [disabled]="busy()">Редактирай</button> <button type="button" (click)="toggle(row)" [disabled]="busy()">{{row.active?'Деактивирай':'Възстанови'}}</button></td></tr>}
     </tbody></table></div>
     <p role="status">{{message()}}</p>@if(error()){<p role="alert" class="text-red-300">{{error()}}</p>}
@@ -50,7 +52,9 @@ const ROOT='/api/nosia/admin/dictionary';
       <button type="button" (click)="publish()" [disabled]="busy()||!plan.changes.length">Потвърди публикуването в PROD</button> <button type="button" (click)="preview.set(null)" [disabled]="busy()">Отказ</button>
     </section></div>}
   </section>`,
-  styles:[`button{border:1px solid #6b8c76;border-radius:.3rem;padding:.3rem .6rem}button:disabled{opacity:.5}input,select,textarea{background:#052e16;border:1px solid #6b8c76;padding:.2rem;max-width:100%}label{display:block;margin:.5rem 0}td,th{padding:.5rem;border-bottom:1px solid #6b8c76}.dialog-backdrop{position:fixed;inset:0;background:#000b;z-index:60;display:grid;place-items:center;padding:1rem}.dialog-panel{background:#052e16;border:1px solid #c9a65b;padding:1rem;max-width:50rem;width:100%;max-height:90vh;overflow:auto;overflow-wrap:anywhere}.dialog-panel input:not([type=checkbox]),textarea{width:100%}`]
+  styles:[`button{border:1px solid #6b8c76;border-radius:.3rem;padding:.3rem .6rem}button:disabled{opacity:.5}input,select,textarea{background:#052e16;border:1px solid #6b8c76;padding:.2rem;max-width:100%}label{display:block;margin:.5rem 0}td,th{padding:.5rem;border-bottom:1px solid #6b8c76}.dialog-backdrop{position:fixed;inset:0;background:#000b;z-index:60;display:grid;place-items:center;padding:1rem}.dialog-panel{background:#052e16;border:1px solid #c9a65b;padding:1rem;max-width:50rem;width:100%;max-height:90vh;overflow:auto;overflow-wrap:anywhere}.dialog-panel input:not([type=checkbox]),textarea{width:100%}
+    .dictionary-filters{display:flex;flex-wrap:wrap;align-items:end;column-gap:1rem}.dictionary-filters label{min-width:0;max-width:100%}.dictionary-filters input,.dictionary-filters select{display:block}
+    .dictionary-table{max-height:60vh;max-height:min(32rem,60dvh);overflow:auto;scrollbar-color:#356e49 #052e16;scrollbar-width:thin}.dictionary-table th{position:sticky;top:0;z-index:1;background:#052e16}.dictionary-table::-webkit-scrollbar{width:8px;height:8px}.dictionary-table::-webkit-scrollbar-track,.dictionary-table::-webkit-scrollbar-corner{background:#052e16}.dictionary-table::-webkit-scrollbar-thumb{background:#356e49;border-radius:5px}`]
 })
 export class DictionaryAdminComponent implements OnInit {
   readonly changed=output<void>();
