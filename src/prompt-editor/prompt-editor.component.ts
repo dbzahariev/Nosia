@@ -6,6 +6,7 @@ import { applyEdit, documentKey, proposeEdit } from './editor';
 import { editorLabels } from './labels';
 import { corrections, highlights, problemReasons, replaceCorrection, type Correction } from './analysis-view';
 import type { EditOptions, EditorTransaction, Language, PromptDocument, PromptProposal } from './models';
+import { DictionarySuggestions } from './dictionary-suggestions';
 
 @Component({
   selector:'nosia-prompt-editor',
@@ -15,7 +16,7 @@ import type { EditOptions, EditorTransaction, Language, PromptDocument, PromptPr
       <symbol id="editor-status-unsupported" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
       <symbol id="editor-status-ambiguous" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.01"/></symbol>
     </defs></svg>
-    <header class="editor-heading"><h2 id="local-editor-title">{{t().title}}</h2><button type="button" data-testid="close-prompt-editor" aria-label="Затвори редактора без прилагане" (click)="dismiss.emit()">×</button></header>
+    <header class="editor-heading"><h2 id="local-editor-title">{{t().title}}</h2><button type="button" data-testid="close-prompt-editor" aria-label="Затвори редактора без прилагане" (click)="close()">×</button></header>
     <label class="command-label" for="local-command-input">{{t().instructions}}</label>
     <p id="command-analysis-help" class="editor-sr-only">{{t().analysisHelp}}</p>
     <div class="command-field">
@@ -23,6 +24,7 @@ import type { EditOptions, EditorTransaction, Language, PromptDocument, PromptPr
       <textarea #commandInput id="local-command-input" autofocus rows="3" maxlength="20000" aria-describedby="command-analysis-help command-legend" [disabled]="busy()" [value]="source()" (input)="edit(commandInput.value)" (scroll)="syncScroll(commandInput)" (click)="selectAt(commandInput.selectionStart)" (keyup)="selectAt(commandInput.selectionStart)"></textarea>
     </div>
     <p id="command-legend" class="command-legend"><span class="highlight-recognized">{{t().recognized}}</span><span class="highlight-unsupported">{{t().unsupported}}</span><span class="highlight-ambiguous">{{t().ambiguous}}</span></p>
+    <div class="dictionary-suggestions"><p>{{t().suggestionsNotice}}</p><label><input type="checkbox" data-testid="dictionary-suggestions-enabled" [checked]="suggestionsEnabled()" (change)="setSuggestionsEnabled($any($event.target).checked)"> {{t().suggestionsEnabled}}</label></div>
     @if(waiting()){<p role="status" data-testid="analysis-waiting">{{t().waiting}}</p>}
     @if(proposal();as p){
       <p role="status" aria-live="polite" class="editor-sr-only" data-testid="analysis-summary" [attr.data-analysis-source]="p.source">{{t().analysisReady}} {{p.analysis.commands.length}}</p>
@@ -39,10 +41,11 @@ import type { EditOptions, EditorTransaction, Language, PromptDocument, PromptPr
       @for(target of missingTargets();track target){<label class="block">{{targetLabel(target)}} <select [attr.data-missing-target]="target" [disabled]="busy()" [value]="options().missing[target]||''" (change)="chooseMissing(target,$any($event.target).value)" class="bg-green-950 border rounded"><option value="">{{t().choose}}</option><option value="add">{{t().add}}</option><option value="skip">{{t().skip}}</option></select></label>}
     }
     <fieldset class="color-proposals"><legend>Цветове</legend><p id="color-proposal-help" class="editor-sr-only">{{t().staged}}</p><div class="color-grid">@for(target of colorTargets();track target){<label class="color-card"><strong>{{targetLabel(target)}}</strong><span class="color-values">@if(colorValue(target)!==document().controls.colors[target]){<span class="color-swatch" [style.background-color]="document().controls.colors[target]" aria-hidden="true"></span><span [attr.data-current-color]="target">{{document().controls.colors[target]}}</span><span aria-label="към">→</span>}<input type="color" [attr.data-color-target]="target" [attr.aria-label]="targetLabel(target)" aria-describedby="color-proposal-help" [value]="colorValue(target)" [disabled]="busy()" (input)="colorInput(target,$any($event.target))"><span [attr.data-color-hex]="target">{{colorValue(target)}}</span></span></label>}</div></fieldset>
-    <div class="editor-actions"><button data-testid="apply-local-edit" type="button" class="apply-button" [disabled]="busy()||waiting()||!proposal()?.next" (click)="apply()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>{{t().apply}}</button><button data-testid="cancel-prompt-editor" type="button" (click)="dismiss.emit()">Отказ</button></div>
+    <div class="editor-actions"><button data-testid="apply-local-edit" type="button" class="apply-button" [disabled]="busy()||waiting()||!proposal()?.next" (click)="apply()"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>{{t().apply}}</button><button data-testid="cancel-prompt-editor" type="button" (click)="close()">Отказ</button></div>
     @if(message()){<p role="status">{{issueLabel(message())}}</p>}
   </section>`,
   styles:[`
+    .dictionary-suggestions{font-size:.8rem;color:#c3d6c9;margin:.5rem 0}.dictionary-suggestions label{display:flex;align-items:center;gap:.4rem}
     .apply-button{display:inline-flex;align-items:center;justify-content:center;gap:.45rem}.apply-button>svg{width:1.25rem;height:1.25rem;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     :host{display:block;color:#dceddf}.prompt-edit-content{padding:1.5rem}h2{font-size:1.65rem;font-weight:750;line-height:1.25}legend{font-size:1.25rem;font-weight:700}.editor-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem}.editor-heading>button{font-size:1.5rem;line-height:1;border:0;padding:.1rem .25rem}.command-label{display:block;margin:1rem 0 .5rem}.color-proposals{margin-top:1rem;padding-top:1rem;border-top:1px solid #356e49;display:flow-root}.color-proposals legend{float:left;width:100%;margin-bottom:.6rem}.color-grid{clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.color-card{border:1px solid #356e49;border-radius:.45rem;padding:.5rem .7rem;min-width:0}.color-values{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-top:.4rem;font-size:.875rem}.color-swatch,input[type=color]{width:1.3rem;height:1.3rem;border:0;border-radius:50%;flex-shrink:0}input[type=color]{padding:0;background:transparent}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}input[type=color]::-moz-color-swatch{border:0;border-radius:50%}.editor-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.2rem}button{border:1px solid #548869;border-radius:.5rem;padding:.45rem .7rem}button:disabled{opacity:.45;cursor:not-allowed}.apply-button{background:#198344;border-color:#198344;font-size:1.05rem;font-weight:750}.editor-actions>button:last-child{min-width:6rem;text-align:left}.status-symbols{position:absolute;width:0;height:0;overflow:hidden}.status-icon{display:inline-block;width:1.25rem;height:1.25rem;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;margin-right:.55rem}.status-recognized{color:#62ce83}.status-unsupported{color:#ef6464}.status-ambiguous{color:#e8bd65}.editor-sr-only,.status-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #bbf7d0;outline-offset:2px}@media(max-width:520px){.prompt-edit-content{padding:1rem}.color-grid{grid-template-columns:1fr;gap:.6rem}h2{font-size:1.3rem}}
     .command-field{position:relative;margin-top:.25rem;background:#082e1c;border:1px solid #548869;border-radius:.4rem;overflow:hidden;color-scheme:dark}
@@ -62,6 +65,9 @@ export class PromptEditorComponent implements OnDestroy {
   readonly document=input.required<PromptDocument>();
   readonly busy=input(false);
   readonly promptLanguage=input<Language>('bg');
+  readonly development=input(false);
+  private readonly suggestions=new DictionarySuggestions();
+  readonly suggestionsEnabled=signal(this.suggestions.enabled);
   readonly dismiss=output<void>();
   readonly applied=output<void>();
   readonly undone=output<void>();
@@ -96,15 +102,23 @@ export class PromptEditorComponent implements OnDestroy {
   issueLabel(key:string):string{return (this.t() as Record<string,string>)[key]??this.t().ambiguous;}
   statusLabel(key:string){return this.issueLabel(key);}
   targetLabel(id:string){return this.dictionary().entries.find(entry=>entry.id===id)?.bg??id;}
-  beginPreview(){this.discard();this.previewLanguage.set(this.promptLanguage());}
+  beginPreview(){this.discard();this.suggestions.begin();this.previewLanguage.set(this.promptLanguage());}
+  close(){this.discard();this.dismiss.emit();}
+  setSuggestionsEnabled(value:boolean){this.suggestions.setEnabled(value);this.suggestionsEnabled.set(value);}
   discard(){this.invalidate();this.source.set('');}
   colorTargets(){return Object.keys(this.document().controls.colors);}
-  private invalidate(){this.analyzer.cancel();this.proposal.set(null);this.selectedIndex.set(null);this.correctionChoices.set([]);this.waiting.set(false);this.pendingColors.set({});this.missingTargets.set([]);this.options.set({confirmPartial:false,missing:{}});this.message.set('');}
+  private invalidate(){this.suggestions.cancel();this.analyzer.cancel();this.proposal.set(null);this.selectedIndex.set(null);this.correctionChoices.set([]);this.waiting.set(false);this.pendingColors.set({});this.missingTargets.set([]);this.options.set({confirmPartial:false,missing:{}});this.message.set('');}
   edit(text:string){
     this.invalidate();this.source.set(text);if(!text.trim()||this.busy())return;
     if(text.length>20000){this.message.set('unsupported');return;}
     this.waiting.set(true);const key=documentKey(this.document());
     this.analyzer.edit(text,()=>{if(key!==documentKey(this.document()))return;this.waiting.set(false);this.recompute();});
+    const revision=this.dictionary().revision;
+    this.suggestions.schedule(text,revision,()=>{
+      const proposal=this.proposal();
+      return !this.busy()&&key===documentKey(this.document())&&proposal?.source===this.source()?
+        {source:proposal.source,revision:this.dictionary().revision,analysis:proposal.analysis}:null;
+    },this.development());
   }
   private recompute(){
     const proposal=proposeEdit(this.document(),this.source(),this.options(),this.dictionaryIndex);
@@ -135,9 +149,11 @@ export class PromptEditorComponent implements OnDestroy {
   stageColor(target:string,hex:string){
     const colors={...this.pendingColors(),[target]:hex.toUpperCase()};
     this.edit(Object.entries(colors).map(([id,value])=>`Make ${id} ${value}`).join('. '));this.pendingColors.set(colors);
+    this.suggestions.cancel();
   }
   colorInput(target:string,input:HTMLInputElement){this.stageColor(target,input.value);}
   apply(){
+    this.suggestions.cancel();
     const p=this.proposal();if(!p||this.busy())return;
     try {
       const before=this.document(),next=applyEdit(before,p,this.source(),this.dictionaryIndex);
@@ -157,5 +173,5 @@ export class PromptEditorComponent implements OnDestroy {
     }});
     if(!accepted)this.message.set('stale');else this.undone.emit();
   }
-  ngOnDestroy(){this.analyzer.dispose();}
+  ngOnDestroy(){this.suggestions.cancel();this.analyzer.dispose();}
 }

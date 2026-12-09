@@ -7,22 +7,26 @@ import ts from 'typescript';
 import { loadTypeScript } from '../../scripts/load-typescript.mjs';
 const {createDocument,documentKey}=loadTypeScript('src/prompt-editor/editor.ts');
 const {CommandAnalysisService}=loadTypeScript('src/command-analysis/command-analysis.service.ts');
+const {DictionarySuggestions}=loadTypeScript('src/prompt-editor/dictionary-suggestions.ts');
 const signal=value=>{const read=()=>value;read.set=next=>value=next;read.update=fn=>value=fn(value);return read;};
-function fixture(){
+function fixture(options={}){
   const callbacks=[],timers=new Map();let sequence=0,now=0;
   const clock={set(fn,delay){const id=++sequence;timers.set(id,{fn,at:now+delay});return id;},clear(id){timers.delete(id);}};
+  const saved=options.saved??new Map(),requests=[];
+  const storage=options.storage??{getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
+  const transport=(url,init)=>{requests.push({url,...init});return options.transport?options.transport(url,init):Promise.resolve({});};
   const angular={Component:()=>value=>value,signal,input:Object.assign(value=>signal(value),{required:()=>signal(null)}),output:()=>({emit(){}}),effect:fn=>callbacks.push(fn)};
   const file=path.resolve('src/prompt-editor/prompt-editor.component.ts');
   const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:9,module:1,experimentalDecorators:true}}).outputText;
   const module={exports:{}};
-  const require=id=>id==='@angular/core'?angular:id.endsWith('command-analysis.service')?{CommandAnalysisService:class extends CommandAnalysisService{constructor(){super(undefined,clock);}}}:loadTypeScript(path.resolve(path.dirname(file),id)+'.ts');
+  const require=id=>id==='@angular/core'?angular:id.endsWith('command-analysis.service')?{CommandAnalysisService:class extends CommandAnalysisService{constructor(){super(undefined,clock);}}}:id.endsWith('dictionary-suggestions')?{DictionarySuggestions:class extends DictionarySuggestions{constructor(){super(storage,clock,transport);}}}:loadTypeScript(path.resolve(path.dirname(file),id)+'.ts');
   vm.runInThisContext(`(function(require,module,exports){${js}\n})`,{filename:file})(require,module,module.exports);
   const component=new module.exports.PromptEditorComponent();
   const texts={bg:'Промени ризата в жълта.',en:'Make shirt yellow.'};
   let doc=createDocument(texts,{prompt:texts,colorBlock:{bg:'',en:''},baseColor:'#FFFF00',glasses:{auto:{bg:'',en:''},yes:{bg:'',en:''},no:{bg:'',en:''}}},{colors:{shirt:'#FFFF00'},glassesMode:'auto'});
   component.document=()=>doc;component.change.emit=transaction=>{assert.equal(transaction.base,documentKey(doc));doc=transaction.next;transaction.accept();};
   const effects=()=>callbacks.forEach(fn=>fn());effects();
-  return{c:component,doc:()=>doc,replace:value=>{doc=value;effects();},effects,tick(ms){now+=ms;for(const [id,timer]of timers)if(timer.at<=now){timers.delete(id);timer.fn();}},timers};
+  return{c:component,requests,saved,doc:()=>doc,replace:value=>{doc=value;effects();},effects,tick(ms){now+=ms;for(const [id,timer]of timers)if(timer.at<=now){timers.delete(id);timer.fn();}},timers};
 }
 test('500ms debounce restarts; original stays untouched until Apply; one Undo restores texts and controls',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.edit('Make shirt blue');f.tick(499);assert.equal(f.c.proposal(),null);assert.deepEqual(f.doc(),before);
@@ -68,7 +72,7 @@ test('color input stages a proposal without loops or early mutation',()=>{
 test('rejected transaction leaves original and Undo untouched',()=>{
   const f=fixture(),before=structuredClone(f.doc());f.c.change.emit=()=>{};f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.deepEqual(f.doc(),before);assert.equal(f.c.message(),'stale');assert.equal(f.c.canUndo(),false);f.c.ngOnDestroy();
 });
-test('destroy cancels owned debounce timer',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,1);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
+test('destroy cancels analysis and collection timers',()=>{const f=fixture();f.c.edit('Make shirt green');assert.equal(f.timers.size,2);f.c.ngOnDestroy();assert.equal(f.timers.size,0);});
 
 test('NOS-35 QA 10142: consent appears only for applicable/problematic mixtures',()=>{
   const f=fixture();
@@ -97,7 +101,7 @@ test('NOS-34 dictionary refresh invalidates pending/ready proposals without edit
   f.c.edit('Make shirt green');f.tick(500);assert.ok(f.c.proposal());
   f.c.dictionary=signal({...structuredClone(fallbackDictionary),revision:'d1-prod-2'});f.effects();
   assert.equal(f.c.proposal(),null);f.c.apply();assert.deepEqual(f.doc(),before);
-  f.c.edit('Make shirt blue');assert.equal(f.timers.size,1);
+  f.c.edit('Make shirt blue');assert.equal(f.timers.size,2);
   f.c.dictionary.set({...structuredClone(fallbackDictionary),revision:'d1-prod-3'});f.effects();
   assert.equal(f.timers.size,0);assert.equal(f.c.promptLanguage(),'bg');assert.equal(f.c.t().apply,'Приложи промените');f.c.ngOnDestroy();
 });
@@ -106,7 +110,7 @@ test('NOS-35 cancelling discards pending/ready drafts and consent without losing
   const f=fixture();f.c.edit('Make shirt green');f.tick(500);f.c.apply();const applied=structuredClone(f.doc());
   f.c.edit('Make shirt blue. Fly to Mars.');f.tick(500);f.c.confirm(true);f.c.discard();
   assert.deepEqual(f.doc(),applied);assert.equal(f.c.source(),'');assert.equal(f.c.proposal(),null);assert.equal(f.c.options().confirmPartial,false);assert.equal(f.c.canUndo(),true);
-  f.c.edit('Make shirt red');assert.equal(f.timers.size,1);f.c.promptLanguage.set('en');f.c.beginPreview();
+  f.c.edit('Make shirt red');assert.equal(f.timers.size,2);f.c.promptLanguage.set('en');f.c.beginPreview();
   assert.equal(f.c.previewLanguage(),'en');assert.equal(f.timers.size,0);assert.equal(f.c.proposal(),null);
   f.c.undo();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
 });
@@ -154,4 +158,66 @@ test('QA 10117 QA-06: manual, invalid and external edits discard draft color dis
   const f=fixture();f.c.stageColor('shirt','#123456');f.tick(500);assert.equal(f.c.colorValue('shirt'),'#123456');
   f.c.edit('Make shirt red and blue');assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.tick(500);assert.equal(f.c.proposal().next,undefined);assert.equal(f.c.colorValue('shirt'),'#FFFF00');
   f.c.stageColor('shirt','#654321');const external=structuredClone(f.doc());external.texts.en+=' Manual note.';f.replace(external);f.tick(500);assert.equal(f.c.proposal(),null);assert.equal(f.c.colorValue('shirt'),'#FFFF00');f.c.ngOnDestroy();
+});
+
+test('NOS-36 collection waits exactly 3000ms, deduplicates per opening and sends only words',()=>{
+  const f=fixture(),before=structuredClone(f.doc());f.c.beginPreview();f.c.edit('Добави пелерина');
+  f.tick(499);assert.equal(f.c.proposal(),null);f.tick(1);assert.ok(f.c.proposal());
+  f.tick(2499);assert.equal(f.requests.length,0);f.tick(1);assert.equal(f.requests.length,1);
+  assert.deepEqual(JSON.parse(f.requests[0].body),{terms:['пелерина']});
+  assert.equal(f.requests[0].url,'https://nosia.dbzahariev.workers.dev/api/nosia/dictionary/suggestions');
+  assert.equal(f.requests[0].credentials,'omit');assert.equal(f.requests[0].headers.Authorization,undefined);
+  f.c.edit('Добави ПЕЛЕРИНА. Добави пелерина');f.tick(3000);assert.equal(f.requests.length,1);
+  f.c.beginPreview();f.c.edit('Добави пелерина');f.tick(3000);assert.equal(f.requests.length,2);
+  assert.deepEqual(f.doc(),before);f.c.ngOnDestroy();
+});
+
+test('NOS-36 new input, closing, applying, disabling and dictionary changes cancel collection',()=>{
+  const {fallbackDictionary}=loadTypeScript('src/command-analysis/dictionary.ts');
+  for(const cancel of [f=>f.c.discard(),f=>f.c.close(),f=>f.c.apply(),f=>f.c.ngOnDestroy(),f=>f.c.setSuggestionsEnabled(false),
+    f=>{f.c.dictionary=signal({...structuredClone(fallbackDictionary),revision:'changed'});f.effects();}]){
+    const f=fixture();f.c.edit('Добави пелерина');f.tick(500);cancel(f);f.tick(3000);assert.equal(f.requests.length,0);f.c.ngOnDestroy();
+  }
+  const f=fixture();f.c.edit('Добави пелерина');f.tick(2999);f.c.edit('Make shirt green');f.tick(3000);assert.equal(f.requests.length,0);f.c.ngOnDestroy();
+});
+
+test('NOS-36 opt-out persists alone, unreadable storage fails closed, explicit choice survives write failure',()=>{
+  const key='nosia-dictionary-suggestions-enabled',saved=new Map(),f=fixture({saved});
+  assert.equal(f.c.suggestionsEnabled(),true);f.c.setSuggestionsEnabled(false);assert.equal(saved.get(key),'false');
+  const g=fixture({saved});assert.equal(g.c.suggestionsEnabled(),false);g.c.edit('Добави пелерина');g.tick(3000);assert.equal(g.requests.length,0);
+  const h=fixture({storage:{getItem(){throw Error('disabled');},setItem(){throw Error('disabled');}}});
+  assert.equal(h.c.suggestionsEnabled(),false);h.c.edit('Добави пелерина');h.tick(3000);assert.equal(h.requests.length,0);
+  h.c.setSuggestionsEnabled(true);h.c.edit('Добави пелерина');h.tick(3000);assert.equal(h.requests.length,1);
+  assert.deepEqual([...saved.keys()],[key]);for(const x of [f,g,h])x.c.ngOnDestroy();
+});
+
+test('NOS-36 rejected collection is not retried and DEV uses only local proxy credentials',async()=>{
+  const f=fixture({transport:()=>Promise.reject(Error('offline'))});f.c.development=()=>true;
+  f.c.edit('Добави пелерина');f.tick(3000);await Promise.resolve();
+  f.c.edit('Добави пелерина');f.tick(3000);assert.equal(f.requests.length,1);
+  assert.equal(f.requests[0].url,'/api/nosia/admin/dictionary/suggestions');assert.equal(f.requests[0].headers['X-Nosia-Local'],'1');
+  assert.equal(f.requests[0].headers.Authorization,undefined);assert.ok(f.c.proposal());f.c.edit('Make shirt green');f.tick(500);f.c.apply();assert.equal(f.doc().controls.colors.shirt,'#008000');f.c.undo();assert.equal(f.doc().controls.colors.shirt,'#FFFF00');f.c.ngOnDestroy();
+});
+
+test('NOS-36 synthetic color edits, stale sources/revisions and spelling candidates never collect',()=>{
+  for(const text of ['Make shrit blue','пелерина','Добави https://example.com/пелерина','Добави sample@example.com','Добави +359 888 123 456']){
+    const f=fixture();f.c.edit(text);f.tick(3000);assert.equal(f.requests.length,0,text);f.c.ngOnDestroy();
+  }
+  const f=fixture();f.c.stageColor('shirt','#123456');f.tick(3000);assert.equal(f.requests.length,0);
+  f.c.edit('Добави пелерина');f.tick(500);f.c.source.set('new source');f.tick(2500);assert.equal(f.requests.length,0);
+  f.c.edit('Добави пелерина');f.tick(500);f.c.dictionary=()=>({...f.c.dictionaryIndex.dictionary,revision:'unflushed-revision'});f.tick(2500);assert.equal(f.requests.length,0);f.c.ngOnDestroy();
+});
+
+test('NOS-36 notification remains Bulgarian for either prompt preview language',()=>{
+  const f=fixture();for(const lang of ['en','bg']){f.c.promptLanguage.set(lang);f.c.beginPreview();assert.equal(f.c.t().suggestionsEnabled,'Събиране на непознати думи');assert.match(f.c.t().suggestionsNotice,/Помогнете ни/);}f.c.ngOnDestroy();
+});
+
+test('NOS-36 batches ten words in source order without draining or retrying automatically',()=>{
+  const timers=[],requests=[];
+  const collector=new DictionarySuggestions({getItem:()=>null,setItem(){}},{set:fn=>{timers.push(fn);return fn;},clear(){}},(url,init)=>{requests.push(init);return Promise.resolve({});});
+  const words=['Пелерина','ПЕЛЕРИНА','E\u0301TOFFE','ÉTOFFE',...Array.from({length:12},(_,i)=>'zzzz'+String.fromCharCode(97+i).repeat(5))];
+  const analysis={commands:[{unknownTokens:words.map((text,startIndex)=>({text,startIndex,endIndex:startIndex+text.length,normalized:text}))}]};
+  collector.schedule('source','1',()=>({source:'source',revision:'1',analysis}),false);timers.shift()();
+  assert.equal(requests.length,1);const terms=JSON.parse(requests[0].body).terms;
+  assert.equal(terms.length,10);assert.deepEqual(terms.slice(0,2),['пелерина','étoffe']);assert.equal(timers.length,0);collector.cancel();
 });

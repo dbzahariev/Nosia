@@ -8,6 +8,33 @@ import ts from 'typescript';
 import { loadTypeScript } from '../../scripts/load-typescript.mjs';
 const load=name=>loadTypeScript(fileURLToPath(new URL(name+'.ts',import.meta.url)));
 const {analyzeCommands}=load('parser');
+
+test('NOS-36 unknown tokens use coverage without changing analysis semantics',()=>{
+  const command=analyzeCommands('Добави пелерина').commands[0];
+  assert.deepEqual(command.unknownTokens.map(token=>token.normalized),['пелерина']);
+  assert.equal(command.status,'unsupported');assert.equal(command.action,'add');
+  assert.equal(command.textEn,'');assert.ok(command.warnings.length);
+  assert.deepEqual(analyzeCommands('Добави пелерина #AABBCC').commands[0].unknownTokens.map(token=>token.normalized),['пелерина']);
+  for(const text of ['Make shirt blue','Make shirt #123456','Направи панталона да бъде червен','Make shrit blue','пелерина','Добави премахни пелерина']){
+    assert.deepEqual(analyzeCommands(text).commands.flatMap(command=>command.unknownTokens),[],text);
+  }
+});
+
+test('NOS-36 collection skips sensitive fragments before tokenization and retains safe offsets',()=>{
+  for(const sensitive of ['https://example.com/cape','sample@example.com','+359 888 123 456','ул. Примерна 12','123 Example street','user_id: abcdef','ID: abcdef','abc_abcdef','abc123','12345678-aaaa-bbbb-cccc-123456789abc']){
+    assert.deepEqual(analyzeCommands('Добави '+sensitive).commands.flatMap(command=>command.unknownTokens),[],sensitive);
+  }
+  const text='Добави sample@example.com; Добави пелерина';
+  const words=analyzeCommands(text).commands.flatMap(command=>command.unknownTokens);
+  assert.deepEqual(words.map(token=>token.text),['пелерина']);assert.equal(text.slice(words[0].startIndex,words[0].endIndex),'пелерина');
+});
+
+test('NOS-36 term contract enforces Unicode letters, NFC, script and length independently',()=>{
+  const {normalizeSuggestionTerm}=loadTypeScript('src/command-analysis/suggestion-privacy.mjs');
+  assert.equal(normalizeSuggestionTerm(' ПЕЛЕРИНА '),'пелерина');assert.equal(normalizeSuggestionTerm('E\u0301TOFFE'),'étoffe');
+  assert.equal(normalizeSuggestionTerm('ж'.repeat(50)),'ж'.repeat(50));
+  for(const value of ['а','ж'.repeat(51),'cape123','caре','foo-bar',"o'cape",'две думи','漢字','sample@example.com'])assert.equal(normalizeSuggestionTerm(value),null,value);
+});
 const {CommandAnalysisService}=load('command-analysis.service');
 const {DictionaryIndex,DictionaryRepository,fallbackDictionary,validateDictionary,dictionaryUrl}=load('dictionary');
 const {spellingDistance}=load('spell-checker');

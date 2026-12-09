@@ -1,5 +1,7 @@
 export const editorLabels = {
   bg: {
+    suggestionsNotice:'Помогнете ни да подобрим речника. Непознати думи могат да бъдат изпращани за преглед.',
+    suggestionsEnabled:'Събиране на непознати думи',
     title:'Редактиране на промпта', uiLanguage:'Език на тези контроли', contentLanguage:'Език за преглед на промпта',
     instructions:'Опиши желаните промени', waiting:'Изчакване на 500 ms без писане…',
     apply:'Приложи промените', undo:'Отмени', partial:'Приложи само разпознатите команди',
@@ -17,6 +19,8 @@ export const editorLabels = {
     noCorrection:'Няма надеждна автоматична корекция. Уточни ръчно действието, обекта или стойността. Не се добавят неподдържани обекти.',
   },
   en: {
+    suggestionsNotice:'Help us improve the dictionary. Unknown words may be sent for review.',
+    suggestionsEnabled:'Collect unknown words',
     title:'Local prompt editing', uiLanguage:'Language of these controls', contentLanguage:'Prompt preview language',
     instructions:'Describe changes in BG, EN or mixed language', waiting:'Waiting for 500 ms without typing…',
     apply:'Apply changes', undo:'Undo last application', partial:'I confirm using only the recognized commands',

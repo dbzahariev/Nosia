@@ -1,5 +1,6 @@
 import { validateDictionary } from '../src/command-analysis/dictionary-validation.mjs';
 import { readBody, positive } from './security.mjs';
+import { normalizeSuggestionTerm } from '../src/command-analysis/suggestion-privacy.mjs';
 
 const ROOT = '/api/nosia/admin/dictionary';
 const MAX_BYTES = 262144;
@@ -8,6 +9,37 @@ const categories = ['action','accessory','clothing','appearance','color','pose',
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const response = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'Cache-Control':'no-store', ...headers } });
 const validRevision = value => Number.isSafeInteger(value) && value >= 0;
+const SUGGESTIONS = '/api/nosia/dictionary/suggestions';
+const SUGGESTION_ORIGINS = new Set(['https://dbzahariev.github.io','https://nosia.dbzahariev.workers.dev']);
+
+async function collectSuggestions(request, env, db, approvedOnly) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') || '')) throw fail('Нужни са JSON данни.');
+  let input;
+  try { input = JSON.parse(new TextDecoder().decode(await readBody(request,4096,positive(env.UPLOAD_TIMEOUT_MS,20000)))); }
+  catch(error) { throw fail('Невалидни предложения.',error.status || 400); }
+  if (!input || Array.isArray(input) || Object.keys(input).join(',') !== 'terms' || !Array.isArray(input.terms) ||
+      input.terms.length > 10 || input.terms.some(term => typeof term !== 'string')) throw fail('Невалидни предложения.');
+  const dictionary = publicDictionary(await load(db),approvedOnly);
+  const known = new Set(dictionary.entries.flatMap(entry => [entry.bg,entry.en,...entry.aliases.bg,...entry.aliases.en])
+    .flatMap(phrase => phrase.normalize('NFC').toLowerCase().match(/\p{L}+/gu) || []));
+  const terms = new Map();
+  for (const term of input.terms) {
+    const normalized = normalizeSuggestionTerm(term);
+    if (normalized && !known.has(normalized) && !terms.has(normalized)) terms.set(normalized,term.trim().normalize('NFC'));
+  }
+  const now = new Date().toISOString();
+  const statements = [...terms].map(([normalized,term]) => db.prepare(`INSERT INTO dictionary_suggestions
+    (term, normalized_term, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(normalized_term) DO UPDATE SET occurrence_count = occurrence_count + 1,
+    last_seen_at = excluded.last_seen_at WHERE dictionary_suggestions.status = 'pending'`).bind(term,normalized,now,now));
+  let accepted = 0;
+  if (statements.length) {
+    const results = await db.batch(statements);
+    if (results.length !== statements.length || results.some(result => !result.success)) throw fail('Предложенията не са записани.',503);
+    accepted = results.reduce((sum,result) => sum + Number(result.meta.changes),0);
+  }
+  return {accepted,ignored:input.terms.length-accepted};
+}
 
 export function validateRows(rows) {
   try { return checkedRows(rows); }
@@ -82,9 +114,25 @@ async function authorized(request, env) {
 export async function dictionaryRequest(request, env) {
   const url = new URL(request.url), path = url.pathname;
   const isPublic = path === '/api/nosia/dictionary';
-  if (!isPublic && path !== ROOT && !path.startsWith(ROOT + '/')) return null;
+  const isProdSuggestion = path === SUGGESTIONS, isDevSuggestion = path === ROOT+'/suggestions';
+  if (!isPublic && !isProdSuggestion && path !== ROOT && !path.startsWith(ROOT + '/')) return null;
+  const origin = request.headers.get('Origin');
+  const cors = isProdSuggestion ? { 'Vary':'Origin', ...(SUGGESTION_ORIGINS.has(origin) ? {'Access-Control-Allow-Origin':origin} : {}) } : {};
   let gate, lease;
   try {
+    if (isProdSuggestion) {
+      if (!SUGGESTION_ORIGINS.has(origin)) throw fail('Неразрешен произход.',403);
+      if (!['POST','OPTIONS'].includes(request.method)) return response({error:'Непозволен метод.'},405,{...cors,Allow:'POST, OPTIONS'});
+      if (!env.EDGE_RATE_LIMITER) throw fail('Защитата не е конфигурирана.',503);
+      const allowed = await env.EDGE_RATE_LIMITER.limit({key:'suggestions:prod:'+(request.headers.get('CF-Connecting-IP') || 'unknown')});
+      if (!allowed.success) return response({error:'Изчакай преди изпращане на предложения.'},429,{...cors,'Retry-After':'60'});
+      if (request.method === 'OPTIONS') {
+        if (request.headers.get('Access-Control-Request-Method') !== 'POST' ||
+            (request.headers.get('Access-Control-Request-Headers') || '').split(',').some(header => header.trim() && header.trim().toLowerCase() !== 'content-type')) throw fail('Неразрешена заявка.',403);
+        return response({},200,{...cors,'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Content-Type'});
+      }
+      return response(await collectSuggestions(request,env,env.DICTIONARY_PROD,true),200,cors);
+    }
     if (isPublic) {
       if (request.method !== 'GET') return response({error:'Публичният речник е само за четене.'}, 405, {Allow:'GET'});
       if (!env.EDGE_RATE_LIMITER || !(await env.EDGE_RATE_LIMITER.limit({key:'dictionary:' + (request.headers.get('CF-Connecting-IP') || 'unknown')})).success)
@@ -99,7 +147,7 @@ export async function dictionaryRequest(request, env) {
     }
     const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) throw fail('Неразрешен произход.', 403);
-    const methods = path === ROOT ? ['GET','PUT'] : path === ROOT+'/read' || path === ROOT+'/preview' ? ['GET'] : path === ROOT+'/publish' ? ['POST'] : [];
+    const methods = isDevSuggestion ? ['POST'] : path === ROOT ? ['GET','PUT'] : path === ROOT+'/read' || path === ROOT+'/preview' ? ['GET'] : path === ROOT+'/publish' ? ['POST'] : [];
     if (!methods.length) throw fail('Непознат адрес за речника.', 404);
     if (!methods.includes(request.method)) return response({error:'Непозволен метод.'}, 405, {Allow:methods.join(', ')});
     if (!env.REQUEST_GATE) throw fail('Административната защита не е конфигурирана.', 503);
@@ -107,6 +155,7 @@ export async function dictionaryRequest(request, env) {
     const admitted = await gate.fetch('https://request-gate/acquire', {method:'POST', body:JSON.stringify({role:'limits-admin'})});
     if (!admitted.ok) return response({error:'Административният лимит е достигнат.'}, admitted.status, {'Retry-After':admitted.headers.get('Retry-After') || '60'});
     lease = (await admitted.json()).lease;
+    if (isDevSuggestion) return response(await collectSuggestions(request,env,env.DICTIONARY_DEV,false));
     const dev = await load(env.DICTIONARY_DEV);
     if (path === ROOT+'/read') return response(publicDictionary(dev));
     if (path === ROOT && request.method === 'GET') return response(dev);
@@ -134,7 +183,7 @@ export async function dictionaryRequest(request, env) {
     const saved = await save(env.DICTIONARY_PROD, prod.revision, plan.rows);
     return response({revision:saved.revision, published:plan.changes.length});
   } catch(error) {
-    return response({error:error.status ? error.message : 'Облачният речник е недостъпен.'}, error.status || 503, isPublic ? {'Access-Control-Allow-Origin':'*'} : {});
+    return response({error:error.status ? error.message : 'Облачният речник е недостъпен.'}, error.status || 503, isPublic ? {'Access-Control-Allow-Origin':'*'} : cors);
   } finally {
     if (gate && lease) {
       try { await gate.fetch('https://request-gate/release', {method:'POST',body:JSON.stringify({lease})}); }

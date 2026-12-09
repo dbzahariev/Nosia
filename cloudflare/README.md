@@ -217,6 +217,40 @@ Rollback на assets-only версия на `nosia` не връща собств
 Обратен transfer изисква отделен план. Изтриването на стария Worker изисква
 успешен QA и отделно разрешение.
 
+## Събиране на непознати думи — NOS-36
+
+Преди активиране Артър прилага само новата `migrations/0002_dictionary_suggestions.sql`
+към двете съществуващи бази от директория `cloudflare`:
+`npx wrangler d1 migrations apply nosia-dictionary-dev --remote` и
+`npx wrangler d1 migrations apply nosia-dictionary-prod --remote`.
+Първо провери списъка с чакащи миграции; не преинициализирай `dictionary_state`.
+Миграции и други облачни промени не са изпълнявани в разработката.
+Не са нужни нови бази, bindings или secrets. Локалният `.env` използва съществуващия
+`NOSIA_DICTIONARY_ADMIN_SECRET`, равен на `DICTIONARY_ADMIN_SECRET` в Worker-а.
+
+PROD: `POST /api/nosia/dictionary/suggestions`, DEV: `POST /api/nosia/admin/dictionary/suggestions`
+през localhost proxy. JSON е точно `{terms: string[]}`, до 4096 bytes и 10 думи.
+Публичният маршрут разрешава Origin само `https://dbzahariev.github.io` и
+`https://nosia.dbzahariev.workers.dev` с OPTIONS preflight. CORS не е удостоверяване.
+Съществуващият edge limiter използва отделен ключ `suggestions:prod:<IP>` и
+конфигурираните 5/60 s; това е приблизителен, а не глобално точен IP лимит.
+DEV използва съществуващата dictionary admin защита. AI лимитите не се променят.
+Предложенията остават в съответната база; публикацията на речника не ги копира DEV→PROD.
+
+Клиентът изчаква 3 секунди от редакцията, изпраща веднъж за дума в едно отваряне,
+без повторение при загубен отговор. Запазва се само checkbox изборът
+`nosia-dictionary-suggestions-enabled`, не думите. При невъзможен прочит събирането
+остава изключено до изричен избор. Чувствителните фрагменти се пропускат
+консервативно; филтърът не гарантира пълно разпознаване на лични данни.
+Не включвай request bodies, credentials или сурови IP в операторски логове.
+
+QA за Артър: 2999/3000 ms, отмяна при редакция/затваряне/Apply/смяна на речника,
+opt-out и недостъпен localStorage, правописни предложения и чувствителни фрагменти,
+известни BG/EN/синоними/съставни думи, NFC, повторно отваряне и паралелен UPSERT,
+pending/approved/rejected, DEV/PROD изолация, CORS/preflight/auth/429/413/503,
+работещ редактор и Apply/Undo при отказ на API. Съответният unit/integration код
+е в съществуващите тестове, включени в `npm test`; не е изпълняван.
+
 ## Проверки за Артър
 
 Обновени са worker/security/proxy тестовете за общия вход, assets/SPA, API приоритет,

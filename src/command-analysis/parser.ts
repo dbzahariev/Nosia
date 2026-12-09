@@ -5,6 +5,7 @@ import { suggestSpelling } from './spell-checker';
 import { CommandContext } from './context-resolver';
 import { applyColorModifiers, commandColor } from './color-adapter';
 import { detectConflicts } from './conflict-detector';
+import { normalizeSuggestionTerm, suggestionCollectionText } from './suggestion-privacy.mjs';
 
 const targetCategories = ['accessory','clothing','appearance','pose'];
 type SharedVerb={entry:Lexeme;normalized:string};
@@ -97,7 +98,7 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
     action:actions.length===1?actions[0].entry.action!:null,target:resolution.target,
     value:{modifiers:matches.filter(match=>match.entry.category==='modifier').map(match=>match.entry.id),
       negated:actionNegations.length>0,relatedTarget:resolution.relatedTarget},
-    textBg:'',textEn:'',suggestions:[],conflicts:[],warnings:[]};
+    textBg:'',textEn:'',suggestions:[],conflicts:[],warnings:[],unknownTokens:[]};
   if(resolution.warning)command.warnings.push(resolution.warning);
   if(negations.some(match=>!actionNegations.includes(match)))
     command.warnings.push('Изключване на характеристика или неясен обхват на отрицанието. Уточнете с отделна команда.');
@@ -147,6 +148,7 @@ function parseSegment(raw: string, start: number, index: DictionaryIndex, contex
   for(let i=0;i<tokens.length;i++)if(!covered.has(i)) {
     command.warnings.push('Неразпознат текст: '+tokens[i].text);
     const suggestion=suggestSpelling(tokens[i],index);if(suggestion)command.suggestions.push(suggestion);
+    if(actions.length===1 && !suggestion?.candidates.length && normalizeSuggestionTerm(tokens[i].text))command.unknownTokens.push(tokens[i]);
   }
   // Symbols and numbers are not silently dropped by tokenization.
   let residue=raw;
@@ -171,6 +173,8 @@ export function analyzeCommands(text: string, index=new DictionaryIndex(fallback
   if(text.length>20000)throw new Error('Текстът е твърде дълъг. Максимум 20000 знака.');
   const context=new CommandContext();
   const commands=segments(text,index).map(segment=>parseSegment(segment.text,segment.start,index,context,segment.sharedVerb));
+  const safeTokens=new Set(tokenize(suggestionCollectionText(text)).map(token=>`${token.startIndex}:${token.endIndex}`));
+  for(const command of commands)command.unknownTokens=command.unknownTokens.filter(token=>safeTokens.has(`${token.startIndex}:${token.endIndex}`));
   const conflicts=detectConflicts(commands);
   const all=commands.length>0 && commands.every(command=>command.status==='recognized');
   return {originalText:text,status:all?'recognized':commands.some(command=>command.status!=='unsupported')?'ambiguous':'unsupported',

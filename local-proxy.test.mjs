@@ -74,6 +74,17 @@ test('local administration forwards only server-held credentials and rejects ext
       assert.equal(response.text.includes('credential'),false);
     }
     assert.equal((await send('/api/nosia/admin/dictionary/unknown')).status,404);
+    const suggestions='/api/nosia/admin/dictionary/suggestions',suggestionBody=JSON.stringify({terms:['пелерина']});
+    const suggestionResponse=await send(suggestions,'POST',suggestionBody,{'Content-Type':'application/json',Authorization:'Bearer forged-client-secret'});
+    assert.equal(suggestionResponse.status,200);assert.equal(upstream.url,'https://nosia.dbzahariev.workers.dev'+suggestions);
+    assert.equal(upstream.headers.Authorization,'Bearer test-dictionary-credential');assert.equal(upstream.body.toString(),suggestionBody);
+    assert.equal(suggestionResponse.text.includes('credential'),false);
+    assert.equal((await send(suggestions,'POST','x'.repeat(4097),{'Content-Type':'application/json'})).status,413);
+    assert.equal((await send(suggestions,'POST',suggestionBody)).status,400);
+    for(const headers of [{Origin:'https://outside.example'},{Host:'outside.example'},{'X-Nosia-Local':''}]){
+      assert.ok([403,429].includes((await send(suggestions,'POST',suggestionBody,{'Content-Type':'application/json',...headers})).status));
+    }
+    assert.ok([403,429].includes((await send(suggestions,'GET')).status));
     assert.equal((await send('/api/nosia/admin/slots')).status,404);
     for(const headers of [{Origin:'https://outside.example'},{Host:'outside.example'},{'X-Nosia-Local':''}])
       assert.ok([403,429].includes((await send('/api/nosia/admin/dictionary','PUT','{}',headers)).status));
@@ -86,8 +97,8 @@ test('local administration forwards only server-held credentials and rejects ext
     assert.equal((await send('/api/nosia/admin/limits')).status,200);
     assert.equal((await send('/api/nosia/admin/slots')).status,429); // never proxied
     upstreamStatus = 429;
-    for (const [path,method,body] of [['/api/nosia/admin/limits','GET',undefined],['/api/nosia/generate','POST',form]]) {
-      const response = await send(path,method,body);
+    for (const [path,method,body] of [['/api/nosia/admin/limits','GET',undefined],['/api/nosia/generate','POST',form],[suggestions,'POST',suggestionBody]]) {
+      const response = await send(path,method,body,path===suggestions?{'Content-Type':'application/json'}:{});
       assert.equal(response.status,429); assert.equal(response.retryAfter,'17');
     }
   } finally {

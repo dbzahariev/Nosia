@@ -31,7 +31,8 @@ const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (r
       res.writeHead(403); res.end('Host not allowed'); return;
     }
 
-    const dictionary = ['/api/nosia/admin/dictionary','/api/nosia/admin/dictionary/read','/api/nosia/admin/dictionary/preview','/api/nosia/admin/dictionary/publish'].includes(req.url);
+    const suggestions = req.url === '/api/nosia/admin/dictionary/suggestions';
+    const dictionary = suggestions || ['/api/nosia/admin/dictionary','/api/nosia/admin/dictionary/read','/api/nosia/admin/dictionary/preview','/api/nosia/admin/dictionary/publish'].includes(req.url);
     const admin = req.url === '/api/nosia/admin/limits' || dictionary;
     if (!admin && req.url !== '/api/nosia/generate') {
       const blocked = gate.enter(); if (blocked) { tooMany(blocked); return; }
@@ -40,7 +41,7 @@ const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (r
       return;
     }
 
-    const methods = dictionary ? (req.url.endsWith('/publish') ? ['POST'] : req.url.endsWith('/read') || req.url.endsWith('/preview') ? ['GET'] : ['GET','PUT']) : admin ? ['GET','PUT'] : ['POST'];
+    const methods = dictionary ? (suggestions || req.url.endsWith('/publish') ? ['POST'] : req.url.endsWith('/read') || req.url.endsWith('/preview') ? ['GET'] : ['GET','PUT']) : admin ? ['GET','PUT'] : ['POST'];
     if (!methods.includes(req.method) || req.headers['x-nosia-local'] !== '1') {
       const retry = gate.failed(); if (retry) { tooMany(retry); return; }
       res.writeHead(403);
@@ -61,7 +62,10 @@ const server = http.createServer({ connectionsCheckingInterval: 1000 }, async (r
       try {
         slot = gate.acquire('admin');
         if (slot.retry) { tooMany(slot.retry); return; }
-        const body = ['PUT','POST'].includes(req.method) ? await readIncoming(req,262144,UPLOAD_TIMEOUT_MS) : undefined;
+        if (suggestions && !/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+          res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Нужни са JSON данни.'}));return;
+        }
+        const body = ['PUT','POST'].includes(req.method) ? await readIncoming(req,suggestions?4096:262144,UPLOAD_TIMEOUT_MS) : undefined;
         const upstream = await fetch(UPSTREAM + req.url, { method:req.method, headers:{Authorization:'Bearer '+DICTIONARY_SECRET,'Content-Type':'application/json'},
           ...(body===undefined?{}:{body}), signal:AbortSignal.timeout(15000) });
         res.writeHead(upstream.status, {'Content-Type':'application/json',...(upstream.headers.get('retry-after')?{'Retry-After':upstream.headers.get('retry-after')}:{})});

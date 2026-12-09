@@ -39,6 +39,7 @@ export interface StructuredCommand extends Span {
   action: CommandAction | null; target: string | null; value: CommandValue;
   textBg: string; textEn: string;
   suggestions: Suggestion[]; conflicts: CommandConflict[]; warnings: string[];
+  unknownTokens: Token[];
 }
 export interface AnalysisResult {
   originalText: string; status: CommandStatus; commands: StructuredCommand[];
