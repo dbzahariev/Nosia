@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "test": "node --test cloudflare/dictionary.test.mjs src/dictionary-admin/model.test.mjs cloudflare/worker.test.mjs cloudflare/security.test.mjs local-proxy.test.mjs proxy-security.test.mjs src/prompt.test.mjs src/album.test.mjs src/command-analysis/command-analysis.test.mjs src/prompt-editor/editor.test.mjs src/prompt-editor/component.test.mjs src/prompt-editor/analysis-view.test.mjs",
-    "test:quick": "node --test cloudflare/dictionary.test.mjs src/dictionary-admin/model.test.mjs cloudflare/worker.test.mjs cloudflare/security.test.mjs local-proxy.test.mjs proxy-security.test.mjs src/album.test.mjs src/command-analysis/command-analysis.test.mjs src/prompt-editor/component.test.mjs src/prompt-editor/analysis-view.test.mjs",    "test:parser": "node --test src/command-analysis/command-analysis.test.mjs",
+    "test:quick": "node --test cloudflare/dictionary.test.mjs src/dictionary-admin/model.test.mjs cloudflare/worker.test.mjs cloudflare/security.test.mjs local-proxy.test.mjs proxy-security.test.mjs src/album.test.mjs src/command-analysis/command-analysis.test.mjs src/prompt-editor/component.test.mjs src/prompt-editor/analysis-view.test.mjs",
+    "test:dictionary": "node --test cloudflare/dictionary.test.mjs src/dictionary-admin/model.test.mjs",
+    "test:parser": "node --test src/command-analysis/command-analysis.test.mjs",
     "test:editor": "node --test src/prompt-editor/editor.test.mjs src/prompt-editor/component.test.mjs src/prompt-editor/analysis-view.test.mjs",
     "test:album": "node --test src/album.test.mjs",
     "test:prompt": "node --test src/prompt.test.mjs",
