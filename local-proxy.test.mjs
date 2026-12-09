@@ -74,6 +74,7 @@ test('local administration forwards only server-held credentials and rejects ext
       assert.equal(response.text.includes('credential'),false);
     }
     assert.equal((await send('/api/nosia/admin/dictionary/unknown')).status,404);
+    assert.equal((await send('/api/nosia/admin/slots')).status,404);
     const suggestions='/api/nosia/admin/dictionary/suggestions',suggestionBody=JSON.stringify({terms:['пелерина']});
     const suggestionResponse=await send(suggestions,'POST',suggestionBody,{'Content-Type':'application/json',Authorization:'Bearer forged-client-secret'});
     assert.equal(suggestionResponse.status,200);assert.equal(upstream.url,'https://nosia.dbzahariev.workers.dev'+suggestions);
@@ -85,7 +86,6 @@ test('local administration forwards only server-held credentials and rejects ext
       assert.ok([403,429].includes((await send(suggestions,'POST',suggestionBody,{'Content-Type':'application/json',...headers})).status));
     }
     assert.ok([403,429].includes((await send(suggestions,'GET')).status));
-    assert.equal((await send('/api/nosia/admin/slots')).status,404);
     for(const headers of [{Origin:'https://outside.example'},{Host:'outside.example'},{'X-Nosia-Local':''}])
       assert.ok([403,429].includes((await send('/api/nosia/admin/dictionary','PUT','{}',headers)).status));
     assert.ok([403,429].includes((await send('/api/nosia/admin/dictionary/publish','GET')).status));

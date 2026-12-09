@@ -145,7 +145,6 @@ export async function dictionaryRequest(request, env) {
       const allowed = await env.EDGE_RATE_LIMITER.limit({key:'dictionary-invalid:' + (request.headers.get('CF-Connecting-IP') || 'unknown')});
       return response({error:'Неразрешен административен достъп.'}, allowed.success ? 401 : 429);
     }
-    const origin = request.headers.get('Origin');
     if (origin && origin !== url.origin) throw fail('Неразрешен произход.', 403);
     const methods = isDevSuggestion ? ['POST'] : path === ROOT ? ['GET','PUT'] : path === ROOT+'/read' || path === ROOT+'/preview' ? ['GET'] : path === ROOT+'/publish' ? ['POST'] : [];
     if (!methods.length) throw fail('Непознат адрес за речника.', 404);
